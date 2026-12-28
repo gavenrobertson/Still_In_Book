@@ -1,43 +1,38 @@
-# Copy: <Client>
-
-Placeholder marketing copy is the second-biggest AI tell after fonts. Real copy goes here, and pages pull from it.
+# Copy: Still in Book
 
 ## Voice
-- **Sounds like:** <e.g. a sharp friend explaining it over coffee>
-- **Doesn't sound like:** <e.g. a SaaS landing page>
-- Use specific nouns, numbers, names and places: "Opens at 7. Ships in 2 days. 14 people, one office, since 2009."
-- Short sentences. Contractions are fine.
-- Every headline follows the one idea in the brief.
+- **Sounds like:** the stronger player at your club who explains things without making you feel slow.
+- **Doesn't sound like:** a course seller, or a database.
+- Explain the idea before the theory. Say what the move does: "attacks e5", not "exerts pressure".
+- Chess words are fine once explained. "Book", "transpose" and "gambit" get a plain definition on first use.
+- Short sentences. Contractions are fine. Honest about bad openings.
 
 ## Banned phrases
-elevate · seamless · unleash · supercharge · journey · empower · boost · transform your · cutting-edge · world-class · next-level · "we're passionate about" · "your one-stop shop" · "look no further" · any line a competitor could use unchanged
+elevate · seamless · unleash · supercharge · journey · empower · boost · transform your · cutting-edge · world-class · next-level · crush · dominate · destroy your opponents · secret weapon · any line a competitor could use unchanged
 
 ## Facts (source of truth)
 | Item | Value | Source / confirmed by |
 |---|---|---|
-| Name | | |
-| Address | | |
-| Phone | | |
-| Hours / schedule | | |
-| Founded / years active | | |
-| Named people | | |
-| Partners / affiliations | | |
-| Key numbers / results | | |
-| Guarantees / terms | | |
+| Name | Still in Book | Logo |
+| Named lines, openings, positions | Computed at build into `src/data/generated/stats.json` | lichess-org/chess-openings, CC0 |
+| Accounts | None. Progress stays in the browser. | How it's built |
+| Win rates, user counts | None. Never invent them. | |
+| Contact address | Not supplied | Owner to confirm |
+
+Difficulty, style and how common an opening is are editorial judgements in `src/data/families.mjs`, and the site says so.
 
 ## Page copy
-
 ### Home
-- **Headline:**
-- **Subhead:**
-- **Primary action label:**
-- **Sections:**
+- **Headline:** How long can you stay in book?
+- **Subhead:** Play any first move. We'll name the opening as you go, and tell you the moment you're on your own.
+- **Primary action:** the board. **Buttons:** Play it for me / Take it back / Start over
+- **Sections:** The name gets longer as you go · Three openings cover most of your games · Find one that suits you · Watch it, follow it, then do it from memory
 
-### <Page>
--
+### Library
+- **Headline:** Every opening and defense
 
 ## Microcopy
-- Form success:
-- Form error:
-- 404:
-- Empty states:
+- Left book: "That's out of book. Your game starts here."
+- Wrong move in Learn: "Not this one." then what the piece needs to do, then "Show me".
+- 404: "This page is out of book."
+- Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.
