@@ -1,0 +1,192 @@
+---
+import Base from "../../layouts/Base.astro";
+import Diagram from "../../components/Diagram.astro";
+import Icon from "../../components/Icon.astro";
+import Rows from "../../components/Rows.astro";
+import data from "../../data/generated/families.json";
+import type { Family } from "../../lib/types";
+import { COMMON, KINDS, LEVELS, SIDES, STYLES, moveText, plyLabel, splitName, url } from "../../lib/text";
+import "../../styles/opening.css";
+
+export function getStaticPaths() {
+  const all = data as unknown as Family[];
+  return all.map((f) => {
+    const alike = all
+      .filter((o) => o !== f && o.side === f.side)
+      .map((o) => ({ o, score: (o.first === f.first ? 2 : 0) + (o.style.some((s) => f.style.includes(s)) ? 2 : 0) + (o.level === f.level ? 1 : 0) + ({ main: 2, side: 1, rare: 0 })[o.common] }))
+      .sort((a, b) => b.score - a.score || b.o.count - a.o.count)
+      .slice(0, 3)
+      .map((x) => x.o);
+    return { params: { slug: f.slug }, props: { f, alike } };
+  });
+}
+interface Props { f: Family; alike: Family[] }
+const { f, alike } = Astro.props;
+
+const start = f.start.length;
+const lineHref = (moves: string[]) => `${url(`/openings/${f.slug}/`)}?m=${moves.join("_")}`;
+const replies = f.replies.map((r) => {
+  const [fam, sub] = splitName(r.name);
+  return {
+    href: r.slug === f.slug ? lineHref([...f.start, r.san]) : url(`/openings/${r.slug}/`),
+    san: plyLabel(start) + r.san,
+    name: r.slug === f.slug ? sub || `${fam}, main road` : fam,
+    more: r.note || (r.n > 1 ? `${r.n} named lines` : ""),
+  };
+});
+const links = (list: Family["into"]) => list.map((l) => ({ href: url(`/openings/${l.slug}/`), san: "", name: l.name, more: moveText(l.moves) }));
+const nextToMove = start % 2 === 0 ? "White" : "Black";
+const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLES[s as keyof typeof STYLES]).join(", "), LEVELS[f.level], COMMON[f.common], `ECO ${f.eco}`];
+---
+<Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
+  <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} aria-label={`${f.name} on the board`}>
+    <div class="head on-red fit">
+      <p class="crumb"><a href={url("/openings/")}>Openings</a></p>
+      <h1 class="big">{f.name}</h1>
+      <p class="blurb">{f.blurb}</p>
+    </div>
+
+    <div class="right" id="board">
+      <div class="stage">
+        <div class="board" data-board><Diagram moves={f.main} flip={f.side === "b"} label={`${f.name} after ${moveText(f.main)}`} animate={false} /></div>
+        <div class="under">
+          <div class="controls" data-for="watch">
+            <button class="btn" type="button" data-start aria-label="Back to the start"><Icon name="start" /></button>
+            <button class="btn" type="button" data-back aria-label="One move back"><Icon name="back" /></button>
+            <button class="btn primary grow" type="button" data-play><Icon name="play" /><span>Play</span></button>
+            <button class="btn" type="button" data-forward aria-label="One move forward"><Icon name="forward" /></button>
+            <button class="btn" type="button" data-end aria-label="Jump to the end"><Icon name="end" /></button>
+            <button class="btn" type="button" data-flip aria-label="Flip the board"><Icon name="flip" /></button>
+          </div>
+          <div class="controls" data-for="learn" hidden>
+            <button class="btn primary grow" type="button" data-go>Play it from memory</button>
+            <button class="btn" type="button" data-hint>Show me</button>
+            <button class="btn" type="button" data-again>Start again</button>
+          </div>
+          <div class="note" data-note aria-live="polite"><p>{moveText(f.main)}</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="next on-red">
+      <div class="modes" role="group" aria-label="What do you want to do?">
+        <button type="button" data-mode="watch" aria-pressed="true">Watch it</button>
+        <button type="button" data-mode="learn" aria-pressed="false">Learn it</button>
+      </div>
+
+      <div class="pick">
+        <label for="line">Line</label>
+        <select id="line" data-line>
+          <option value={f.main.join("_")}>Main line</option>
+          {f.groups.map((g) => (
+            <optgroup label={g.name === "Main line" ? f.name : g.name}>
+              {g.ids.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v || f.name} ({Math.ceil(f.lines[i].moves.length / 2)})</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+
+      <div data-for="watch">
+        <ol class="score" data-score>
+          {f.main.map((san, i) => i % 2 === 0 && <li><span class="no">{i / 2 + 1}</span><span class="mv">{san}</span><span class="mv">{f.main[i + 1] ?? ""}</span></li>)}
+        </ol>
+        <button class="link" type="button" data-speed>Speed: normal</button>
+      </div>
+
+      <div class="coach" data-for="learn" hidden>
+        <div class="modes small" role="group" aria-label="Which side do you want to practise?">
+          <button type="button" data-as="w" aria-pressed={f.side === "w"}>As White</button>
+          <button type="button" data-as="b" aria-pressed={f.side === "b"}>As Black</button>
+        </div>
+        <ol class="steps">
+          <li data-step="follow"><strong>Follow along.</strong> We show each move and why. You play it.</li>
+          <li data-step="recall"><strong>From memory.</strong> Same moves, no arrows. We play the other side.</li>
+        </ol>
+        <p class="tally" data-tally></p>
+      </div>
+      <p class="facts">{facts.map((x) => <span>{x}</span>)}</p>
+    </div>
+  </section>
+
+  <section class="section wrap plans">
+    <h2>What each side wants</h2>
+    <div class="two">
+      <div class="plan"><svg viewBox="0 0 140 140" class="w" aria-hidden="true"><use href="#k"></use></svg><div><h3>White</h3><p>{f.white}</p></div></div>
+      <div class="plan"><svg viewBox="0 0 140 140" class="b" aria-hidden="true"><use href="#k"></use></svg><div><h3>Black</h3><p>{f.black}</p></div></div>
+    </div>
+    <div class="tip"><h3>Watch out</h3><p>{f.tip}</p></div>
+  </section>
+
+  {replies.length > 0 && (
+    <section class="wrap block">
+      <hr class="rule" />
+      <div class="split">
+        <div>
+          <h2>What {nextToMove} can play next</h2>
+          <p class="soft">After {moveText(f.start)}. Pick one to see it on the board.</p>
+        </div>
+        <div><Rows rows={replies} /></div>
+      </div>
+    </section>
+  )}
+
+  {(f.into.length > 0 || f.from.length > 0) && (
+    <section class="wrap block">
+      <hr class="rule" />
+      <div class="split">
+        <div>
+          <h2>Where it connects</h2>
+          <p class="soft">Different move orders can reach the same position. That's called transposing, and it's why one opening can turn into another.</p>
+        </div>
+        <div class="two">
+          <div>
+            <h3>It can turn into</h3>
+            {f.into.length ? <Rows rows={links(f.into)} limit={6} /> : <p class="soft none">Nothing else. Every named line from here stays a {f.name}.</p>}
+          </div>
+          <div>
+            <h3>You can arrive from</h3>
+            {f.from.length ? <Rows rows={links(f.from)} limit={6} /> : <p class="soft none">Only the direct route.</p>}
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="wrap block" id="lines">
+    <hr class="rule" />
+    <div class="split">
+      <div>
+        <h2>{f.count === 1 ? "The one named line" : `All ${f.count} named lines`}</h2>
+        <p class="soft">{f.count === 1 ? "This opening has a single entry in the book." : "Pick any of them to load it on the board, then watch it or learn it."}</p>
+        {f.count > 20 && (
+          <div class="find"><label for="find">Find a line</label><input id="find" type="search" placeholder="Name or moves" data-find autocomplete="off" /><p class="soft" data-found aria-live="polite"></p></div>
+        )}
+      </div>
+      <div class="groups" data-groups>
+        {f.groups.map((g) => {
+          const items = g.ids.map((i) => f.lines[i]);
+          const li = (l: Family["lines"][number]) => (
+            <li><a href={lineHref(l.moves)} data-load={l.moves.join("_")}><span class="who">{(l.v.startsWith(g.name) ? l.v.slice(g.name.length).replace(/^,\s*/, "") : l.v) || (g.name === "Main line" ? f.name : g.name)}</span><span class="more">{moveText(l.moves)}</span></a></li>
+          );
+          return items.length > 1 && f.count > 8
+            ? <details><summary><span>{g.name === "Main line" ? f.name : g.name}</span><span class="n">{items.length}</span></summary><ul class="rows plain">{items.map(li)}</ul></details>
+            : <ul class="rows plain single">{items.map(li)}</ul>;
+        })}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap block last">
+    <hr class="rule" />
+    <h2>More like this for {SIDES[f.side]}</h2>
+    <ul class="alike">
+      {alike.map((a) => (
+        <li><a href={url(`/openings/${a.slug}/`)}>
+          <Diagram moves={a.main} flip={a.side === "b"} label="" thumb />
+          <span><strong>{a.name}</strong><span class="more">{a.blurb}</span></span>
+        </a></li>
+      ))}
+    </ul>
+  </section>
+</Base>
+<script>import "../../scripts/opening";</script>
