@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import Diagram from "../components/Diagram.astro";
+import { url } from "../lib/text";
+import "../styles/pages.css";
+---
+<Base title="Page not found | Still in Book" description="This page is out of book.">
+  <section class="spread lost">
+    <div class="head on-red fit"><h1 class="big">This page is out of book.</h1></div>
+    <div class="right"><div class="stage"><div class="board"><Diagram moves={["e4", "e5", "Ke2", "Ke7"]} label="A board where both kings have wandered out on move two" /></div></div></div>
+    <div class="next on-red">
+      <p>The address has a typo or the page has moved. Both kings are out for a walk too.</p>
+      <p class="controls"><a class="btn primary" href={url("/openings/")}>Browse the openings</a><a class="btn" href={url("/")}>Go to the board</a></p>
+    </div>
+  </section>
+</Base>
