@@ -26,14 +26,14 @@ const italian = get("italian-game");
   <Naming headline="How long can you stay in book?" sub="Play any first move. We'll name the opening as you go, and tell you the moment you're on your own." limit={6} />
 
   <section class="longer wrap" data-grow aria-labelledby="grow-title">
+    <div class="grow-intro">
+      <h2 id="grow-title">The name gets longer as you go</h2>
+      <p>"Book" is the part of a chess game that has been played and named before. Scroll to follow one opening through four of its names.</p>
+    </div>
     <div class="grow-board">
       <div class="board" data-grow-board><Diagram moves={growth[0].moves.split(" ")} label="Chess board" animate={false} /></div>
     </div>
     <div class="grow-steps">
-      <div class="grow-intro">
-        <h2 id="grow-title">The name gets longer as you go</h2>
-        <p>"Book" is the part of a chess game that has been played and named before. Scroll to follow one opening through four of its names.</p>
-      </div>
       {growth.map((g) => (
         <div class="step" data-moves={g.moves.replaceAll(" ", "_")}>
           <p class="step-name"><span>{g.old}</span><b>{g.add}</b></p>
@@ -82,15 +82,12 @@ const italian = get("italian-game");
 
   <section class="on-red how" aria-labelledby="how-title">
     <div class="wrap">
-      <h2 id="how-title">Watch it, follow it, then do it from memory</h2>
-      <div class="how-in">
-        <ol>
-          <li><h3>Watch it</h3><p>Press play on any opening. The moves run on the board with the reason for each one.</p></li>
-          <li><h3>Follow it</h3><p>Now you move the pieces. An arrow shows the way.</p></li>
-          <li><h3>Do it from memory</h3><p>No arrows, and we play the other side. Finish a line and we'll ask you again in a few days, so it sticks.</p></li>
-        </ol>
-        <div class="how-pic"><Diagram moves={italian.main} label={`The Italian Game after ${moveText(italian.main)}`} /></div>
-      </div>
+      <h2 id="how-title">Watch it, follow&nbsp;it, then do&nbsp;it from memory</h2>
+      <ol>
+        <li><div><h3>Watch it</h3><p>Press play on any opening. The moves run on the board with the reason for each one.</p></div><Diagram moves={italian.main.slice(0, 5)} label="The first five moves of the Italian Game playing on the board" thumb /></li>
+        <li><div><h3>Follow it</h3><p>Now you move the pieces. An arrow shows the way.</p></div><Diagram moves={italian.main.slice(0, 4)} arrow="f1c4" animate={false} label="The same game one move earlier, with an arrow from f1 to c4" thumb /></li>
+        <li><div><h3>Do it from memory</h3><p>No arrows, and we play the other side. Finish a line and it's back on your Learn page the next day, so it sticks.</p></div><Diagram moves={italian.main.slice(0, 4)} animate={false} label="The same position with no arrow" thumb /></li>
+      </ol>
       <p class="actions"><a class="btn primary" href={url("/openings/italian-game/?learn=w")}>Learn the Italian Game</a><span class="soft">Five moves. No account needed.</span></p>
     </div>
   </section>

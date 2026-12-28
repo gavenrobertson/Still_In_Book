@@ -1,5 +1,5 @@
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header) + var(--space-4)); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--header); }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: 400 var(--text-m)/1.6 var(--font-body);
@@ -92,6 +92,7 @@ img, svg { display: block; }
 /* ---- printed diagrams ---- */
 .diagram { width: 100%; height: auto; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 3px; overflow: hidden; }
 .diagram-paper { fill: var(--paper); }
+.diagram-arrow { fill: var(--ink); stroke: var(--paper); stroke-width: 6; stroke-linejoin: round; }
 .diagram .gone { opacity: 0; }
 /* Hatching turns to noise at thumbnail size, so small diagrams use the flat tint and a heavier outline. */
 .diagram.thumb { --p-w: 8; }

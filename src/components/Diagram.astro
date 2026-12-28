@@ -1,7 +1,8 @@
 ---
 import { diagram } from "../lib/diagram";
-interface Props { moves: string[]; flip?: boolean; label: string; animate?: boolean; class?: string; thumb?: boolean }
-const { moves, flip = false, label, animate = true, thumb = false, class: cls = "" } = Astro.props;
+import { arrowPath, center } from "../lib/arrow";
+interface Props { moves: string[]; flip?: boolean; label: string; animate?: boolean; class?: string; thumb?: boolean; arrow?: string }
+const { moves, flip = false, label, animate = true, thumb = false, arrow, class: cls = "" } = Astro.props;
 const { pieces, steps } = diagram(moves, flip);
 // The whole line plays in about a second, however long it is.
 const pace = steps ? Math.min(140, 900 / steps) : 0;
@@ -16,4 +17,5 @@ const pace = steps ? Math.min(140, 900 / steps) : 0;
       style={p.step ? `--dx:${p.dx * 100}px;--dy:${p.dy * 100}px;--at:${Math.round((p.step - 1) * pace)}ms` : undefined}
     ></use>
   ))}
+  {arrow && <path class="diagram-arrow" d={arrowPath(center(arrow.slice(0, 2), flip), center(arrow.slice(2), flip))}></path>}
 </svg>

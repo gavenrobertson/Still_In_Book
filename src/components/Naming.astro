@@ -9,7 +9,7 @@ const { headline, sub, limit } = Astro.props;
   <div class="head on-red fit">
     <div data-idle>
       <h1 class="big">{headline}</h1>
-      <p class="sub">{sub}</p>
+      <p class="sub wide-only">{sub}</p>
     </div>
     <div class="said" data-said hidden>
       <p class="said-line" data-line></p>
@@ -25,18 +25,18 @@ const { headline, sub, limit } = Astro.props;
       <div class="under">
         <div class="controls">
           <button class="btn primary grow" type="button" data-auto><Icon name="play" /><span>Play it for me</span></button>
-          <button class="btn" type="button" data-undo disabled>Take back</button>
-          <button class="btn" type="button" data-reset disabled>Start over</button>
+          <button class="btn icon-only" type="button" data-undo disabled><Icon name="back" /><span>Take back</span></button>
+          <button class="btn icon-only" type="button" data-reset disabled><Icon name="start" /><span>Start over</span></button>
           <button class="btn" type="button" data-flip aria-label="Flip the board"><Icon name="flip" /></button>
         </div>
-        <p class="note" data-note>White moves first. Drag a piece, or tap it and then tap a square.</p>
+        <p class="note" data-note>Play any first move and we'll name it. Drag a piece, or tap it and then tap a square.</p>
       </div>
     </div>
   </div>
 
   <div class="next on-red">
     <div data-in-book>
-      <h2 data-next-title>Popular first moves</h2>
+      <h2 data-next-title>First moves in the book</h2>
       <ul class="replies" data-replies></ul>
       <p class="status"><a class="link" data-read hidden href={url("/openings/")}>Read about this opening</a></p>
     </div>

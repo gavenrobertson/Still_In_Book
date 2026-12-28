@@ -1,4 +1,5 @@
 import type { Color, PieceSymbol } from "chess.js";
+import { arrowPath, center } from "./arrow";
 import { PIECE } from "./describe";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -23,6 +24,9 @@ export class Board {
   private arrows = document.createElementNS(SVG, "svg");
   private picked: string | null = null;
   private focused = "e2";
+  private marks: Partial<Record<Mark, string[]>> = {};
+  private shaft: [string?, string?] = [];
+  private pressed: number | null = null;
   private drag: { piece: Piece; from: string; x: number; y: number; moved: boolean; wasPicked: boolean; id: number } | null = null;
   flipped: boolean;
 
@@ -95,20 +99,18 @@ export class Board {
   }
 
   mark(marks: Partial<Record<Mark, string[]>>) {
+    this.marks = marks;
     for (const [sq, el] of this.squares) {
       for (const m of ["from", "to", "miss", "hint"] as Mark[]) el.classList.toggle(m, marks[m]?.includes(sq) ?? false);
     }
   }
 
   arrow(from?: string, to?: string) {
+    this.shaft = [from, to];
     this.arrows.replaceChildren();
     if (!from || !to) return;
-    const [x1, y1] = this.xy(from), [x2, y2] = this.xy(to);
-    const ax = x1 * 100 + 50, ay = y1 * 100 + 50, bx = x2 * 100 + 50, by = y2 * 100 + 50;
-    const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
-    const hx = bx - ux * 46, hy = by - uy * 46;
     const p = document.createElementNS(SVG, "path");
-    p.setAttribute("d", `M${ax - uy * 9} ${ay + ux * 9}L${hx - uy * 9} ${hy + ux * 9}L${hx - uy * 28} ${hy + ux * 28}L${bx - ux * 4} ${by - uy * 4}L${hx + uy * 28} ${hy - ux * 28}L${hx + uy * 9} ${hy - ux * 9}L${ax + uy * 9} ${ay - ux * 9}Z`);
+    p.setAttribute("d", arrowPath(center(from, this.flipped), center(to, this.flipped)));
     this.arrows.append(p);
   }
 
@@ -119,6 +121,9 @@ export class Board {
     this.root.classList.add("still");
     for (const p of this.pieces) this.place(p);
     this.label();
+    this.mark(this.marks);
+    this.arrow(...this.shaft);
+    this.pick(this.picked);
   }
 
   /** Call when whose turn it is, or what's allowed, has changed. */
@@ -203,6 +208,7 @@ export class Board {
 
   private down(e: PointerEvent) {
     if (e.button !== 0 || this.drag) return;
+    this.pressed = e.pointerId;
     const sq = this.squareOf(e.target);
     if (!sq) return;
     this.focused = sq;
@@ -230,7 +236,10 @@ export class Board {
 
   private up(e: PointerEvent) {
     const d = this.drag;
-    if (!d) return this.tap(this.squareOf(e.target));
+    // Only a press that began on the board counts, so a right click never moves a piece.
+    const ours = this.pressed === e.pointerId && e.button === 0;
+    if (ours) this.pressed = null;
+    if (!d) { if (ours) this.tap(this.squareOf(e.target)); return; }
     if (e.pointerId !== d.id) return;
     this.release();
     if (!d.moved) { if (d.wasPicked) this.pick(null); return; }
@@ -240,6 +249,7 @@ export class Board {
   }
 
   private cancel() {
+    this.pressed = null;
     if (!this.drag) return;
     const { piece } = this.drag;
     this.release();
