@@ -16,17 +16,28 @@ function visitor() {
     for (const c of res.headers.getSetCookie()) { const [pair] = c.split(";"), i = pair.indexOf("="); if (/Max-Age=0/.test(c)) jar.delete(pair.slice(0, i)); else jar.set(pair.slice(0, i), pair.slice(i + 1)); }
     return res;
   };
-  const send = (method, path, data, headers = {}) => go(path, { method, body: data && JSON.stringify(data), headers: { Origin: s.site, "Content-Type": "application/json", ...headers } });
-  return {
-    jar, go, send,
-    me: async () => (await go("/api/me")).json(),
+  const self = { id: "" };
+  const send = (method, path, data, headers = {}) => go(path, { method, body: data && JSON.stringify(data), headers: { Origin: s.site, "Content-Type": "application/json", "X-Account": self.id, ...headers } });
+  const me = async () => (await go("/api/me")).json();
+  const follow = async (to) => {
+    const back = await fetch(to, { redirect: "manual" });
+    const end = (await go(back.headers.get("location"))).headers.get("location");
+    self.id = (await me()).user?.id ?? "";
+    return end;
+  };
+  return Object.assign(self, {
+    jar, go, send, me,
     async signIn(who, provider = "lichess", next = "/me/") {
       s.people.next = who;
       const start = await go(`/api/auth/${provider}?next=${encodeURIComponent(next)}`);
-      const back = await fetch(start.headers.get("location"), { redirect: "manual" });
-      return (await go(back.headers.get("location"))).headers.get("location");
+      return follow(start.headers.get("location"));
     },
-  };
+    async link(who, provider) {
+      s.people.next = who;
+      const res = await send("POST", "/api/auth/link", { provider });
+      return res.ok ? follow((await res.json()).to) : res.status;
+    },
+  });
 }
 const line = (over = {}) => ({ slug: "italian-game", side: "w", moves: "e4_e5_Nf3_Nc6_Bc4", name: "Italian Game", box: 0, due: 1000, misses: 0, at: 1000, ...over });
 
@@ -53,7 +64,7 @@ test("a sign-in can't be forged, replayed or sent to another site", async () => 
   const victim = visitor();
   assert.equal((await victim.go(back.headers.get("location"))).headers.get("location"), "/me/?problem=expired");
   assert.equal((await victim.me()).user, null);
-  for (const next of ["https://evil.example/", "//evil.example/", "/\\evil.example", "javascript:alert(1)"]) assert.equal(await visitor().signIn("alice", "lichess", next), "/me/?welcome=", next);
+  for (const next of ["https://evil.example/", "//evil.example/", "/\\evil.example", "javascript:alert(1)", "/.//evil.example/a", "/.//x//evil.example/a", "/x/..//evil.example"]) assert.equal(await visitor().signIn("alice", "lichess", next), "/me/?welcome=", next);
   assert.equal(await visitor().signIn(null), "/me/?problem=cancelled");
   s.people.badNonce = true;
   assert.equal(await visitor().signIn("gail", "google"), "/me/?problem=failed");
@@ -63,12 +74,45 @@ test("a sign-in can't be forged, replayed or sent to another site", async () => 
 test("two ways in reach one account, and nobody can take another's", async () => {
   const a = visitor();
   await a.signIn("bob");
-  await a.signIn("bob@g", "google");
+  assert.equal(await a.link("bob@g", "google"), "/me/");
   assert.deepEqual((await a.me()).user.logins, ["google", "lichess"]);
   const b = visitor();
   await b.signIn("carol");
-  assert.equal(await b.signIn("bob@g", "google"), "/me/?problem=taken");
+  assert.equal(await b.link("bob@g", "google"), "/me/?problem=taken");
   assert.deepEqual((await b.me()).user.logins, ["lichess"]);
+  assert.equal(await a.link("other", "google"), 409, "one of each");
+  assert.equal((await a.send("DELETE", "/api/auth/link", { provider: "lichess" })).status, 200);
+  assert.equal((await a.send("DELETE", "/api/auth/link", { provider: "google" })).status, 400, "the last way in stays");
+  const c = visitor();
+  await c.signIn("bob@g", "google");
+  assert.equal(c.id, a.id);
+});
+
+test("signing in while someone else is signed in switches account and never joins them", async () => {
+  const a = visitor();
+  await a.signIn("first");
+  const first = a.id, old = a.jar.get("__Host-sib");
+  await a.signIn("second", "google");
+  assert.notEqual(a.id, first);
+  assert.deepEqual((await a.me()).user.logins, ["google"]);
+  const ghost = visitor();
+  ghost.jar.set("__Host-sib", old);
+  assert.equal((await ghost.me()).user, null, "the earlier sign-in here has ended");
+  // Asked for by one account, finished after another has signed in.
+  s.people.next = "joiner";
+  const { to } = await (await a.send("POST", "/api/auth/link", { provider: "lichess" })).json();
+  const flow = a.jar.get("__Host-sib-flow");
+  await a.signIn("first");
+  a.jar.set("__Host-sib-flow", flow);
+  const back = await fetch(to, { redirect: "manual" });
+  assert.equal((await a.go(back.headers.get("location"))).headers.get("location"), "/me/?problem=expired");
+});
+
+test("a page showing another account can't change this one", async () => {
+  const a = visitor(), b = visitor();
+  await a.signIn("stale-a"); await b.signIn("stale-b");
+  for (const id of [a.id, ""]) for (const [m, p] of [["DELETE", "/api/me"], ["PUT", "/api/me/name"], ["PUT", "/api/saved"], ["PUT", "/api/practice"], ["POST", "/api/auth/link"], ["POST", "/api/signout"]]) assert.equal((await b.send(m, p, {}, { "X-Account": id })).status, 409, `${m} ${p}`);
+  assert.equal((await b.me()).user.id, b.id);
 });
 
 test("usernames: rules, reserved names and duplicates in any case", async () => {
@@ -107,9 +151,35 @@ test("saved lines and practice, with the latest run winning", async () => {
   await a.send("PUT", "/api/practice", { lines: [line({ at: 2000, box: 3 })] });
   await a.send("PUT", "/api/practice", { lines: [line({ at: 1000, box: 1 })] });
   assert.equal((await a.me()).practice[0].box, 3);
-  for (const bad of [line({ side: "x" }), line({ box: -1 }), line({ due: 1e15 }), line({ name: 5 }), null]) assert.equal((await a.send("PUT", "/api/practice", { lines: [bad] })).status, 400);
+  const mixed = await (await a.send("PUT", "/api/practice", { lines: [line({ side: "x" }), line({ box: -1 }), line({ due: 1e15 }), line({ name: 5 }), null, line({ slug: "ruy-lopez", at: Date.now() + 9e8, due: Date.now() + 9e9 })] })).json();
+  assert.equal(mixed.skipped, 5);
+  assert.equal(mixed.practice.length, 2, "a good line gets through beside bad ones");
+  const fast = mixed.practice.find((l) => l.slug === "ruy-lopez");
+  assert.ok(fast.at <= Date.now(), "a fast clock is put right");
+  await a.send("DELETE", "/api/practice", line({ slug: "ruy-lopez" }));
   await a.send("DELETE", "/api/practice", line());
   assert.equal((await a.me()).practice.length, 0);
+});
+
+test("a device that's behind can't undo practice progress, and a full account still updates", async () => {
+  const a = visitor(), DAY = 86_400_000, T = Date.now() - 100 * DAY;
+  await a.signIn("nina");
+  const run = async (over) => (await (await a.send("PUT", "/api/practice", { lines: [line(over)] })).json()).practice[0];
+  await run({ box: 3, at: T, due: T + 21 * DAY });
+  let l = await run({ box: 0, at: T + 22 * DAY, due: T + 23 * DAY });
+  assert.deepEqual([l.box, l.due], [4, T + 82 * DAY], "a clean run on a new device counts on from the last");
+  l = await run({ box: 0, at: T + 30 * DAY, due: T + 31 * DAY });
+  assert.deepEqual([l.box, l.due], [4, T + 82 * DAY], "a second run before it's due changes nothing");
+  l = await run({ box: 0, misses: 2, at: T + 40 * DAY, due: T + 41 * DAY });
+  assert.deepEqual([l.box, l.due], [0, T + 41 * DAY], "misses start it again");
+  const squares = ["a3", "a4", "b3", "b4", "c3", "c4", "d3", "d4", "e3", "e4"];
+  const many = squares.flatMap((x) => squares.flatMap((y) => squares.map((z) => line({ moves: `${x}_${y}_${z}` }))));
+  const sent = await Promise.all([0, 200, 400, 600, 800].map((i) => a.send("PUT", "/api/practice", { lines: many.slice(i, i + 200) }).then((r) => r.json())));
+  assert.ok(sent.every((r) => !r.skipped));
+  while ((await a.me()).practice.length < 1000) await a.send("PUT", "/api/practice", { lines: many.slice(800) });
+  const last = await (await a.send("PUT", "/api/practice", { lines: [line({ slug: "ruy-lopez" }), line({ misses: 1, at: T + 50 * DAY })] })).json();
+  assert.equal(last.full, 1);
+  assert.equal(last.practice.find((p) => p.moves === line().moves).at, T + 50 * DAY);
 });
 
 test("only the owner, from our own pages, can read or change an account", async () => {
@@ -137,6 +207,7 @@ test("export has everything, and delete leaves nothing", async () => {
   const file = await a.go("/api/me/export"), data = await file.json();
   assert.match(file.headers.get("content-disposition"), /attachment/);
   assert.deepEqual([data.user.name, data.playing.length, data.saved.length, data.practice.length], ["judy", 1, 1, 1]);
+  assert.deepEqual(data.logins, [{ provider: "lichess", subject: "judy" }], "including the id we were given");
   assert.equal((await a.send("DELETE", "/api/me")).status, 200);
   assert.equal((await second.me()).user, null, "every device is signed out");
   await a.signIn("judy");
@@ -152,6 +223,6 @@ test("pages are still served as files, and too many changes are slowed down", as
   await a.signIn("ken");
   const codes = await Promise.all(Array.from({ length: 80 }, () => a.send("PUT", "/api/saved", { slug: "ruy-lopez", on: true }).then((r) => r.status)));
   assert.ok(codes.includes(429));
-  const tries = await Promise.all(Array.from({ length: 40 }, () => a.go("/api/auth/lichess").then((r) => r.status)));
-  assert.ok(tries.includes(302) && tries.includes(429));
+  const tries = await Promise.all(Array.from({ length: 130 }, () => a.go("/api/auth/lichess").then((r) => r.headers.get("location"))));
+  assert.ok(tries.includes("/me/?problem=busy") && tries.some((t) => t.includes("/oauth")));
 });

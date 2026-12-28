@@ -40,7 +40,7 @@ const nextToMove = start % 2 === 0 ? "White" : "Black";
 const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLES[s as keyof typeof STYLES]).join(", "), LEVELS[f.level], COMMON[f.common], `ECO ${f.eco}`];
 ---
 <Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
-  <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} aria-label={`${f.name} on the board`}>
+  <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} data-jobs={f.jobs.join(" ")} aria-label={`${f.name} on the board`}>
     <div class="head on-red fit">
       <p class="crumb"><a href={url("/openings/")}>Openings</a></p>
       <h1 class="big">{f.name}</h1>
@@ -105,7 +105,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
       </div>
 
       <div class="coach" data-for="learn" hidden>
-        <div class="modes small" role="group" aria-label="Which side do you want to practise?">
+        <div class="modes small" role="group" aria-label="Which side do you want to practice?">
           <button type="button" data-as="w" aria-pressed={f.side === "w"}>As White</button>
           <button type="button" data-as="b" aria-pressed={f.side === "b"}>As Black</button>
         </div>
@@ -200,4 +200,4 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
     </ul>
   </section>
 </Base>
-<script>import "../../scripts/mine"; import "../../scripts/opening";</script>
+<script>import "../../scripts/opening"; import "../../scripts/mine";</script>

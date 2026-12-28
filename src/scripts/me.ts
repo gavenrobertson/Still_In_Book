@@ -1,19 +1,20 @@
-import { api, arrive, clearFlag, dialog, JOBS, me, para, PROMISE, PROVIDERS, signInButtons, type Account, type Job, type Playing } from "../lib/account";
+import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, PROMISE, PROVIDERS, RANKS, signedOutHere, signInButtons, type Account, type Job, type Playing, type Provider } from "../lib/account";
 import { drawDiagram } from "../lib/draw";
-import { all, bringOver, clearAccount, isDue, leftBehind, sync, when } from "../lib/progress";
+import { offer } from "../lib/offer";
+import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
 import { moveText, movesParam, url } from "../lib/text";
 import type { Side } from "../lib/types";
 
-interface Opening { slug: string; name: string; side: Side; first: string; common: "main" | "side" | "rare"; main: string[] }
+interface Opening { slug: string; name: string; side: Side; jobs: Job[]; common: "main" | "side" | "rare"; main: string[] }
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const PROBLEMS: Record<string, string> = {
   expired: "That sign-in took too long or was started in another tab. Try again.",
   cancelled: "You didn't finish signing in. Nothing was changed.",
   failed: "The other site didn't confirm who you are. Try again in a minute.",
+  busy: "Lots of people are signing in from your network. Wait a minute, then try again.",
   taken: "That sign-in already belongs to a different account here, so we left both alone.",
 };
-const RANKS = { 1: "Primary", 2: "Secondary" } as const;
 let account: Account, openings: Opening[] = [];
 const find = (slug: string) => openings.find((o) => o.slug === slug);
 const page = (slug: string, moves: string[] = [], learn?: Side) => url(`/openings/${slug}/`) + (moves.length || learn ? `?${[moves.length && `m=${movesParam(moves)}`, learn && `learn=${learn}`].filter(Boolean).join("&")}` : "");
@@ -21,33 +22,34 @@ const problem = (text: string) => { $("problem").textContent = text; $("problem"
 const attempt = async (work: () => Promise<void>) => { problem(""); try { await work(); } catch (e) { problem((e as Error).message); } };
 
 // ---- playing now
-function picker(job: Job, rank: 1 | 2, now?: Playing) {
-  const label = el("label", "choose"), select = el("select");
-  label.append(el("span", "", now ? "Change" : "Choose one"), select);
-  select.setAttribute("aria-label", `${RANKS[rank]} opening ${JOBS[job]}`);
-  select.append(new Option(now ? now.opening : "Choose an opening", now?.slug ?? "", true, true));
-  if (now) select.append(new Option("Take it out", "-"));
-  const pool = openings.filter((o) => (o.side === "w") === (job === "white") && o.slug !== now?.slug).sort((a, b) => a.name.localeCompare(b.name));
-  // The openings that really answer that first move come first.
-  const suits = (o: Opening) => (job === "white" ? o.common === "main" : (o.first === "e4") === (job === "e4"));
-  for (const [title, list] of [[job === "white" ? "Most played" : `${JOBS[job]}`, pool.filter(suits)], ["Everything else", pool.filter((o) => !suits(o))]] as const) {
+function choose(job: Job, rank: 1 | 2, now?: Playing) {
+  const label = el("label", "", "Opening"), select = el("select"), save = el("button", "btn primary", "Save"), out = el("button", "btn", "Take it out"), bad = para("", "bad"), buttons = el("p", "actions");
+  select.append(new Option("Choose one", "", true, !now));
+  const pool = openings.filter((o) => o.jobs.includes(job)).sort((a, b) => a.name.localeCompare(b.name));
+  for (const [title, list] of [["Most played", pool.filter((o) => o.common === "main")], ["The rest", pool.filter((o) => o.common !== "main")]] as const) {
     const g = document.createElement("optgroup");
     g.label = title;
-    g.append(...list.map((o) => new Option(o.name, o.slug)));
+    g.append(...list.map((o) => new Option(o.name, o.slug, false, o.slug === now?.slug)));
     select.append(g);
   }
-  select.addEventListener("change", () => attempt(async () => {
-    select.disabled = true;
-    try { account.playing = (await api<{ playing: Playing[] }>("PUT", "/playing", { job, rank, slug: select.value === "-" ? null : select.value })).playing; }
-    finally { jobs(); }
-    document.querySelector<HTMLElement>(`[data-slot="${job}${rank}"] select`)?.focus({ preventScroll: true });
-  }));
-  return label;
+  select.id = label.htmlFor = "ask-opening";
+  save.type = out.type = "button";
+  bad.setAttribute("role", "alert");
+  buttons.append(save, ...(now ? [out] : []));
+  const d = dialog(`${RANKS[rank]}, ${JOBS[job].replace(/^A/, "a")}`, para(JOB_HELP[job]), label, select, bad, buttons);
+  d.addEventListener("close", () => document.querySelector<HTMLElement>(`[data-slot="${job}${rank}"] button`)?.focus({ preventScroll: true }));
+  const put = async (slug: string | null) => {
+    save.disabled = out.disabled = true;
+    try { account.playing = (await api<{ playing: Playing[] }>("PUT", "/playing", { job, rank, slug })).playing; jobs(); d.close(); }
+    catch (e) { bad.textContent = (e as Error).message; save.disabled = out.disabled = false; }
+  };
+  save.addEventListener("click", () => { if (select.value) put(select.value); else { bad.textContent = "Choose an opening first."; select.focus(); } });
+  out.addEventListener("click", () => put(null));
 }
 function jobs() {
   $("jobs").replaceChildren(...(Object.keys(JOBS) as Job[]).map((job) => {
     const col = el("section", "job");
-    col.append(el("h3", "", JOBS[job]));
+    col.append(el("h3", "", JOBS[job]), para(JOB_HELP[job], "soft"));
     for (const rank of [1, 2] as const) {
       const now = account.playing.find((p) => p.job === job && p.rank === rank), o = now && find(now.slug);
       const slot = el("div", `slot rank${rank}`), words = el("div");
@@ -69,7 +71,11 @@ function jobs() {
         name.append(a);
         words.append(name, learn);
       }
-      words.append(picker(job, rank, now));
+      const change = el("button", "link", now ? "Change" : "Choose one");
+      change.type = "button";
+      change.setAttribute("aria-label", `${now ? "Change" : "Choose"} your ${RANKS[rank].toLowerCase()} opening ${JOBS[job].replace(/^A/, "a")}`);
+      change.addEventListener("click", () => choose(job, rank, now));
+      words.append(change);
       slot.append(words);
       col.append(slot);
     }
@@ -78,21 +84,24 @@ function jobs() {
 }
 
 // ---- saved
-let lineNames: Map<string, string> | null = null;
+let lineNames: Map<string, string> | null = null, every = false;
+const FIRST = 6;
 async function saved() {
   const list = account.saved;
   if (list.some((s) => s.moves) && !lineNames) {
-    const rows = await fetch(url("/data/lines.json")).then((r) => r.json(), () => []) as [string, string, string][];
+    const rows = await file<[string, string, string][]>("/data/lines.json").catch(() => []);
     lineNames = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   }
-  $("saved-note").textContent = list.length ? `${list.length} ${list.length === 1 ? "opening or line" : "openings and lines"}.` : "Nothing yet.";
+  $("saved-note").textContent = list.length ? "Newest first." : "Nothing yet.";
+  $("more").hidden = every || list.length <= FIRST;
+  $("more").textContent = `Show all ${list.length}`;
   if (!list.length) {
     const li = el("li", "none"), a = el("a", "", "Browse the openings");
     a.href = url("/openings/");
     li.append("Press Save on any opening, or on a single line inside it. ", a);
     return $("saved").replaceChildren(li);
   }
-  $("saved").replaceChildren(...list.map((s) => {
+  $("saved").replaceChildren(...(every ? list : list.slice(0, FIRST)).map((s) => {
     const o = find(s.slug), moves = s.moves ? s.moves.split("_") : o?.main ?? [];
     const li = el("li"), a = el("a"), rm = el("button", "link", "Remove"), name = (s.moves && lineNames?.get(s.moves)) || s.opening;
     a.href = page(s.slug, s.moves ? moves : []);
@@ -115,22 +124,31 @@ async function saved() {
 
 function practice() {
   const lines = all(), due = lines.filter((l) => isDue(l)).length;
+  $("go-practice").classList.toggle("primary", !!due);
   $("practice").textContent = !lines.length ? "Finish a line from memory and it's kept here, with the day it's next due."
     : `${lines.length} ${lines.length === 1 ? "line" : "lines"} learned. ${due ? `${due} ${due === 1 ? "is" : "are"} ready to practice now.` : `The next one is due ${when(lines[0].due)}.`}`;
 }
-function offer() {
-  const n = leftBehind().length;
-  $("offer").hidden = !n;
-  $("offer-title").textContent = n === 1 ? "Bring over the line you've learned?" : `Bring over the ${n} lines you've learned?`;
-}
 function who() {
   const { user, providers } = account;
-  $("title").textContent = user!.name ?? "Your openings";
+  greet();
   $("name-form").querySelector("input")!.value = user!.name ?? "";
-  $("logins").textContent = user!.logins.map((l) => PROVIDERS[l]).join(" and ");
+  $("logins").replaceChildren(...user!.logins.map((l) => {
+    const li = el("li", "", PROVIDERS[l]);
+    if (user!.logins.length > 1) {
+      const rm = el("button", "link", "Remove");
+      rm.type = "button";
+      rm.setAttribute("aria-label", `Remove ${PROVIDERS[l]} as a way to sign in`);
+      rm.addEventListener("click", () => attempt(async () => { await api("DELETE", "/auth/link", { provider: l }); user!.logins = user!.logins.filter((x) => x !== l); who(); $("add").querySelector("button")?.focus(); }));
+      li.append(rm);
+    }
+    return li;
+  }));
   const more = providers.filter((p) => !user!.logins.includes(p));
-  $("add").replaceChildren(...(more.length ? [para("Add another, so you can still get in if you lose one."), signInButtons(more, "/me/")] : []));
+  $("add").replaceChildren(...(more.length ? [para("Add another, so you can still get in if you lose one."), signInButtons(more, "/me/", add)] : []));
 }
+const add = (p: Provider) => attempt(async () => { location.href = (await api<{ to: string }>("POST", "/auth/link", { provider: p })).to; });
+
+const greet = () => { $("lead").textContent = `${account.user!.name ? `Signed in as ${account.user!.name}. ` : ""}${account.playing.length ? "What you play, what's due, and what you've saved." : "Start with one opening for White. You can change it whenever you like."}`; };
 
 async function start() {
   const params = new URLSearchParams(location.search), said = params.get("problem");
@@ -143,12 +161,13 @@ async function start() {
     $("out").hidden = false;
     return;
   }
-  openings = await fetch(url("/data/openings.json")).then((r) => r.json(), () => []);
-  $("lead").textContent = account.playing.length ? "What you play, what you've saved, and what's due." : "Start with one opening for White. You can change any of these whenever you like.";
-  who(); jobs(); practice(); offer();
+  try { openings = await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
+  who(); jobs(); practice();
   $("in").hidden = false;
   await saved();
-  sync().then(practice, () => {});
+  await sync().catch((e) => problem(e.message));
+  practice();
+  offer($("offer"), () => { practice(); onward(); });
 }
 
 $("name-form").addEventListener("submit", async (e) => {
@@ -158,18 +177,36 @@ $("name-form").addEventListener("submit", async (e) => {
   try {
     account.user!.name = (await api<{ name: string }>("PUT", "/me/name", { name: input.value.trim() })).name;
     help.textContent = "Saved.";
-    $("title").textContent = account.user!.name;
+    greet();
   } catch (err) { help.textContent = (err as Error).message; help.classList.add("bad"); input.focus(); }
 });
-$("bring").addEventListener("click", () => attempt(async () => { await bringOver(); practice(); offer(); $("practice").scrollIntoView({ block: "center" }); }));
-$("leave").addEventListener("click", () => { $("offer").hidden = true; });
-function leave() { clearAccount(); clearFlag(); location.href = url("/me/"); }
-$("signout").addEventListener("click", () => attempt(async () => { await sync().catch(() => {}); await api("POST", "/signout"); leave(); }));
+/** The offer's buttons go away when used, so focus moves on to Practice. */
+const onward = () => { const h = document.getElementById("practice-title")!; h.focus({ preventScroll: true }); h.scrollIntoView({ block: "center" }); };
+$("more").addEventListener("click", async () => { every = true; await saved(); $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus(); });
+function leave() { clearAccount(); signedOutHere(); location.href = url("/me/"); }
+const signOut = () => attempt(async () => { await api("POST", "/signout"); leave(); });
+$("signout").addEventListener("click", async () => {
+  await sync().catch(() => {});
+  const n = unsent().length;
+  if (!n) return signOut();
+  const go = el("button", "btn", "Sign out anyway");
+  go.type = "button";
+  const d = dialog("Some practice hasn't been saved", para(`${n === 1 ? "One line hasn't" : `${n} lines haven't`} reached your account yet. Signing out now loses ${n === 1 ? "it" : "them"}.`), go);
+  go.addEventListener("click", () => { d.close(); signOut(); });
+  const stay = d.querySelector<HTMLElement>(":scope > .link")!;
+  stay.textContent = "Stay signed in";
+  stay.focus();
+});
 $("delete").addEventListener("click", () => {
   const b = el("button", "btn primary", "Delete everything"), bad = para("", "bad");
   b.type = "button";
   bad.setAttribute("role", "alert");
   b.addEventListener("click", async () => { b.disabled = true; try { await api("DELETE", "/me"); leave(); } catch (e) { bad.textContent = (e as Error).message; b.disabled = false; } });
-  dialog("Delete your account?", para("This removes your username, what you play, your saved openings and your practice. It can't be undone."), b, bad).querySelector(":scope > .link")!.textContent = "Keep my account";
+  const no = dialog("Delete your account?", para("This removes your username, what you play, your saved openings and your practice. It can't be undone."), b, bad).querySelector<HTMLElement>(":scope > .link")!;
+  no.textContent = "Keep my account";
+  no.focus();
 });
 start();
+onSwitch(() => location.reload());
+// Going Back after signing out mustn't show the old page.
+addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

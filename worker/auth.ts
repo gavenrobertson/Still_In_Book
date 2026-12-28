@@ -13,15 +13,22 @@ const AGENT = { "User-Agent": "still-in-book (website sign-in)" };
 
 /** Only paths on this site, so a sign-in link can't be used to send people elsewhere. */
 function safeNext(next: string | null, origin: string) {
-  if (!next?.startsWith("/")) return "/me/";
-  try { const to = new URL(next, origin); return to.origin === origin ? to.pathname + to.search : "/me/"; } catch { return "/me/"; }
+  try {
+    const to = new URL(next ?? "", origin);
+    // "//somewhere" would be read as another site when it's used as an address again.
+    if (next?.startsWith("/") && to.origin === origin && !to.pathname.startsWith("//")) return to.pathname + to.search;
+  } catch { /* falls through */ }
+  return "/me/";
 }
 
-export async function begin(req: Request, env: Env, provider: Provider) {
+interface Flow { provider: string; state: string; verifier: string; next: string; /** The account a second way in is being added to. */ link?: string }
+
+/** Where to send someone to sign in, and the cookie that ties the answer to this browser. */
+async function plan(req: Request, env: Env, provider: Provider, next: string, link?: string) {
   const here = new URL(req.url);
   if (!providers(env).includes(provider)) throw new Problem(404, "That way of signing in isn't set up.");
   const state = random(16), verifier = random(48);
-  const flow = btoa(JSON.stringify({ provider, state, verifier, next: safeNext(here.searchParams.get("next"), here.origin) }));
+  const flow = btoa(JSON.stringify({ provider, state, verifier, next, link } satisfies Flow));
   const q = new URLSearchParams({
     response_type: "code", state, code_challenge_method: "S256", code_challenge: await sha256(verifier),
     redirect_uri: `${here.origin}/api/auth/${provider}/callback`,
@@ -29,18 +36,35 @@ export async function begin(req: Request, env: Env, provider: Provider) {
     // "openid" alone gives an id number: no email address and no real name.
     ...(provider === "google" ? { scope: "openid", nonce: state, prompt: "select_account" } : {}),
   });
-  const to = provider === "google" ? (env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth") : `${lichess(env)}/oauth`;
-  return new Response(null, { status: 302, headers: { Location: `${to}?${q}`, "Set-Cookie": set(FLOW, encodeURIComponent(flow), 600), "Cache-Control": "no-store" } });
+  const to = provider === "google" ? env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth" : `${lichess(env)}/oauth`;
+  return { to: `${to}?${q}`, cookie: set(FLOW, encodeURIComponent(flow), 600) };
+}
+export async function begin(req: Request, env: Env, provider: Provider) {
+  const here = new URL(req.url), { to, cookie } = await plan(req, env, provider, safeNext(here.searchParams.get("next"), here.origin));
+  return new Response(null, { status: 302, headers: { Location: to, "Set-Cookie": cookie, "Cache-Control": "no-store" } });
+}
+/** Adding a second way in is asked for from the Me page. Signing in never does it by itself. */
+export async function beginLink(req: Request, env: Env, user: User, provider: Provider) {
+  if (await env.DB.prepare("SELECT 1 FROM identities WHERE user_id = ? AND provider = ?").bind(user.id, provider).first()) throw new Problem(409, "That's already one of your ways to sign in.");
+  const { to, cookie } = await plan(req, env, provider, "/me/", user.id);
+  return json({ to }, 200, { "Set-Cookie": cookie });
+}
+/** One way in always has to stay. */
+export async function unlink(env: Env, user: User, provider: Provider) {
+  const { meta } = await env.DB.prepare("DELETE FROM identities WHERE user_id = ?1 AND provider = ?2 AND EXISTS (SELECT 1 FROM identities WHERE user_id = ?1 AND provider <> ?2)").bind(user.id, provider).run();
+  if (!meta.changes) throw new Problem(400, "That's your only way to sign in, so it has to stay.");
+  return json({ ok: true });
 }
 
+export const backTo = (path: string, cookies: string[] = []) => {
+  const headers = new Headers({ Location: path, "Cache-Control": "no-store" });
+  for (const c of [set(FLOW, "", 0), ...cookies]) headers.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers });
+};
+
 export async function finish(req: Request, env: Env, provider: Provider) {
-  const here = new URL(req.url);
-  const leave = (path: string, cookies: string[] = []) => {
-    const headers = new Headers({ Location: path, "Cache-Control": "no-store" });
-    for (const c of [set(FLOW, "", 0), ...cookies]) headers.append("Set-Cookie", c);
-    return new Response(null, { status: 302, headers });
-  };
-  let flow: { provider: string; state: string; verifier: string; next: string };
+  const here = new URL(req.url), leave = backTo;
+  let flow: Flow;
   try { flow = JSON.parse(atob(decodeURIComponent(cookie(req, FLOW) ?? ""))); } catch { return leave("/me/?problem=expired"); }
   if (flow.provider !== provider || !flow.state || flow.state !== here.searchParams.get("state")) return leave("/me/?problem=expired");
   const code = here.searchParams.get("code");
@@ -53,8 +77,8 @@ export async function finish(req: Request, env: Env, provider: Provider) {
   const now = Math.floor(Date.now() / 1000);
   const known = await env.DB.prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?").bind(provider, subject).first<{ user_id: string }>();
   const current = await userFor(req, env);
-  if (current) {
-    // Already signed in: this adds a second way in to the same account.
+  if (flow.link) {
+    if (current?.id !== flow.link) return leave("/me/?problem=expired");
     if (known && known.user_id !== current.id) return leave("/me/?problem=taken");
     if (!known) await env.DB.prepare("INSERT OR IGNORE INTO identities (provider, subject, user_id) VALUES (?, ?, ?)").bind(provider, subject, current.id).run();
     return leave("/me/");
@@ -74,12 +98,14 @@ export async function finish(req: Request, env: Env, provider: Provider) {
       id = other.user_id;
     }
   }
-  const token = random();
+  const token = random(), before = cookie(req, SESSION);
   await env.DB.batch([
+    // Whoever was signed in here before is signed out here.
+    env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(before ? await sha256(before) : ""),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires < ?").bind(id, now),
     env.DB.prepare("INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)").bind(await sha256(token), id, now + DAYS * DAY),
   ]);
-  const to = new URL(flow.next, here.origin);
+  const to = new URL(here.origin + safeNext(flow.next, here.origin));
   to.searchParams.set("welcome", "");
   return leave(to.pathname + to.search, [set(SESSION, token, DAYS * DAY)]);
 }

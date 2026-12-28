@@ -1,6 +1,6 @@
 // The account API. Pages are static files; only /api/* reaches this code.
 import openings from "../src/data/generated/slugs.json";
-import { begin, finish, forgetCookie, providers, signOut, userFor, type Provider } from "./auth";
+import { backTo, begin, beginLink, finish, forgetCookie, providers, signOut, unlink, userFor, type Provider } from "./auth";
 import { json, Problem, type Env, type User } from "./env";
 
 const BOOK = openings as unknown as Record<string, [side: "w" | "b", name: string]>;
@@ -13,6 +13,8 @@ const LIMITS = { saved: 500, practice: 1000 };
 
 const need = (ok: unknown, message: string) => { if (!ok) throw new Problem(400, message); };
 const slugOk = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(BOOK, v);
+/** Rows can be removed even if their opening has since left the book. */
+const slugLike = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,100}$/.test(v);
 const lineOk = (v: unknown): v is string => typeof v === "string" && v.length <= 420 && LINE.test(v);
 const whole = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 
@@ -23,17 +25,21 @@ async function body<T>(req: Request, max = 20_000): Promise<Partial<T>> {
   throw new Problem(400, "That request didn't make sense.");
 }
 
-async function everything(user: User, env: Env) {
+async function rows(user: User, env: Env) {
   const q = (sql: string) => env.DB.prepare(sql).bind(user.id);
   const [logins, playing, saved, practice] = await env.DB.batch([
-    q("SELECT provider FROM identities WHERE user_id = ? ORDER BY provider"),
+    q("SELECT provider, subject FROM identities WHERE user_id = ? ORDER BY provider"),
     q("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job, rank"),
     q("SELECT slug, moves, created FROM saved WHERE user_id = ? ORDER BY created DESC"),
     q("SELECT slug, side, moves, name, box, due, misses, at FROM practice WHERE user_id = ? ORDER BY due"),
   ]);
+  return { user, logins: logins.results as { provider: string; subject: string }[], playing: playing.results, saved: saved.results, practice: practice.results };
+}
+async function everything(user: User, env: Env) {
+  const all = await rows(user, env);
   return {
-    user: { name: user.name, listed: !!user.listed, created: user.created, logins: (logins.results as { provider: string }[]).map((r) => r.provider) },
-    playing: named(playing.results), saved: named(saved.results), practice: practice.results,
+    user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created, logins: all.logins.map((l) => l.provider) },
+    playing: named(all.playing), saved: named(all.saved), practice: all.practice,
   };
 }
 
@@ -65,7 +71,7 @@ async function setPlaying(req: Request, env: Env, user: User) {
 
 async function setSaved(req: Request, env: Env, user: User) {
   const { slug, moves = "", on } = await body<{ slug: string; moves: string; on: boolean }>(req);
-  need(slugOk(slug), "We don't know that opening.");
+  need(on ? slugOk(slug) : slugLike(slug), "We don't know that opening.");
   need(moves === "" || lineOk(moves), "We can't read that line.");
   if (!on) await env.DB.prepare("DELETE FROM saved WHERE user_id = ? AND slug = ? AND moves = ?").bind(user.id, slug, moves).run();
   else {
@@ -77,26 +83,44 @@ async function setSaved(req: Request, env: Env, user: User) {
 }
 
 interface Practice { slug: string; side: string; moves: string; name: string; box: number; due: number; misses: number; at: number }
+/** Days until the next practice, by box. The same steps as src/lib/progress.ts. */
+const GAPS = [1, 3, 7, 21, 60], DAY = 86_400_000;
+const key = (l: Practice) => `${l.slug}|${l.side}|${l.moves}`;
+
+/** Fits a run into what the account already knows, so a device that's behind can't undo progress. */
+function fit(l: Practice, had?: Practice): Practice {
+  if (!had || l.misses) return l;
+  if (had.due > l.at) return l.box > had.box ? l : { ...l, box: had.box, due: had.due };
+  const box = Math.min(had.box + 1, GAPS.length - 1);
+  return l.box >= box ? l : { ...l, box, due: l.due + (GAPS[box] - GAPS[l.box]) * DAY };
+}
 async function putPractice(req: Request, env: Env, user: User) {
   const { lines } = await body<{ lines: Practice[] }>(req, 200_000);
   need(Array.isArray(lines) && lines.length > 0 && lines.length <= 200, "Send between 1 and 200 lines.");
-  const far = Date.now() + 90 * 86_400_000;
+  const list = () => env.DB.prepare("SELECT slug, side, moves, name, box, due, misses, at FROM practice WHERE user_id = ? ORDER BY due").bind(user.id).all<Practice>();
+  const known = new Map((await list()).results.map((l) => [key(l), l]));
+  const now = Date.now(), keep: Practice[] = [];
+  let skipped = 0, full = 0, room = LIMITS.practice - known.size;
   for (const l of lines!) {
-    need(l && slugOk(l.slug) && lineOk(l.moves) && (l.side === "w" || l.side === "b"), "We can't read one of those lines.");
-    need(typeof l.name === "string" && l.name.length <= 160 && whole(l.box, 9) && whole(l.misses, 999) && whole(l.due, far) && whole(l.at, Date.now() + 86_400_000), "We can't read one of those lines.");
+    // One unreadable line doesn't hold up the others.
+    if (!(l && slugOk(l.slug) && lineOk(l.moves) && (l.side === "w" || l.side === "b") && typeof l.name === "string" && l.name.length <= 160 && whole(l.box, GAPS.length - 1) && whole(l.misses, 999) && whole(l.due, 1e14) && whole(l.at, 1e14))) { skipped++; continue; }
+    const had = known.get(key(l));
+    if (!had && room-- <= 0) { full++; continue; }
+    // A device with a fast clock can't lock a line in the future.
+    const at = Math.min(l.at, now), run = fit({ ...l, at, due: Math.min(l.due, at + 62 * DAY) }, had);
+    if (had && had.at >= at) continue;
+    known.set(key(l), run);
+    keep.push(run);
   }
-  const n = await env.DB.prepare("SELECT count(*) AS n FROM practice WHERE user_id = ?").bind(user.id).first<number>("n");
-  need((n ?? 0) + lines!.length <= LIMITS.practice, "That's more practice lines than an account can hold.");
-  // The most recent run wins, whichever device it came from.
-  await env.DB.batch(lines!.map((l) => env.DB.prepare(
+  if (keep.length) await env.DB.batch(keep.map((l) => env.DB.prepare(
     `INSERT INTO practice (user_id, slug, side, moves, name, box, due, misses, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, slug, side, moves) DO UPDATE SET name = excluded.name, box = excluded.box, due = excluded.due, misses = excluded.misses, at = excluded.at WHERE excluded.at > practice.at`,
   ).bind(user.id, l.slug, l.side, l.moves, l.name, l.box, l.due, l.misses, l.at)));
-  return { ok: true };
+  return { skipped, full, practice: (await list()).results };
 }
 async function dropPractice(req: Request, env: Env, user: User) {
   const { slug, side, moves } = await body<Practice>(req);
-  need(slugOk(slug) && lineOk(moves) && (side === "w" || side === "b"), "We can't read that line.");
+  need(slugLike(slug) && lineOk(moves) && (side === "w" || side === "b"), "We can't read that line.");
   await env.DB.prepare("DELETE FROM practice WHERE user_id = ? AND slug = ? AND side = ? AND moves = ?").bind(user.id, slug, side, moves).run();
   return { ok: true };
 }
@@ -106,9 +130,11 @@ async function route(req: Request, env: Env): Promise<Response> {
 
   const auth = path.match(/^\/api\/auth\/(google|lichess)(\/callback)?$/);
   if (auth && req.method === "GET") {
-    const { success } = await env.SIGNINS.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
-    if (!success) throw new Problem(429, "Too many tries. Wait a minute, then sign in again.");
-    return (auth[2] ? finish : begin)(req, env, auth[1] as Provider);
+    // These are pages a person lands on, so problems go to the Me page, which explains them.
+    try {
+      const { success } = await env.SIGNINS.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
+      return success ? await (auth[2] ? finish : begin)(req, env, auth[1] as Provider) : backTo("/me/?problem=busy");
+    } catch (e) { console.error(e); return backTo("/me/?problem=failed"); }
   }
 
   if (req.method !== "GET") {
@@ -117,11 +143,13 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   const user = await userFor(req, env);
   if (at === "GET /api/me") return json({ providers: providers(env), ...(user ? await everything(user, env) : { user: null }) });
+  if (!user) throw new Problem(401, "You've been signed out. Sign in again to carry on.");
+  // A page left open from before someone else signed in must not touch their account.
+  if (req.method !== "GET" && req.headers.get("X-Account") !== user.id) throw new Problem(409, "A different account is signed in now. Reload the page to carry on.");
   if (at === "POST /api/signout") return signOut(req, env);
-  if (!user) throw new Problem(401, "Sign in first.");
 
   if (at === "GET /api/me/export") {
-    return json({ exported: new Date().toISOString(), ...(await everything(user, env)) }, 200, { "Content-Disposition": 'attachment; filename="still-in-book.json"' });
+    return json({ exported: new Date().toISOString(), ...(await rows(user, env)) }, 200, { "Content-Disposition": 'attachment; filename="still-in-book.json"' });
   }
   const { success } = await env.WRITES.limit({ key: user.id });
   if (!success) throw new Problem(429, "That's a lot of changes at once. Wait a minute, then try again.");
@@ -131,6 +159,11 @@ async function route(req: Request, env: Env): Promise<Response> {
     case "PUT /api/saved": return json(await setSaved(req, env, user));
     case "PUT /api/practice": return json(await putPractice(req, env, user));
     case "DELETE /api/practice": return json(await dropPractice(req, env, user));
+    case "POST /api/auth/link": case "DELETE /api/auth/link": {
+      const { provider } = await body<{ provider: Provider }>(req);
+      need(provider === "google" || provider === "lichess", "Pick Google or Lichess.");
+      return req.method === "POST" ? beginLink(req, env, user, provider!) : unlink(env, user, provider!);
+    }
     case "DELETE /api/me":
       // Everything else belongs to the user row and goes with it.
       await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();

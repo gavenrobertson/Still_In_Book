@@ -9,57 +9,70 @@ export interface SavedOpening { slug: string; moves: string; created: number; op
 export interface PracticeLine { slug: string; side: Side; moves: string; name: string; box: number; due: number; misses: number; at: number }
 export interface Account {
   providers: Provider[];
-  user: { name: string | null; listed: boolean; created: number; logins: Provider[] } | null;
+  user: { id: string; name: string | null; listed: boolean; created: number; logins: Provider[] } | null;
   playing: Playing[]; saved: SavedOpening[]; practice: PracticeLine[];
 }
 
-export const JOBS: Record<Job, string> = { white: "As White", e4: "Against 1.e4", d4: "Against 1.d4 and the rest" };
+export const JOBS: Record<Job, string> = { white: "As White", e4: "Against 1.e4", d4: "Against anything else" };
+export const JOB_HELP: Record<Job, string> = { white: "You make the first move.", e4: "White starts with the king's pawn.", d4: "White starts 1.d4, 1.c4 or something rarer." };
+export const RANKS = { 1: "Primary", 2: "Secondary" } as const;
 export const PROVIDERS: Record<Provider, string> = { google: "Google", lichess: "Lichess" };
 const FLAG = "still-in-book:account", THEN = "still-in-book:then";
 
-const keep = (store: Storage, key: string, value: string | null) => { try { if (value === null) store.removeItem(key); else store.setItem(key, value); } catch { /* private mode */ } };
-const get = (store: Storage, key: string) => { try { return store.getItem(key); } catch { return null; } };
+// Reading `localStorage` itself throws when the browser blocks site data, so it's only touched inside these.
+type Where = "localStorage" | "sessionStorage";
+const keep = (where: Where, key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value); } catch { /* blocked */ } };
+const get = (where: Where, key: string) => { try { return window[where].getItem(key); } catch { return null; } };
 
-/** A note left at sign-in, so visitors without an account never call the server. */
-export const signedIn = () => get(localStorage, FLAG) === "1";
-export const markSignedIn = (yes: boolean) => keep(localStorage, FLAG, yes ? "1" : null);
-
-export const clearFlag = () => markSignedIn(false);
+/** The account this page is showing, noted at sign-in so visitors without one never call the server. It stays the same even if another tab signs in as someone else; the server refuses changes from a page that's out of date. */
+let id = get("localStorage", FLAG);
+export const accountId = () => id;
+export const signedIn = () => !!id;
+const pin = (to: string | null) => { if (get("localStorage", FLAG) !== to) keep("localStorage", FLAG, to); id = to; };
+export const signedOutHere = () => pin(null);
+/** Runs when another tab signs in or out, or the browser brings back an old copy of the page. */
+export function onSwitch(then: () => void) {
+  const check = () => { const now = get("localStorage", FLAG); if (now !== id) { id = now; asked = null; then(); } };
+  addEventListener("storage", (e) => { if (e.key === FLAG || e.key === null) check(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) check(); });
+}
 
 export async function api<T = unknown>(method: "GET" | "PUT" | "POST" | "DELETE", path: string, data?: unknown): Promise<T> {
   let res: Response;
-  try { res = await fetch(url(`/api${path}`), { method, headers: data ? { "Content-Type": "application/json" } : {}, body: data ? JSON.stringify(data) : undefined }); }
+  const headers: Record<string, string> = { ...(data ? { "Content-Type": "application/json" } : {}), ...(method !== "GET" && id ? { "X-Account": id } : {}) };
+  try { res = await fetch(url(`/api${path}`), { method, headers, body: data ? JSON.stringify(data) : undefined }); }
   catch { throw new Error("We couldn't reach your account. Check your connection, then try again."); }
   const out = await res.json().catch(() => null) as (T & { error?: string }) | null;
-  if (res.status === 401) markSignedIn(false);
+  if (res.status === 401) { asked = null; pin(null); }
   if (!res.ok || !out) throw new Error(out?.error ?? "Accounts aren't available right now. Try again in a minute.");
   return out;
 }
 
 let asked: Promise<Account> | null = null;
 export const me = (again = false) => {
-  if (again || !asked) asked = api<Account>("GET", "/me").then((a) => { markSignedIn(!!a.user); return a; }).catch((e) => { asked = null; throw e; });
+  if (again || !asked) asked = api<Account>("GET", "/me").then((a) => { pin(a.user?.id ?? null); return a; }).catch((e) => { asked = null; throw e; });
   return asked;
 };
+/** A file of ours. An error page counts as a failure. */
+export const file = async <T>(path: string): Promise<T> => { const res = await fetch(url(path)); if (!res.ok) throw new Error(`${path} ${res.status}`); return res.json(); };
 
 export const signInLink = (p: Provider, next = location.pathname + location.search) => url(`/api/auth/${p}?next=${encodeURIComponent(next)}`);
 
 // ---- something the visitor pressed before signing in, finished for them when they come back
 export type Then = { do: "save"; slug: string; moves: string } | { do: "play" };
-export const remember = (t: Then) => keep(sessionStorage, THEN, JSON.stringify({ ...t, on: location.pathname }));
+export const remember = (t: Then) => keep("sessionStorage", THEN, JSON.stringify({ ...t, on: location.pathname }));
 export function recallThen(): Then | null {
-  const raw = get(sessionStorage, THEN);
-  keep(sessionStorage, THEN, null);
+  const raw = get("sessionStorage", THEN);
+  keep("sessionStorage", THEN, null);
   try { const t = JSON.parse(raw ?? "null"); return t?.on === location.pathname ? t : null; } catch { return null; }
 }
 
-/** Runs once per page: notices a fresh sign-in and tidies the address. */
+/** Runs once per page: says whether someone has just signed in, and tidies the address. */
 export function arrive() {
   const here = new URL(location.href);
   if (!here.searchParams.has("welcome")) return false;
   here.searchParams.delete("welcome");
   history.replaceState(null, "", here.pathname + here.search + here.hash);
-  markSignedIn(true);
   return true;
 }
 
@@ -75,7 +88,11 @@ export function dialog(title: string, ...content: (Node | string)[]) {
   close.textContent = "Not now";
   close.addEventListener("click", () => d.close());
   d.append(h, ...content, close);
-  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+  // Pressing the dimmed page closes it. The dialog's own edges, and a press that began inside, don't count.
+  const outside = (e: MouseEvent) => { const b = d.getBoundingClientRect(); return e.target === d && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom); };
+  let began = false;
+  d.addEventListener("pointerdown", (e) => { began = outside(e); });
+  d.addEventListener("click", (e) => { if (began && outside(e)) d.close(); });
   d.addEventListener("close", () => d.remove());
   document.body.append(d);
   d.showModal();
@@ -84,23 +101,25 @@ export function dialog(title: string, ...content: (Node | string)[]) {
 export function para(text: string, cls = "") { const p = document.createElement("p"); p.className = cls; p.textContent = text; return p; }
 
 const GOOGLE = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
-export function signInButtons(list: Provider[], next?: string) {
+/** With `link`, the buttons add another way in to this account instead of signing in. */
+export function signInButtons(list: Provider[], next?: string, link?: (p: Provider) => void) {
   const box = document.createElement("div");
   box.className = "sign-in";
   for (const p of list) {
-    const a = document.createElement("a");
+    const a = document.createElement(link ? "button" : "a");
     a.className = `btn ${p}`;
-    a.href = signInLink(p, next);
+    if (a instanceof HTMLAnchorElement) a.href = signInLink(p, next);
+    else { a.type = "button"; a.addEventListener("click", () => link!(p)); }
     if (p === "google") a.innerHTML = GOOGLE;
-    a.append(`Continue with ${PROVIDERS[p]}`);
+    a.append(`${link ? "Add" : "Continue with"} ${PROVIDERS[p]}`);
     box.append(a);
   }
   return box;
 }
-export const PROMISE = "We're told an account number and nothing else: no email address, no password.";
-export async function askToSignIn(title: string) {
+export const PROMISE = "Google gives us an account number, Lichess gives us your username there. We never get your email address or password.";
+export async function askToSignIn(title: string, next?: string) {
   try {
     const { providers } = await me(true);
-    dialog(title, para("Sign in and it's kept for you on every device. It's free."), signInButtons(providers), para(PROMISE, "soft small"));
-  } catch (e) { dialog("Accounts aren't available right now", para((e as Error).message)); }
+    dialog(title, para("Sign in and it's kept for you on every device. It's free."), signInButtons(providers, next), para(PROMISE, "soft small"));
+  } catch { dialog("Accounts aren't available right now", para("Try again in a minute. Everything else still works.")).querySelector(":scope > .link")!.textContent = "Close"; }
 }

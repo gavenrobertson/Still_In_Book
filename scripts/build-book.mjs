@@ -240,10 +240,13 @@ for (const f of editorial) {
     .map(([san, to]) => ({ san, name: nodes[nodes[to].label].name, slug: famAt(to).slug, n: weight[to], note: noteAt.get(to) ?? "" }));
 
   const ecos = own.map((l) => l.eco).sort();
+  // Which of White's first moves a defense answers. A stray line or two the other way doesn't count.
+  const e4 = own.filter((l) => l.moves[0] === "e4").length;
+  const jobs = f.side === "w" ? ["white"] : [["e4", e4], ["other", own.length - e4]].filter(([k, n]) => n > 2 || (main[0] === "e4") === (k === "e4")).map(([k]) => (k === "e4" ? "e4" : "d4"));
   out.push({
     slug: f.slug, name: f.name, aka: f.aka ?? "", side: f.side, kind: f.kind, style: f.style, level: f.level, common: f.common,
     blurb: f.blurb, white: f.white, black: f.black, tip: f.tip,
-    first: main[0], start, replies, main, fen: nodes[end].fen,
+    first: main[0], jobs, start, replies, main, fen: nodes[end].fen,
     eco: ecos[0] === ecos.at(-1) ? ecos[0] : `${ecos[0]}–${ecos.at(-1)}`,
     vols: [...new Set(ecos.map((e) => e[0]))].join(""),
     count: own.length,
@@ -268,7 +271,7 @@ const write = (file, data) => fs.writeFileSync(file, JSON.stringify(data));
 
 write(path.join(gen, "families.json"), out);
 write(path.join(gen, "slugs.json"), Object.fromEntries(out.map((f) => [f.slug, [f.side, f.name]])));
-write(path.join(pub, "openings.json"), out.map((f) => ({ slug: f.slug, name: f.name, side: f.side, first: f.first, common: f.common, main: f.main })));
+write(path.join(pub, "openings.json"), out.map((f) => ({ slug: f.slug, name: f.name, side: f.side, jobs: f.jobs, common: f.common, main: f.main })));
 write(path.join(gen, "stats.json"), {
   lines: lines.length, families: out.length, positions: nodes.length, transpositions,
   defenses: out.filter((f) => f.side === "b").length,

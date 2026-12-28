@@ -41,7 +41,10 @@ test("Save asks to sign in, then finishes the job on the same page", async () =>
   s.people.next = "saver";
   await page.getByRole("link", { name: "Continue with Google" }).click();
   await page.locator("[data-mine-note]", { hasText: "Saved" }).waitFor();
-  assert.match(page.url(), /sicilian-defense\/$/);
+  assert.ok(page.url().includes(`sicilian-defense/?m=${moves}`), page.url());
+  assert.equal(await page.inputValue("[data-line]"), moves);
+  assert.equal(await page.locator("[data-keep]").innerText(), "Saved");
+  assert.ok(await page.locator("[data-mine-note]").evaluate((n) => { const b = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), "the result is on screen");
   await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
   assert.equal(await page.locator("[data-saved] a[data-peek]").getAttribute("data-peek"), moves);
   await page.locator("[data-saved] a[data-peek]").hover();
@@ -63,20 +66,51 @@ test("saying what you play, from an opening and from the Me page", async () => {
   assert.ok(await page.getByRole("button", { name: "You play this" }).isVisible());
   await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
   assert.equal(await page.locator('[data-slot="e41"] .slot-name').innerText(), "Caro-Kann Defense");
-  await page.getByLabel("Secondary opening As White").selectOption("london-system");
+  await page.getByRole("button", { name: "Choose your secondary opening as White" }).click();
+  await page.getByLabel("Opening", { exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator('[data-slot="white2"] .slot-name').count(), 0, "browsing the list saves nothing");
+  await page.getByLabel("Opening", { exact: true }).selectOption("london-system");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.locator('[data-slot="white2"] .slot-name', { hasText: "London System" }).waitFor();
-  await page.getByLabel("Primary opening Against 1.e4").selectOption("-");
+  await page.getByRole("button", { name: "Change your primary opening against 1.e4" }).click();
+  await page.getByRole("button", { name: "Take it out" }).click();
   await page.locator('[data-slot="e41"] .slot-name').waitFor({ state: "detached" });
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await page.locator(".slot-name").count(), 1);
   assert.deepEqual(page.errors, []);
 });
 
+test("replacing an opening can be undone, and only places it can go are offered", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "swapper");
+  for (const slug of ["caro-kann-defense", "french-defense"]) {
+    await page.goto(`${s.site}/openings/${slug}/`, { waitUntil: "networkidle" });
+    await page.click("[data-claim]");
+    assert.equal(await page.locator(".slots button").count(), 2);
+    await page.getByRole("button", { name: /^Primary/ }).click();
+    await page.locator('.slots [aria-pressed="true"]').waitFor();
+  }
+  await page.getByRole("button", { name: "Put it back" }).click();
+  await page.getByText("Replaces Caro-Kann Defense").waitFor();
+  assert.equal(await page.locator('.slots [aria-pressed="true"]').count(), 0);
+  await page.goto(`${s.site}/openings/modern-defense/`, { waitUntil: "networkidle" });
+  await page.click("[data-claim]");
+  assert.equal(await page.locator(".slots button").count(), 4);
+});
+
+test("the header fits the narrowest phones", async () => {
+  for (const width of [320, 360]) {
+    const page = await visitor("/", { viewport: { width, height: 640 } });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+});
+
 test("practice comes over from the browser and shows up on another device", async () => {
   const page = await visitor("/learn/");
   await page.evaluate((l) => localStorage.setItem("still-in-book:v1", JSON.stringify({ a: l })), line);
   await signIn(page, "learner");
-  await page.getByRole("button", { name: "Add them to my account" }).click();
+  await page.getByRole("button", { name: "Add it to my account" }).click();
   await page.getByText("1 line learned.").waitFor();
   assert.ok(await page.locator("[data-offer]").isHidden());
   const phone = await visitor("/me/", { viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
@@ -88,6 +122,114 @@ test("practice comes over from the browser and shows up on another device", asyn
   await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
   assert.ok(await page.locator("[data-saved]").isHidden());
   assert.deepEqual([...page.errors, ...phone.errors], []);
+});
+
+const play = async (page) => { await page.click('[data-board] [data-sq="e2"]'); await page.click('[data-board] [data-sq="e4"]'); await page.getByText("Saved to your practice").waitFor(); };
+const recall = "/openings/italian-game/?m=e4_e5&learn=w&recall";
+const account = (page) => page.evaluate(() => fetch("/api/me").then((r) => r.json()));
+
+test("two people sharing a browser never get each other's practice", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "sharer-a");
+  await page.goto(s.site + recall, { waitUntil: "networkidle" });
+  await page.route("**/api/**", (r) => r.abort());
+  await play(page);
+  await page.unroute("**/api/**");
+  await page.context().clearCookies();
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  assert.ok(await page.getByText("You've been signed out.").isVisible());
+  await signIn(page, "sharer-b");
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("[data-list] li").count(), 0);
+  assert.equal((await account(page)).practice.length, 0);
+  await signInAgain(page, "sharer-a");
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  assert.equal((await account(page)).practice.length, 1, "the first person's run was kept for them");
+});
+async function signInAgain(page, who) { await page.goto(`${s.site}/me/`); await page.getByRole("button", { name: "Sign out" }).click(); await page.locator("[data-out]:visible").waitFor(); await signIn(page, who); }
+
+test("a page left open from another account can't delete this one", async () => {
+  const one = await visitor("/me/");
+  await signIn(one, "left-open");
+  // Stops the page noticing by itself, so the server has to be the one that refuses.
+  await one.evaluate(() => addEventListener("storage", (e) => e.stopImmediatePropagation(), true));
+  await one.getByRole("button", { name: "Delete my account" }).click();
+  assert.equal(await one.evaluate(() => document.activeElement.textContent), "Keep my account");
+  s.people.next = "newcomer";
+  await one.context().request.get(`${s.site}/api/auth/lichess?next=/me/`);
+  await one.getByRole("button", { name: "Delete everything" }).click();
+  await one.getByText("A different account is signed in now").waitFor();
+  assert.ok((await account(one)).user);
+});
+
+test("signing out in one tab changes the others", async () => {
+  const one = await visitor("/me/");
+  await signIn(one, "tabs");
+  const two = await one.context().newPage();
+  await two.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  await two.getByRole("button", { name: "Sign out" }).click();
+  await one.locator("[data-out]:visible").waitFor();
+});
+
+test("signing out warns before losing practice, and a new device counts on from the last run", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "careful");
+  await page.evaluate(async () => { const { user } = await (await fetch("/api/me")).json(); await fetch("/api/practice", { method: "PUT", headers: { "Content-Type": "application/json", "X-Account": user.id }, body: JSON.stringify({ lines: [{ slug: "italian-game", side: "w", moves: "e4_e5", name: "Italian Game", box: 2, due: 5, misses: 0, at: 5 }] }) }); });
+  const other = await visitor("/me/");
+  await signIn(other, "careful");
+  await other.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes("v1:")) localStorage.removeItem(k); });
+  await other.goto(s.site + recall, { waitUntil: "networkidle" });
+  await play(other);
+  await other.getByText("in 21 days").waitFor();
+  await other.waitForFunction(() => fetch("/api/me").then((r) => r.json()).then((a) => a.practice[0].box === 3));
+  await page.goto(s.site + recall, { waitUntil: "networkidle" });
+  await page.route("**/api/practice", (r) => r.fulfill({ status: 500, body: "{}" }));
+  await play(page);
+  await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByText("1 line").or(page.getByText("One line hasn't")).last().waitFor();
+  await page.getByRole("button", { name: "Stay signed in" }).click();
+  assert.ok((await account(page)).user);
+});
+
+test("Learn offers to bring over earlier practice after signing in from an opening", async () => {
+  const page = await visitor("/openings/italian-game/");
+  await page.evaluate((l) => localStorage.setItem("still-in-book:v1", JSON.stringify({ a: l })), line);
+  s.people.next = "from-opening";
+  await page.getByRole("button", { name: "Save opening" }).click();
+  await page.getByRole("link", { name: "Continue with Lichess" }).click();
+  await page.locator("[data-mine-note]", { hasText: "Saved" }).waitFor();
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add it to my account" }).click();
+  await page.locator("[data-list] li").waitFor();
+  assert.equal((await account(page)).practice.length, 1);
+});
+
+test("with site data blocked, the board and Learn still work", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce" });
+  await context.addInitScript(() => { for (const k of ["localStorage", "sessionStorage"]) Object.defineProperty(window, k, { get() { throw new DOMException("blocked", "SecurityError"); } }); });
+  const page = await context.newPage(), errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${s.site}/openings/italian-game/`, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("[data-board] [data-sq]").count(), 64);
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  assert.ok(await page.getByRole("link", { name: "Continue with Lichess" }).isVisible());
+  assert.deepEqual(errors, []);
+});
+
+test("dialogs: a double press or a press on the edge doesn't close them", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "presser");
+  await page.goto(`${s.site}/openings/italian-game/`, { waitUntil: "networkidle" });
+  await page.click("[data-claim]");
+  await page.locator(".slots button").first().dblclick();
+  await page.locator('.slots button:focus').waitFor();
+  const b = await page.locator(".ask").boundingBox();
+  await page.mouse.click(b.x + 5, b.y + 5);
+  assert.ok(await page.locator(".ask[open]").isVisible());
+  await page.mouse.click(5, 5);
+  await page.locator(".ask").waitFor({ state: "detached" });
 });
 
 test("a run finished offline reaches the account later", async () => {
@@ -113,22 +255,22 @@ test("username, second sign-in, sign out, and delete", async () => {
   await page.getByText("Use 3 to 20 letters").waitFor();
   await page.fill("#name", "Rook_Lift");
   await page.getByRole("button", { name: "Save name" }).click();
-  await page.getByRole("heading", { level: 1, name: "Rook_Lift" }).waitFor();
+  await page.locator("[data-lead]", { hasText: "Signed in as Rook_Lift." }).waitFor();
   s.people.next = "owner-g";
-  await page.getByRole("link", { name: "Continue with Google" }).click();
-  await page.getByText("Google and Lichess").waitFor();
+  await page.getByRole("button", { name: "Add Google" }).click();
+  await page.getByRole("button", { name: "Remove Google as a way to sign in" }).waitFor();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download it" }).click()]);
   assert.equal(file.suggestedFilename(), "still-in-book.json");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.locator("[data-out]:visible").waitFor();
   assert.equal(await page.evaluate(() => Object.keys(localStorage).length), 0, "nothing of theirs stays in the browser");
   await signIn(page, "owner-g", "Google");
-  assert.equal(await page.locator("h1").innerText(), "Rook_Lift");
+  await page.locator("[data-lead]", { hasText: "Signed in as Rook_Lift." }).waitFor();
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
   await page.locator("[data-out]:visible").waitFor();
   await signIn(page, "owner");
-  assert.equal(await page.locator("h1").innerText(), "Your openings");
+  assert.doesNotMatch(await page.locator("[data-lead]").innerText(), /Signed in as/);
   assert.deepEqual(page.errors, []);
 });
 

@@ -17,8 +17,11 @@ const rows = STARTERS.flatMap((s) => [s.slug, s.swap].map((slug) => ({ f: get(sl
       <h1>Your practice</h1>
       <p class="lead" data-lead>Finish a line from memory and it's saved here. We'll bring it back after a day, then three, then a week, so you keep it.</p>
       <p class="actions" data-next hidden><a class="btn primary" href={url("/learn/")}>Practice now</a></p>
+      <p class="problem" role="alert" data-trouble hidden></p>
     </div>
   </section>
+
+  <section class="wrap section offer" data-offer hidden></section>
 
   <section class="wrap section saved" data-saved hidden aria-labelledby="saved-title">
     <h2 id="saved-title">Your lines</h2>

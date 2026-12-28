@@ -1,12 +1,13 @@
 // Practice progress. Kept in this browser, and in the account as well once someone signs in.
-import { api, me, signedIn, type PracticeLine } from "./account";
+import { accountId, api, me, signedIn, type PracticeLine } from "./account";
 
 export interface Saved extends PracticeLine { /** Not sent to the account yet. */ unsent?: 1 }
 type Store = Record<string, Saved>;
 
 /** Lines from before signing in stay separate until their owner says to bring them over. */
-const LOCAL = "still-in-book:v1", ACCOUNT = "still-in-book:v1:account";
-const key = () => (signedIn() ? ACCOUNT : LOCAL);
+const LOCAL = "still-in-book:v1";
+/** Each account has its own copy, so two people sharing a browser never see or send each other's. */
+const key = () => { const id = accountId(); return id ? `${LOCAL}:${id}` : LOCAL; };
 const DAY = 86_400_000;
 /** Days until the next practice, by how many clean runs in a row. */
 const GAPS = [1, 3, 7, 21, 60];
@@ -29,20 +30,30 @@ const plain = ({ slug, side, moves, name, box, due, misses, at }: Saved): Practi
 export const all = () => Object.values(read()).sort((a, b) => a.due - b.due);
 export const isDue = (s: Pick<Saved, "due">, now = Date.now()) => s.due <= now;
 
-/** Sends runs the account hasn't seen, then takes the account's list as the truth. */
-export async function sync() {
+/** Takes the account's list as the truth, apart from runs it hasn't been sent. */
+export function adopt(practice: PracticeLine[]) {
   if (!signedIn()) return;
-  await send();
-  const { user, practice } = await me(true);
-  if (user) write({ ...Object.fromEntries(practice.map((p) => [id(p), p])), ...Object.fromEntries(Object.entries(read(ACCOUNT)).filter(([, s]) => s.unsent)) }, ACCOUNT);
+  write({ ...Object.fromEntries(practice.map((p) => [id(p), p])), ...Object.fromEntries(Object.entries(read()).filter(([, s]) => s.unsent)) });
 }
+export const unsent = () => (signedIn() ? Object.values(read()).filter((s) => s.unsent) : []);
+
+export async function sync() {
+  const { user, practice } = await me(true);
+  if (!user) return;
+  adopt(practice);
+  await send();
+}
+const FULL = "Your account holds 1,000 practice lines, which is the most it can. Remove some to add more.";
 async function send() {
-  const waiting = Object.values(read(ACCOUNT)).filter((s) => s.unsent).slice(0, 200);
+  const k = key(), waiting = unsent().slice(0, 200);
   if (!waiting.length) return;
-  await api("PUT", "/practice", { lines: waiting.map(plain) });
-  const now = read(ACCOUNT);
-  for (const s of waiting) if (now[id(s)]?.at === s.at) delete now[id(s)].unsent;
-  write(now, ACCOUNT);
+  const { practice, full } = await api<{ practice: PracticeLine[]; full: number }>("PUT", "/practice", { lines: waiting.map(plain) });
+  const now = read(k), there = new Set(practice.map(id));
+  // Anything that didn't fit stays marked. A run finished while this was on its way does too.
+  for (const s of waiting) if (now[id(s)]?.at === s.at && (there.has(id(s)) || !full)) delete now[id(s)].unsent;
+  write(now, k);
+  adopt(practice);
+  if (full) throw new Error(FULL);
 }
 
 /** Saves a finished run. Clean runs are asked again later; a run with misses comes back tomorrow. */
@@ -69,16 +80,19 @@ export async function forget(s: Saved) {
   write(store);
 }
 
-/** Lines practised here before signing in. */
+/** Lines practiced here before signing in. */
 export const leftBehind = () => Object.values(read(LOCAL));
 export async function bringOver() {
   const lines = leftBehind();
-  for (let i = 0; i < lines.length; i += 200) await api("PUT", "/practice", { lines: lines.slice(i, i + 200).map((s) => plain({ ...s, box: s.box ?? 0, misses: s.misses ?? 0, at: s.at ?? 0 })) });
-  localStorage.removeItem(LOCAL);
-  await sync();
+  for (let i = 0; i < lines.length; i += 200) {
+    const { practice, full } = await api<{ practice: PracticeLine[]; full: number }>("PUT", "/practice", { lines: lines.slice(i, i + 200).map((s) => plain({ ...s, box: s.box ?? 0, misses: s.misses ?? 0, at: s.at ?? 0 })) });
+    adopt(practice);
+    if (full) throw new Error(FULL);
+  }
+  try { localStorage.removeItem(LOCAL); } catch { /* blocked */ }
 }
 /** On signing out, the account's copy leaves this browser. */
-export const clearAccount = () => { try { localStorage.removeItem(ACCOUNT); } catch { /* nothing kept */ } };
+export const clearAccount = () => { if (signedIn()) try { localStorage.removeItem(key()); } catch { /* blocked */ } };
 
 export function when(due: number, now = Date.now()) {
   const days = Math.round((dayStart(due) - dayStart(now)) / DAY);

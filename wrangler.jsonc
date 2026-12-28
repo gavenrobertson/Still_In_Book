@@ -19,7 +19,7 @@
   ],
   "ratelimits": [
     { "name": "WRITES", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
-    { "name": "SIGNINS", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } }
+    { "name": "SIGNINS", "namespace_id": "4102", "simple": { "limit": 100, "period": 60 } }
   ]
   // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are secrets: npx wrangler secret put <name>
 }

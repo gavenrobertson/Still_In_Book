@@ -15,7 +15,7 @@ elevate · seamless · unleash · supercharge · journey · empower · boost · 
 |---|---|---|
 | Name | Still in Book | Logo |
 | Named lines, openings, positions | Computed at build into `src/data/generated/stats.json` | lichess-org/chess-openings, CC0 |
-| Accounts | Optional and free. Sign in with Google or Lichess. We keep the account number they give us, a username if chosen, what you play, what you saved, and practice. No email address. | `worker/`, `/privacy/` |
+| Accounts | Optional and free. Sign in with Google or Lichess. We keep the account number Google gives us or their Lichess username, a username here if chosen, what you play, what you saved, and practice. No email address. | `worker/`, `/privacy/` |
 | Win rates, user counts | None. Never invent them. | |
 | Contact address | Not supplied | Owner to confirm |
 
@@ -35,8 +35,9 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Left book: "That's out of book. Your game starts here."
 - Pop-up board on touch: "See the moves" opens it; "Open this line", "Play again" and "Close" inside.
 - Account buttons: "Save opening" or "Save line", then "Saved". "I play this", then "You play this". The page is called Me.
-- Sign-in promise: "We're told an account number and nothing else: no email address, no password."
-- Account server down: "Accounts aren't available right now. Try again in a minute."
+- Sign-in promise: "Google gives us an account number, Lichess gives us your username there. We never get your email address or password."
+- Account server down: "Accounts aren't available right now. Try again in a minute. Everything else still works."
+- Playing now: Primary is your first choice, secondary is your backup. Slots are As White, Against 1.e4, Against anything else, each with a line saying what that means.
 - Wrong move in Learn: "Not this one." then what the piece needs to do, then "Show me".
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.
