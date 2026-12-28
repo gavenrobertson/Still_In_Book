@@ -1,0 +1,67 @@
+---
+import "@fontsource-variable/gabarito";
+import "@fontsource-variable/literata";
+import "../styles/tokens.css";
+import "../styles/base.css";
+import "../styles/board.css";
+import Sprite from "../components/Sprite.astro";
+import stats from "../data/generated/stats.json";
+import { url } from "../lib/text";
+
+interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" }
+const { title, description, current } = Astro.props;
+const nav = [
+  { id: "openings", label: "Openings", href: "/openings/" },
+  { id: "explore", label: "Explore", href: "/explore/" },
+  { id: "learn", label: "Learn", href: "/learn/" },
+];
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#bf2f1f" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/svg+xml" href={url("/favicon.svg")} />
+    <script is:inline>document.documentElement.classList.add("js")</script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Sprite />
+    <header class="site-head">
+      <div class="wrap">
+        <a class="brand" href={url("/")} aria-label="Still in Book, home">
+          <img class="full" src={url("/brand/still-in-book-logo-one-line-color.svg")} alt="" width="217" height="34" />
+          <img class="mark" src={url("/brand/still-in-book-mark-red.svg")} alt="" width="47" height="34" />
+        </a>
+        <nav aria-label="Main">
+          <ul>
+            {nav.map((n) => <li><a href={url(n.href)} aria-current={current === n.id ? "page" : undefined}>{n.label}</a></li>)}
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-foot">
+      <div class="wrap">
+        <img src={url("/brand/still-in-book-logo-white.svg")} alt="Still in Book" width="193" height="60" loading="lazy" />
+        <ul>
+          <li><a href={url("/openings/")}>All {stats.families} openings</a></li>
+          <li><a href={url("/openings/?view=lines")}>All {stats.lines.toLocaleString("en")} named lines</a></li>
+          <li><a href={url("/explore/")}>Explore the book</a></li>
+          <li><a href={url("/learn/")}>Your practice</a></li>
+        </ul>
+        <div class="credit">
+          <p>Names and moves come from the <a href="https://github.com/lichess-org/chess-openings">lichess chess-openings</a> collection, released under CC0. Difficulty, style and how often you'll meet an opening are our own judgement.</p>
+        </div>
+      </div>
+    </footer>
+    <script>import "../scripts/reveal";</script>
+  </body>
+</html>

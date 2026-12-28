@@ -1,0 +1,18 @@
+export type Side = "w" | "b";
+export type Mode = "watch" | "learn";
+
+export interface Link { slug: string; name: string; moves: string[]; common: string }
+export interface Reply { san: string; name: string; slug: string; n: number; note: string }
+export interface Line { eco: string; name: string; v: string; moves: string[] }
+
+export interface Family {
+  slug: string; name: string; aka: string; side: Side;
+  kind: "opening" | "defense" | "gambit" | "system";
+  style: string[]; level: 1 | 2 | 3; common: "main" | "side" | "rare";
+  blurb: string; white: string; black: string; tip: string;
+  first: string; start: string[]; main: string[]; fen: string;
+  eco: string; vols: string; count: number; longest: number;
+  replies: Reply[]; into: Link[]; from: Link[];
+  groups: { name: string; ids: number[] }[];
+  lines: Line[];
+}

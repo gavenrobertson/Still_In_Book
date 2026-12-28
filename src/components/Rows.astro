@@ -1,0 +1,19 @@
+---
+// A ruled list: move or path on the left, name on the right. The first `limit` rows show; the rest fold away.
+interface Row { href: string; san: string; name: string; more?: string }
+interface Props { rows: Row[]; limit?: number }
+const { rows, limit = 8 } = Astro.props;
+const shown = rows.length <= limit + 2 ? rows : rows.slice(0, limit);
+const rest = rows.slice(shown.length);
+---
+<ul class="rows">
+  {shown.map((r) => <li><a href={r.href}><span class="san">{r.san}</span><span class="who">{r.name}</span>{r.more && <span class="more">{r.more}</span>}</a></li>)}
+</ul>
+{rest.length > 0 && (
+  <details class="fold">
+    <summary>Show {rest.length} more</summary>
+    <ul class="rows">
+      {rest.map((r) => <li><a href={r.href}><span class="san">{r.san}</span><span class="who">{r.name}</span>{r.more && <span class="more">{r.more}</span>}</a></li>)}
+    </ul>
+  </details>
+)}

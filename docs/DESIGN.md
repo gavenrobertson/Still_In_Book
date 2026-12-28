@@ -5,6 +5,8 @@
 ## Direction
 A two-colour printed opening manual from the 1970s, made playable: flat red panels, white pages, warm black ink, heavy rounded headlines, diagrams with hatched dark squares.
 
+Screens with a board are laid out as an open book: a red page with the words, a white page with the board.
+
 **Reference:** the logo (flat red, white cut-outs, soft small corners) and two-colour chess manuals (one ink plus one red, hatched squares, ruled move lists). Take the ink limits and the hatch, not the cramped layouts.
 
 **Directions considered and rejected:** "Walnut and brass" (wood textures, serif display) and "dark analysis dashboard" (near-black, neon accent) are what every other chess site does. "Tournament score sheet" was the runner-up: its ruled, numbered move columns survive in the move list. The owner chose the book over the score sheet and a night board.
@@ -12,12 +14,13 @@ A two-colour printed opening manual from the 1970s, made playable: flat red pane
 ## Tokens
 ```css
 :root {
-  --red:        oklch(52.9% 0.186 30.4);  /* logo #bf2f1f: panels, primary action, current move */
+  --red:        oklch(53.1% 0.183 30.3);  /* logo #bf2f1f: panels, primary action, current move */
   --red-deep:   oklch(41% 0.15 30);       /* red text on tints, hover on red */
   --red-square: oklch(76% 0.105 32);      /* dark squares on the playable board */
-  --red-soft:   oklch(89% 0.05 32);       /* text on red panels that isn't the headline */
+  --red-soft:   oklch(95% 0.025 32);      /* text on red panels that isn't the headline */
+  --red-line:   oklch(68% 0.135 30);      /* rules drawn on red panels */
   --red-wash:   oklch(95.5% 0.018 32);    /* selected rows, quiet panels */
-  --ink:        oklch(21.5% 0.025 30.9);  /* logo #231512 */
+  --ink:        oklch(21.3% 0.024 32.5);  /* logo #231512 */
   --ink-soft:   oklch(42% 0.03 30);
   --paper:      oklch(100% 0 0);
   --paper-deep: oklch(96.8% 0.006 30);
@@ -57,7 +60,7 @@ A two-colour printed opening manual from the 1970s, made playable: flat red pane
 - Full-bleed red panels alternate with white pages. Two per page at most.
 - Rules and space separate things, not cards. A list is a ruled list.
 - Radius: `--radius-control` on controls and board corners, 0 on sections. No pills.
-- Controls are at least 44 px tall.
+- Controls are at least 44 px tall on touch screens.
 
 ## Color rules
 - Two inks. There is no green for "correct" and no amber for "careful": right is ink, wrong is red plus a hatched square plus words.
