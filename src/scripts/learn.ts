@@ -1,0 +1,36 @@
+import { all, forget, isDue, when, type Saved } from "../lib/progress";
+import { moveText, movesParam, url } from "../lib/text";
+
+const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
+const link = (s: Saved) => `${url(`/openings/${s.slug}/`)}?m=${movesParam(s.moves.split("_"))}&learn=${s.side}&recall`;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.textContent = text;
+  return e;
+}
+
+function render() {
+  const lines = all(), due = lines.filter((s) => isDue(s));
+  $("saved").hidden = !lines.length;
+  $("next").hidden = !due.length;
+  $("start-title").textContent = lines.length ? "Learn another one" : "Start with one of these";
+  if (lines.length) {
+    $("lead").textContent = due.length
+      ? `${due.length === 1 ? "One line is" : `${due.length} lines are`} ready to practice again.`
+      : `Nothing to practice today. The next one comes back ${when(lines[0].due)}.`;
+    if (due.length) $("next").querySelector("a")!.href = link(due[0]);
+  }
+  $("list").replaceChildren(...lines.map((s) => {
+    const li = el("li", ""), a = el("a", "who", s.name), rm = el("button", "link", "Remove");
+    a.href = link(s);
+    rm.type = "button";
+    rm.setAttribute("aria-label", `Remove ${s.name}`);
+    rm.addEventListener("click", () => { forget(s); render(); $(all().length ? "saved" : "start-title").scrollIntoView({ block: "nearest" }); });
+    const d = isDue(s);
+    li.append(a, el("span", "moves san", moveText(s.moves.split("_"))), el("span", "side", s.side === "w" ? "As White" : "As Black"), el("span", d ? "due now" : "due", d ? "Practice now" : when(s.due)), rm);
+    return li;
+  }));
+}
+render();

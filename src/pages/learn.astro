@@ -1,0 +1,43 @@
+---
+import Base from "../layouts/Base.astro";
+import Diagram from "../components/Diagram.astro";
+import data from "../data/generated/families.json";
+import type { Family } from "../lib/types";
+import { STARTERS } from "../data/starters";
+import { moveText, url } from "../lib/text";
+import "../styles/pages.css";
+
+const all = data as unknown as Family[];
+const get = (slug: string) => all.find((f) => f.slug === slug)!;
+const rows = STARTERS.flatMap((s) => [s.slug, s.swap].map((slug) => ({ f: get(slug), job: s.job })));
+---
+<Base title="Your practice | Still in Book" description="Lines you've learned, when to go over them again, and six good openings to start with." current="learn">
+  <section class="on-red page-head">
+    <div class="wrap">
+      <h1>Your practice</h1>
+      <p class="lead" data-lead>Finish a line from memory and it's saved here. We'll bring it back after a day, then three, then a week, so you keep it.</p>
+      <p class="actions" data-next hidden><a class="btn primary" href={url("/learn/")}>Practice now</a></p>
+    </div>
+  </section>
+
+  <section class="wrap section saved" data-saved hidden aria-labelledby="saved-title">
+    <h2 id="saved-title">Your lines</h2>
+    <ul class="table" data-list></ul>
+    <p class="soft small">Saved in this browser only. Clearing your browser data clears these too.</p>
+  </section>
+
+  <section class="wrap section" aria-labelledby="start-title">
+    <h2 id="start-title" data-start-title>Start with one of these</h2>
+    <p class="soft intro">Two choices for each job. Pick one from each pair and you'll have an answer in most of your games.</p>
+    <ul class="six">
+      {rows.map(({ f, job }) => (
+        <li><a href={url(`/openings/${f.slug}/?learn=${f.side}`)}>
+          <Diagram moves={f.main} flip={f.side === "b"} label="" thumb />
+          <span><span class="job">{job}</span><strong>{f.name}</strong><span class="san">{moveText(f.main.slice(0, 6))}</span></span>
+        </a></li>
+      ))}
+    </ul>
+    <p><a class="link" href={url("/openings/")}>Or pick any of the {all.length} openings</a></p>
+  </section>
+</Base>
+<script>import "../scripts/learn";</script>

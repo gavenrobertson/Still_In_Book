@@ -1,0 +1,205 @@
+// Drives the built site in a browser. Start it first: npm run build && npm run preview
+import { after, before, describe, it as test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const SITE = process.env.SITE_URL || "http://localhost:4321";
+let browser;
+before(async () => { browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}); });
+after(() => browser.close());
+
+async function open(path, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce", ...opts });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  await page.goto(SITE + path, { waitUntil: "networkidle" });
+  return page;
+}
+const sq = (page, s) => page.locator(`[data-board] [data-sq="${s}"]`);
+const tap = async (page, from, to) => { await sq(page, from).click(); await sq(page, to).click(); };
+const drag = async (page, from, to) => {
+  const [a, b] = [await sq(page, from).boundingBox(), await sq(page, to).boundingBox()];
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+  await page.mouse.up();
+};
+const text = (page, sel) => page.locator(sel).first().innerText();
+
+describe("site", { concurrency: 4 }, () => {
+test("naming board: drag, tap and keyboard all play, and leaving book is announced", async () => {
+  const page = await open("/");
+  await drag(page, "e2", "e4");
+  assert.equal(await text(page, "[data-family]"), "King's Pawn Game");
+  await tap(page, "c7", "c5");
+  assert.equal(await text(page, "[data-family]"), "Sicilian Defense");
+  await sq(page, "g1").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp"); await page.keyboard.press("ArrowUp"); await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  assert.match(await text(page, "[data-line]"), /2\.Nf3/);
+  await tap(page, "h7", "h5");
+  assert.ok(await page.locator("[data-off]").isVisible());
+  await page.click("[data-return]");
+  assert.ok(await page.locator("[data-replies] button").first().isVisible());
+  await drag(page, "e4", "a4"); // illegal: the piece goes back
+  assert.match(await text(page, "[data-line]"), /2\.Nf3$/);
+  assert.deepEqual(page.errors, []);
+});
+
+test("naming board plays by itself and pauses", async () => {
+  const page = await open("/explore/");
+  await page.click("[data-auto]");
+  await page.waitForFunction(() => (new URLSearchParams(location.search).get("m") ?? "").split("_").length >= 3);
+  await page.click("[data-auto]");
+  const at = page.url();
+  await page.waitForTimeout(1500);
+  assert.equal(page.url(), at);
+});
+
+test("library filters combine, stay in the address and clear", async () => {
+  const page = await open("/openings/");
+  const shown = () => page.locator("[data-list] > li:visible").count();
+  assert.equal(await shown(), 103);
+  await page.locator('input[name="side"][value="b"]').check({ force: true });
+  await page.locator('input[name="first"][value="e4"]').check({ force: true });
+  await page.locator('input[name="style"][value="solid"]').check({ force: true });
+  const n = await shown();
+  assert.ok(n > 0 && n < 20, `${n} shown`);
+  assert.match(page.url(), /side=b&first=e4&style=solid/);
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await shown(), n);
+  await page.click(".chips .all");
+  assert.equal(await shown(), 103);
+  await page.fill("[data-q]", "1. e4 c6");
+  await page.waitForFunction(() => document.querySelectorAll("[data-lines] li").length > 0);
+  assert.equal(await text(page, "[data-list] > li:visible .name"), "Caro-Kann Defense");
+  await page.fill("[data-q]", "zzzz");
+  await page.waitForSelector("[data-empty]:visible");
+  await page.click("[data-clear]");
+  assert.equal(await shown(), 103);
+  await page.click('[data-view="lines"]');
+  assert.equal(await page.locator("[data-lines] li").count(), 100);
+  await page.click("[data-more]");
+  assert.equal(await page.locator("[data-lines] li").count(), 200);
+  assert.deepEqual(page.errors, []);
+});
+
+test("an opening plays itself to the end, and a named line loads on the board", async () => {
+  const page = await open("/openings/italian-game/");
+  await page.click("[data-speed]");
+  await page.click("[data-play]");
+  await page.waitForFunction(() => document.querySelector("[data-play]").innerText.trim() === "Replay", null, { timeout: 15000 });
+  assert.match(await text(page, "[data-note]"), /5\.d3/);
+  await page.fill("[data-find]", "fried liver attack");
+  await page.locator("[data-groups] li:visible a").first().click();
+  assert.match(page.url(), /m=e4_e5/);
+  assert.match(await page.locator("[data-line] option:checked").innerText(), /Fried Liver/);
+  assert.deepEqual(page.errors, []);
+});
+
+test("learn: follow, then from memory with a miss and a hint, then saved for practice", async () => {
+  const page = await open("/openings/italian-game/");
+  await page.click('[data-mode="learn"]');
+  const mine = [["e2", "e4"], ["g1", "f3"], ["f1", "c4"], ["c2", "c3"], ["d2", "d3"]];
+  const ready = (n) => page.waitForFunction((k) => document.querySelector("[data-tally]").innerText.startsWith(`${k} of 5`) && [...document.querySelectorAll("[data-board] .mine")].length > 0, n);
+  for (const [i, [a, b]] of mine.entries()) { await ready(i); await tap(page, a, b); }
+  await page.waitForFunction(() => /whole line/.test(document.querySelector("[data-note]").innerText));
+  await page.click("[data-go]");
+  for (const [i, [a, b]] of mine.entries()) {
+    await ready(i);
+    if (i === 1) { await tap(page, "b1", "c3"); assert.match(await text(page, "[data-note]"), /Not this one/); }
+    if (i === 2) { await page.click("[data-hint]"); assert.match(await text(page, "[data-note]"), /Bc4/); }
+    await tap(page, a, b);
+  }
+  await page.waitForFunction(() => /Done, with 2 misses/.test(document.querySelector("[data-note]").innerText));
+  await page.goto(`${SITE}/learn/`, { waitUntil: "networkidle" });
+  assert.match(await text(page, "[data-list]"), /Italian Game/);
+  assert.match(await text(page, "[data-list]"), /tomorrow/);
+  await page.evaluate(() => { const k = "still-in-book:v1", s = JSON.parse(localStorage.getItem(k)); for (const v of Object.values(s)) v.due = 0; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.click("[data-next] a");
+  assert.match(await text(page, "[data-note]"), /first move/);
+  await page.goto(`${SITE}/learn/`);
+  await page.click("[data-list] button");
+  assert.ok(await page.locator("[data-saved]").isHidden());
+  assert.deepEqual(page.errors, []);
+});
+
+test("learn as Black: the computer opens, and every opening page starts without errors", async () => {
+  const page = await open("/openings/caro-kann-defense/?learn=b");
+  await page.waitForFunction(() => document.querySelectorAll("[data-board] .mine").length > 0);
+  assert.match(await text(page, "[data-note]"), /1\.\.\.c6/);
+  const slugs = await page.evaluate(async () => (await (await fetch("/data/graph.json")).json()).slugs);
+  await Promise.all([0, 1, 2, 3].map(async (k) => {
+    const p = await open("/");
+    for (const slug of slugs.filter((_, i) => i % 4 === k)) {
+      await p.goto(`${SITE}/openings/${slug}/`, { waitUntil: "load" });
+      assert.equal(await p.locator("[data-board] .piece").count(), 32, slug);
+      await p.click("[data-end]");
+      assert.equal(await p.locator('[data-score] [aria-current="true"]').count(), 1, slug);
+    }
+    assert.deepEqual(p.errors, []);
+  }));
+});
+
+test("links with checks and mates load the whole line", async () => {
+  const page = await open("/openings/?q=bogo-indian&view=lines");
+  await page.waitForSelector("[data-lines] a");
+  const href = await page.locator("[data-lines] a").first().getAttribute("href");
+  assert.match(href, /Bb4$/);
+  await page.goto(SITE + href, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("[data-score] button").count(), 6);
+  await page.goto(`${SITE}/openings/bogo-indian-defense/?m=d4_Nf6_c4_e6_Nf3_Bb4+`, { waitUntil: "networkidle" }); // an older link
+  assert.equal(await page.locator("[data-score] button").count(), 6);
+  await page.goto(`${SITE}/openings/italian-game/?m=foo`, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("[data-score] button").count(), 9);
+});
+
+test("a game that comes back into book by another move order is recognised", async () => {
+  const page = await open("/explore/?m=d4_d5_Nc3_c6_e4");
+  await page.waitForFunction(() => document.querySelector("[data-family]").innerText === "Caro-Kann Defense");
+  assert.ok(await page.locator("[data-off]").isHidden());
+  assert.match(await text(page, "[data-note]"), /back in book/);
+  await page.goto(`${SITE}/explore/?m=e4_e6_Nc3_d5`, { waitUntil: "networkidle" });
+  assert.equal(await text(page, "[data-family]"), "French Defense");
+});
+
+test("search tells moves from ECO codes and suggests spellings", async () => {
+  const page = await open("/openings/?q=e4");
+  assert.equal(await page.locator("[data-list] > li:visible").count(), 39);
+  await page.fill("[data-q]", "C50");
+  await page.waitForFunction(() => document.querySelectorAll("[data-list] > li:not([hidden])").length < 5);
+  assert.match(await text(page, "[data-list]"), /Italian Game/);
+  await page.fill("[data-q]", "sicilan");
+  await page.waitForSelector("[data-suggest]:visible");
+  await page.click("[data-suggest]");
+  assert.match(await text(page, "[data-list] > li:visible .name"), /Sicilian/);
+  await page.fill("[data-q]", "najdorf");
+  await page.waitForFunction(() => document.querySelector("[data-count]").innerText.includes("33 lines"));
+  assert.equal(await text(page, "[data-lines] li .who"), "Sicilian Defense: Najdorf Variation");
+});
+
+test("a right click never moves a piece, and flipping keeps the selection", async () => {
+  const page = await open("/explore/");
+  await sq(page, "e2").click();
+  await sq(page, "e4").click({ button: "right" });
+  assert.ok(await page.locator("[data-idle]").isVisible());
+  await page.click("[data-flip]");
+  assert.equal(await page.locator("[data-board] .target").count(), 2);
+  await sq(page, "e4").click();
+  await page.click("[data-flip]");
+  assert.equal(await page.locator("[data-board] .to").count(), 1);
+});
+
+test("damaged saved progress doesn't break the practice page", async () => {
+  const page = await open("/learn/");
+  for (const bad of ["null", '"x"', '{"a":{}}', "{oops"]) {
+    await page.evaluate((v) => localStorage.setItem("still-in-book:v1", v), bad);
+    await page.reload({ waitUntil: "load" });
+    assert.ok(await page.locator("[data-saved]").isHidden(), bad);
+  }
+  assert.deepEqual(page.errors, []);
+});
+});

@@ -1,0 +1,10 @@
+---
+interface Props { name: "play" | "pause" | "back" | "forward" | "start" | "end" | "flip" }
+const d = {
+  play: "M5 3l13 8-13 8z", pause: "M5 3h4v16H5zM13 3h4v16h-4z",
+  back: "M15 3v16L4 11z", forward: "M7 3v16l11-8z",
+  start: "M4 3h3v16H4zM18 3v16L8 11z", end: "M15 3h3v16h-3zM4 3v16l10-8z",
+  flip: "M6 2L1 8h3.500v11h3V8H11zM16 20l5-6h-3.500V3h-3v11H11z",
+}[Astro.props.name];
+---
+<svg viewBox="0 0 22 22" aria-hidden="true"><path d={d}></path></svg>

@@ -1,0 +1,36 @@
+/* ---- 404 ---- */
+.lost .next { display: grid; gap: var(--space-4); align-content: start; }
+@media (min-width: 900px) { .lost .stage { max-width: max(380px, min(100%, calc(100vh - var(--header) - 2 * var(--space-5)))); } }
+
+/* ---- page heads ---- */
+.page-head { padding-block: var(--space-6); }
+.page-head h1 { font-size: var(--text-2xl); }
+.page-head .lead { margin-top: var(--space-4); color: var(--red-soft); }
+.page-head .actions { margin-top: var(--space-4); }
+
+/* ---- practice ---- */
+.table { margin-top: var(--space-4); border-top: 2px solid var(--ink); }
+.table li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-4); align-items: center; padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
+.table .who { font: 700 var(--text-l)/1.2 var(--font-display); grid-column: 1 / -1; }
+.table .moves { grid-column: 1 / -1; color: var(--ink-soft); font-size: var(--text-s); }
+.table .side, .table .due { font: 600 var(--text-s)/1.3 var(--font-display); }
+.table .due { grid-column: 1; }
+.table .now { color: var(--red); font-weight: 800; }
+.table .link { grid-column: 2; grid-row: 3 / span 2; }
+.table .side { grid-column: 1; }
+.small { font-size: var(--text-s); margin-top: var(--space-3); }
+.saved { padding-bottom: 0; }
+.intro { margin-top: var(--space-3); }
+.six { display: grid; margin-block: var(--space-5) var(--space-4); border-top: 2px solid var(--ink); }
+.six a { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--space-4); padding-block: var(--space-4); border-bottom: 1px solid var(--line); text-decoration: none; align-items: center; height: 100%; }
+.six strong { display: block; font: 800 var(--text-l)/1.1 var(--font-display); margin-block: var(--space-1); }
+.six .job { font: 600 var(--text-s)/1.3 var(--font-display); color: var(--red-deep); }
+.six .san { font-size: var(--text-s); color: var(--ink-soft); }
+.six a:hover strong { text-decoration: underline; }
+@media (min-width: 800px) {
+  .six { grid-template-columns: 1fr 1fr; column-gap: var(--space-6); }
+  .six a { grid-template-columns: 168px minmax(0, 1fr); }
+  .table li { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) 6rem 8rem auto; }
+  .table li > * { grid-column: auto !important; grid-row: auto !important; }
+  .table .who { font-size: var(--text-m); }
+}

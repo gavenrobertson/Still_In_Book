@@ -1,0 +1,8 @@
+---
+import Base from "../layouts/Base.astro";
+import Naming from "../components/Naming.astro";
+import stats from "../data/generated/stats.json";
+---
+<Base title="Explore the opening book | Still in Book" description="Play any moves on the board and see the opening's name and every book reply at each step." current="explore">
+  <Naming headline="Explore the book" sub={`Pick a reply or move a piece. ${stats.positions.toLocaleString("en")} positions, and you can walk to every one of them.`} limit={12} />
+</Base>

@@ -1,0 +1,54 @@
+---
+import Diagram from "./Diagram.astro";
+import Icon from "./Icon.astro";
+import { url } from "../lib/text";
+interface Props { headline: string; sub: string; limit: number }
+const { headline, sub, limit } = Astro.props;
+---
+<section class="spread naming" data-naming data-limit={limit} aria-label="Naming board">
+  <div class="head on-red fit">
+    <div data-idle>
+      <h1 class="big">{headline}</h1>
+      <p class="sub wide-only">{sub}</p>
+    </div>
+    <div class="said" data-said hidden>
+      <p class="said-line" data-line></p>
+      <p class="big name" data-family></p>
+      <p class="variation" data-variation></p>
+      <p class="vh" aria-live="polite" data-live></p>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="stage">
+      <div class="board" data-board><Diagram moves={[]} label="Chess board in the starting position" animate={false} /></div>
+      <div class="under">
+        <div class="controls">
+          <button class="btn primary grow" type="button" data-auto><Icon name="play" /><span>Play it for me</span></button>
+          <button class="btn icon-only" type="button" data-undo disabled><Icon name="back" /><span>Take back</span></button>
+          <button class="btn icon-only" type="button" data-reset disabled><Icon name="start" /><span>Start over</span></button>
+          <button class="btn" type="button" data-flip aria-label="Flip the board"><Icon name="flip" /></button>
+        </div>
+        <p class="note" data-note>Play any first move and we'll name it. Drag a piece, or tap it and then tap a square.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="next on-red">
+    <div data-in-book>
+      <h2 data-next-title>First moves in the book</h2>
+      <ul class="replies" data-replies></ul>
+      <p class="status"><a class="link" data-read hidden href={url("/openings/")}>Read about this opening</a></p>
+    </div>
+    <div class="off" data-off hidden>
+      <h2>That's out of book.</h2>
+      <p data-off-text></p>
+      <p class="controls">
+        <button class="btn" type="button" data-return>Go back to the book</button>
+        <a class="btn" data-read-off href={url("/openings/")}>Learn this opening</a>
+      </p>
+    </div>
+    <noscript><p>The board needs JavaScript. You can still read every opening in the <a href={url("/openings/")}>library</a>.</p></noscript>
+  </div>
+</section>
+<script>import "../scripts/naming";</script>
