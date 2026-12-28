@@ -1,3 +1,4 @@
+import { positionCode } from "./hash.js";
 import { url } from "./text";
 
 type Row = [moves: string, name: number, family: number, eco: string, note?: string];
@@ -8,6 +9,7 @@ export interface Position { id: number; name: string; family: string; slug: stri
 /** The position graph. Node 0 is the starting position; every node is a position in the book. */
 export class Book {
   private next = new Map<number, Map<string, number>>();
+  private codes: Map<string, number> | null = null;
   constructor(private raw: Raw) {}
 
   static async load() {
@@ -31,6 +33,17 @@ export class Book {
     const [, name, fam, eco, note] = this.raw.nodes[id];
     return { id, name: this.raw.names[name] ?? "", family: this.raw.families[fam] ?? "", slug: this.raw.slugs[fam] ?? "", eco, note: note ?? "" };
   }
+
+  /** Loads what find() needs. Only worth doing once a game has left the book. */
+  async loadCodes() {
+    if (this.codes) return;
+    const res = await fetch(url("/data/codes.json"));
+    if (!res.ok) throw new Error(`Couldn't load the position list (${res.status})`);
+    this.codes = new Map((await res.json() as string[]).map((c, i) => [c, i]));
+  }
+  get canFind() { return !!this.codes; }
+  /** The book position that matches a FEN, however the game got there. */
+  find(fen: string): number | undefined { return this.codes?.get(positionCode(fen)); }
 
   /** Node ids along a line. Stops at the first move that isn't in the book. */
   walk(moves: string[]): number[] {

@@ -3,7 +3,7 @@ import { Chess, type Move } from "chess.js";
 import { Board, reducedMotion } from "../lib/board";
 import { loadBook, type Book } from "../lib/book";
 import { describe } from "../lib/describe";
-import { moveText, plyLabel, splitName, url } from "../lib/text";
+import { moveText, movesParam, plyLabel, readMoves, splitName, url } from "../lib/text";
 
 const root = document.querySelector<HTMLElement>("[data-naming]")!;
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
@@ -12,7 +12,7 @@ const keepsUrl = location.pathname.endsWith("/explore/");
 
 const game = new Chess();
 let book: Book | null = null;
-let ids = [0]; // book positions reached so far; shorter than the game once we've left book
+let ids: (number | null)[] = [0]; // the book position after each move, or null while out of book
 let timer = 0;
 
 const board = new Board($("board"), {
@@ -27,24 +27,34 @@ function pick(from: string, to: string): string {
   return (known ?? options.find((m) => m.promotion === "q") ?? options[0]).san;
 }
 
-const inBook = () => ids.length === game.history().length + 1;
+const inBook = () => ids.at(-1) !== null;
+/** How many moves had been played at the last book position. */
+const lastIn = () => ids.findLastIndex((id) => id !== null);
+
+/** Finds each move's place in the book. A game can leave and come back by another move order. */
+function locate() {
+  ids = [0];
+  if (!book) return;
+  for (const m of game.history({ verbose: true })) {
+    const prev = ids.at(-1) ?? null;
+    ids.push((prev !== null ? book.moves(prev).get(m.san) : undefined) ?? book.find(m.after) ?? null);
+  }
+  if (!inBook() && !book.canFind) book.loadCodes().then(render).catch(() => { /* Coming back into book just goes unnoticed. */ });
+}
 
 function play(san: string) {
-  const wasIn = inBook();
   try { game.move(san); } catch { return false; }
-  const to = wasIn ? book?.moves(ids.at(-1)!).get(game.history().at(-1)!) : undefined;
-  if (to !== undefined) ids.push(to);
   render();
   return true;
 }
 
 function undo(n = 1) {
   while (n-- > 0 && game.undo()) { /* step back */ }
-  ids.length = Math.min(ids.length, game.history().length + 1);
   render();
 }
 
 function render() {
+  locate();
   const hist = game.history({ verbose: true });
   const last = hist.at(-1);
   board.set(game.fen());
@@ -52,37 +62,40 @@ function render() {
   $<HTMLButtonElement>("undo").disabled = $<HTMLButtonElement>("reset").disabled = !hist.length;
   if (book) name(book, hist);
   $("note").textContent = note(hist);
-  if (keepsUrl) history.replaceState(null, "", hist.length ? `?m=${hist.map((m) => m.san).join("_")}` : location.pathname);
+  if (keepsUrl) history.replaceState(null, "", hist.length ? `?m=${movesParam(hist.map((m) => m.san))}` : location.pathname);
 }
 
 function note(hist: Move[]) {
   const last = hist.at(-1);
-  if (!last) return "White moves first. Drag a piece, or tap it and then tap a square.";
+  if (!last) return "Play any first move and we'll name it. Drag a piece, or tap it and then tap a square.";
   const text = (book && inBook() && book.at(ids.at(-1)!).note) || describe(last, hist.at(-2));
-  return `${plyLabel(hist.length - 1)}${last.san}  ${text}`;
+  if (book && !inBook() && ids.at(-2) !== null) return `${plyLabel(hist.length - 1)}${last.san}  That's out of book. Your game starts here.`;
+  const back = inBook() && ids.at(-2) === null ? " You're back in book: a different move order, the same position." : "";
+  return `${plyLabel(hist.length - 1)}${last.san}  ${text}${back}`;
 }
 
 function name(b: Book, hist: Move[]) {
-  const here = b.at(ids.at(-1)!);
+  const known = lastIn(), here = b.at(ids[known]!);
   const left = !inBook();
   const sans = hist.map((m) => m.san);
   $("idle").hidden = hist.length > 0;
   $("said").hidden = hist.length === 0;
   if (hist.length) {
     const [family, variation] = splitName(here.name || "No name yet");
-    $("line").textContent = left ? `You left book on move ${Math.ceil(ids.length / 2)}. Last known as:` : sans.length > 8 ? `… ${moveText(sans.slice(-6), sans.length - 6)}` : moveText(sans);
+    $("line").textContent = left ? `You left book on move ${Math.ceil((known + 1) / 2)}. Last known as:` : sans.length > 8 ? `… ${moveText(sans.slice(-6), sans.length - 6)}` : moveText(sans);
     $("family").textContent = family;
     $("variation").textContent = variation;
     const say = left ? `Out of book. Last known as ${here.name}.` : here.name;
     if ($("live").textContent !== say) $("live").textContent = say;
   }
 
+  root.classList.toggle("left", left);
   $("in-book").hidden = left;
   $("off").hidden = !left;
   const read = here.slug ? url(`/openings/${here.slug}/`) : url("/openings/");
   if (left) {
-    const at = ids.length - 1;
-    const expected = [...b.moves(ids[at]).keys()].slice(0, 3);
+    const at = known;
+    const expected = [...b.moves(here.id).keys()].slice(0, 3);
     $("off-text").textContent = expected.length
       ? `Your game starts here. The book had ${list(expected.map((m) => plyLabel(at) + m))} instead of ${sans[at]}.`
       : at ? `Your game starts here. No named line goes any further than ${plyLabel(at - 1)}${sans[at - 1]}.` : "Your game starts here.";
@@ -92,7 +105,7 @@ function name(b: Book, hist: Move[]) {
 
   const next = [...b.moves(here.id)];
   const white = hist.length % 2 === 0;
-  $("next-title").textContent = !hist.length ? "Popular first moves" : next.length ? `Book moves for ${white ? "White" : "Black"}` : "The book ends here";
+  $("next-title").textContent = !hist.length ? "First moves in the book" : next.length ? `Book moves for ${white ? "White" : "Black"}` : "The book ends here";
   const show = root.classList.contains("all") ? next : next.slice(0, limit);
   const items = show.map(([san, to]) => {
     const p = b.at(to);
@@ -103,24 +116,31 @@ function name(b: Book, hist: Move[]) {
     const [fam, sub] = splitName(p.name);
     label.textContent = p.family === here.family && sub ? sub : p.name === here.name ? "Same opening, one move deeper" : sub ? `${fam}: ${sub}` : fam;
     btn.append(mv, label);
-    btn.addEventListener("click", () => { stop(); play(san); });
+    btn.addEventListener("click", () => { stop(); play(san); toBoard(); });
     li.append(btn);
     return li;
   });
   if (next.length > show.length) {
     const li = document.createElement("li"), btn = document.createElement("button");
     btn.type = "button";
-    btn.style.gridTemplateColumns = "1fr";
+    btn.className = "wide";
     btn.textContent = `Show ${next.length - show.length} more`;
     btn.addEventListener("click", () => { root.classList.add("all"); name(b, hist); root.classList.remove("all"); });
     li.append(btn);
     items.push(li);
   }
+  const focused = $("replies").contains(document.activeElement);
   $("replies").replaceChildren(...items);
+  if (focused) ($("replies").querySelector("button") ?? $("undo")).focus({ preventScroll: true });
   const link = $<HTMLAnchorElement>("read");
   link.hidden = !hist.length;
   link.href = read;
   link.textContent = `Read about the ${here.family}`;
+}
+
+/** On a phone the list sits below the board, so go back up to see what the move did. */
+function toBoard() {
+  if ($("board").getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
 }
 
 const list = (a: string[]) => (a.length < 2 ? a[0] : `${a.slice(0, -1).join(", ")} or ${a.at(-1)}`);
@@ -144,14 +164,14 @@ function step() {
 $("auto").addEventListener("click", () => {
   if (timer) return stop();
   if (!book) return;
-  if (!inBook()) undo(game.history().length - ids.length + 1);
+  if (!inBook()) undo(game.history().length - lastIn());
   if (!book.moves(ids.at(-1)!).size) undo(game.history().length);
   $("auto").querySelector("span")!.textContent = "Pause";
   timer = window.setTimeout(step, 150);
 });
 $("undo").addEventListener("click", () => { stop(); undo(); });
 $("reset").addEventListener("click", () => { stop(); undo(game.history().length); });
-$("return").addEventListener("click", () => { stop(); undo(game.history().length - ids.length + 1); });
+$("return").addEventListener("click", () => { stop(); undo(game.history().length - lastIn()); });
 $("flip").addEventListener("click", () => { board.flip(); });
 
 // ---- set up the pieces once, back rank first
@@ -164,9 +184,7 @@ if (!reducedMotion()) {
 
 loadBook().then((b) => {
   book = b;
-  const wanted = keepsUrl ? new URLSearchParams(location.search).get("m") : null;
-  if (wanted) for (const san of wanted.split("_")) { try { game.move(san); } catch { break; } }
-  ids = b.walk(game.history());
+  if (keepsUrl) for (const san of readMoves(new URLSearchParams(location.search).get("m"))) { try { game.move(san); } catch { break; } }
   render();
 }).catch(() => {
   $("note").textContent = "The opening names didn't load. Check your connection and reload the page. The board still works.";

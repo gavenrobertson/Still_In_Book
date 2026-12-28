@@ -8,6 +8,7 @@
 // Output (public/data):
 //   graph.json     the position graph walked by the board
 //   lines.json     every named line, for search
+//   codes.json     a short code per position, to spot transpositions
 
 import { Chess } from "chess.js";
 import crypto from "node:crypto";
@@ -15,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { families as editorial } from "../src/data/families.mjs";
 import { notes } from "../src/data/notes.mjs";
+import { positionCode } from "../src/lib/hash.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const gen = path.join(root, "src/data/generated");
@@ -118,18 +120,24 @@ for (const [i, san, id] of extra) nodes[i].next.set(san, id);
 const transpositions = extra.length;
 
 // ---- how many named lines run through each position (used to sort replies)
-const weight = new Array(nodes.length).fill(0);
+const weight = new Array(nodes.length).fill(0), used = new Map();
 for (const line of lines) {
   let at = 0;
-  for (const san of line.moves) { at = nodes[at].next.get(san); weight[at]++; }
+  for (const san of line.moves) {
+    const to = nodes[at].next.get(san), edge = `${at}>${to}`;
+    used.set(edge, (used.get(edge) ?? 0) + 1);
+    weight[to]++;
+    at = to;
+  }
 }
 
-// ---- each position's usual move order: shortest, then the most travelled
+// ---- each position's usual move order: shortest, then the move most named lines play to get there
 const byDepth = nodes.map((_, i) => i).sort((a, b) => nodes[a].depth - nodes[b].depth);
 const parentOf = nodes.map(() => null);
 for (const i of byDepth) nodes[i].next.forEach((to, san) => {
   if (nodes[to].depth !== nodes[i].depth + 1) return;
-  if (!parentOf[to] || weight[i] > weight[parentOf[to].i]) parentOf[to] = { i, san };
+  const cur = parentOf[to], n = used.get(`${i}>${to}`) ?? 0;
+  if (!cur || n > cur.n || (n === cur.n && weight[i] > weight[cur.i])) parentOf[to] = { i, san, n };
 });
 for (const i of byDepth) if (parentOf[i]) nodes[i].path = [...nodes[parentOf[i].i].path, parentOf[i].san];
 
@@ -279,5 +287,9 @@ write(path.join(pub, "graph.json"), {
   }),
   names,
 });
+// Position codes, loaded only when a game leaves book, to notice when it comes back by another move order.
+const codes = nodes.map((n) => positionCode(n.fen));
+if (new Set(codes).size !== codes.length) { console.error("build-book: two positions share a code"); process.exit(1); }
+write(path.join(pub, "codes.json"), codes);
 write(path.join(pub, "lines.json"), lines.map((l) => [l.eco, l.name, l.moves.join(" "), slugs.indexOf(l.fam.slug)]));
 console.log(`build-book: ${lines.length} lines, ${out.length} openings, ${nodes.length} positions, ${transpositions} extra transpositions`);

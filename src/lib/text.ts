@@ -21,6 +21,10 @@ export function moveText(moves: string[], from = 0) {
     .join(" ");
 }
 
+/** Moves for a link. Check and mate signs mean something else in an address, so they're left out. */
+export const movesParam = (moves: string[]) => moves.map((m) => m.replace(/[+#]/g, "")).join("_");
+export const readMoves = (param: string | null) => (param ?? "").split("_").map((m) => m.trim()).filter(Boolean);
+
 /** The number to print before a single move: "3." for White, "3..." for Black. */
 export const plyLabel = (ply: number) => `${Math.floor(ply / 2) + 1}${ply % 2 ? "..." : "."}`;
 
