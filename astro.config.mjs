@@ -1,8 +1,8 @@
 import { defineConfig } from "astro/config";
 
-// Set SITE when the domain is known, e.g. SITE=https://example.com npm run build
+// The live address. Change it here when the site gets its own domain, or set SITE for one build.
 export default defineConfig({
-  site: process.env.SITE,
+  site: process.env.SITE || "https://still-in-book.gaven-robertson.workers.dev",
   trailingSlash: "always",
   build: { format: "directory", assets: "assets" },
 });
