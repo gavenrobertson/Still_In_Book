@@ -46,5 +46,5 @@ Difficulty, style and "how often you'll meet it" are judgement calls, not statis
 - `scripts/build-book.mjs`: turns that list into a map of positions, which is how it knows when one opening turns into another
 - `src/lib/board.ts`: the board (drag, tap, keyboard)
 - `src/scripts/`: one file per page: `naming`, `library`, `opening`, `learn`, `home`
-- `public/brand/`: the logo files
+- `public/brand/`: the logo files. `book-*.svg` are the ones the site uses, made by `node scripts/build-logo.mjs`; `still-in-book-*.svg` are the originals
 - `docs/`: brief, design system, copy rules, plan. The template this repo started from is described in `docs/starter-template.md`.

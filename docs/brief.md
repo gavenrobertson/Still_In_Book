@@ -31,7 +31,7 @@ Not this: grandmaster-gatekeeping, hype, "crush your opponents".
 - **Existing brand assets:** logo set (SVG), red `#bf2f1f`, ink `#231512`.
 - **Tech / hosting:** static site (Astro), any static host. No server, no accounts. Progress is saved in the visitor's browser.
 - **Budget / timeline:** built in one pass; the owner reviews the finished site.
-- **Must keep:** logo artwork unchanged.
+- **Must keep:** the original logo files, unchanged. The site shows the book version the owner asked for: paper pages, page edges, a red cover and a black pawn.
 
 ## Trust signals we can actually use
 Counts computed from the data at build time (named lines, openings, positions). The dataset is credited. No win rates, user numbers or testimonials: we don't have them.

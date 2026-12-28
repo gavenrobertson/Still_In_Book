@@ -85,6 +85,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - **Signature feature:** the naming board. The headline is replaced by the opening's name, live.
 - **Repeated motif:** the diagonal hatch of printed dark squares. It is used in static diagrams, on the "out of book" state, on missed squares, and as the band between sections.
 - **Pieces:** our own flat set, drawn to match the pawn in the logo.
+- **Logo:** an open book in flat colour with a black pawn, drawn by `scripts/build-logo.mjs`. Below about 50px high use the `-small` files, which leave out the printed lines. The tab icon is simpler again.
 - **Imagery:** diagrams only. No photos.
 
 ## Defaults and bans
@@ -99,6 +100,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 ### Chosen on purpose
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
+- Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
 
 ### Hard bans
 - Emoji as icons
