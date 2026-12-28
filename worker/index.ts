@@ -1,6 +1,6 @@
 // The account API. Pages are static files; only /api/* reaches this code.
 import openings from "../src/data/generated/slugs.json";
-import { backTo, begin, beginLink, finish, forgetCookie, providers, signOut, unlink, userFor, type Provider } from "./auth";
+import { backTo, begin, beginLink, finish, forgetCookies, noteWho, providers, signOut, unlink, userFor, type Provider } from "./auth";
 import { json, Problem, type Env, type User } from "./env";
 
 const BOOK = openings as unknown as Record<string, [side: "w" | "b", name: string]>;
@@ -82,17 +82,20 @@ async function setSaved(req: Request, env: Env, user: User) {
   return { ok: true };
 }
 
-interface Practice { slug: string; side: string; moves: string; name: string; box: number; due: number; misses: number; at: number }
+interface Practice { slug: string; side: string; moves: string; name: string; box: number; due: number; misses: number; at: number;
+  /** When the account's copy this run was built on was last played, and whether any run since then had a miss. */
+  base?: number; reset?: boolean }
 /** Days until the next practice, by box. The same steps as src/lib/progress.ts. */
 const GAPS = [1, 3, 7, 21, 60], DAY = 86_400_000;
 const key = (l: Practice) => `${l.slug}|${l.side}|${l.moves}`;
 
 /** Fits a run into what the account already knows, so a device that's behind can't undo progress. */
 function fit(l: Practice, had?: Practice): Practice {
-  if (!had || l.misses) return l;
-  if (had.due > l.at) return l.box > had.box ? l : { ...l, box: had.box, due: had.due };
+  // Nothing newer here, or a miss started the line again: the device has the whole story.
+  if (!had || l.misses || l.reset || l.base === had.at) return l;
+  if (had.due > l.at) return { ...l, box: had.box, due: had.due };
   const box = Math.min(had.box + 1, GAPS.length - 1);
-  return l.box >= box ? l : { ...l, box, due: l.due + (GAPS[box] - GAPS[l.box]) * DAY };
+  return { ...l, box, due: l.due + (GAPS[box] - GAPS[l.box]) * DAY };
 }
 async function putPractice(req: Request, env: Env, user: User) {
   const { lines } = await body<{ lines: Practice[] }>(req, 200_000);
@@ -100,10 +103,11 @@ async function putPractice(req: Request, env: Env, user: User) {
   const list = () => env.DB.prepare("SELECT slug, side, moves, name, box, due, misses, at FROM practice WHERE user_id = ? ORDER BY due").bind(user.id).all<Practice>();
   const known = new Map((await list()).results.map((l) => [key(l), l]));
   const now = Date.now(), keep: Practice[] = [];
-  let skipped = 0, full = 0, room = LIMITS.practice - known.size;
-  for (const l of lines!) {
+  const refused: number[] = [];
+  let full = 0, room = LIMITS.practice - known.size;
+  for (const [i, l] of lines!.entries()) {
     // One unreadable line doesn't hold up the others.
-    if (!(l && slugOk(l.slug) && lineOk(l.moves) && (l.side === "w" || l.side === "b") && typeof l.name === "string" && l.name.length <= 160 && whole(l.box, GAPS.length - 1) && whole(l.misses, 999) && whole(l.due, 1e14) && whole(l.at, 1e14))) { skipped++; continue; }
+    if (!(l && slugOk(l.slug) && lineOk(l.moves) && (l.side === "w" || l.side === "b") && typeof l.name === "string" && l.name.length <= 160 && whole(l.box, GAPS.length - 1) && whole(l.misses, 999) && whole(l.due, 1e14) && whole(l.at, 1e14) && whole(l.base ?? 0, 1e14))) { refused.push(i); continue; }
     const had = known.get(key(l));
     if (!had && room-- <= 0) { full++; continue; }
     // A device with a fast clock can't lock a line in the future.
@@ -116,7 +120,7 @@ async function putPractice(req: Request, env: Env, user: User) {
     `INSERT INTO practice (user_id, slug, side, moves, name, box, due, misses, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, slug, side, moves) DO UPDATE SET name = excluded.name, box = excluded.box, due = excluded.due, misses = excluded.misses, at = excluded.at WHERE excluded.at > practice.at`,
   ).bind(user.id, l.slug, l.side, l.moves, l.name, l.box, l.due, l.misses, l.at)));
-  return { skipped, full, practice: (await list()).results };
+  return { refused, full, practice: (await list()).results };
 }
 async function dropPractice(req: Request, env: Env, user: User) {
   const { slug, side, moves } = await body<Practice>(req);
@@ -142,7 +146,9 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (req.headers.get("Origin") !== url.origin) throw new Problem(403, "That request came from another site.");
   }
   const user = await userFor(req, env);
-  if (at === "GET /api/me") return json({ providers: providers(env), ...(user ? await everything(user, env) : { user: null }) });
+  if (at === "GET /api/me") return json({ providers: providers(env), ...(user ? await everything(user, env) : { user: null }) }, 200, noteWho(req, user?.id ?? ""));
+  // Signing out when already signed out just finishes the job.
+  if (!user && at === "POST /api/signout") return signOut(req, env);
   if (!user) throw new Problem(401, "You've been signed out. Sign in again to carry on.");
   // A page left open from before someone else signed in must not touch their account.
   if (req.method !== "GET" && req.headers.get("X-Account") !== user.id) throw new Problem(409, "A different account is signed in now. Reload the page to carry on.");
@@ -162,12 +168,12 @@ async function route(req: Request, env: Env): Promise<Response> {
     case "POST /api/auth/link": case "DELETE /api/auth/link": {
       const { provider } = await body<{ provider: Provider }>(req);
       need(provider === "google" || provider === "lichess", "Pick Google or Lichess.");
-      return req.method === "POST" ? beginLink(req, env, user, provider!) : unlink(env, user, provider!);
+      return req.method === "POST" ? beginLink(req, env, user, provider!) : unlink(req, env, user, provider!);
     }
     case "DELETE /api/me":
       // Everything else belongs to the user row and goes with it.
       await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
-      return json({ ok: true }, 200, forgetCookie);
+      return forgetCookies(json({ ok: true }));
   }
   throw new Problem(404, "There's nothing here.");
 }
@@ -177,7 +183,7 @@ export default {
     if (!new URL(req.url).pathname.startsWith("/api/")) return env.ASSETS!.fetch(req);
     try { return await route(req, env); }
     catch (e) {
-      if (e instanceof Problem) return json({ error: e.message }, e.status);
+      if (e instanceof Problem) return e.status === 401 ? forgetCookies(json({ error: e.message }, 401)) : json({ error: e.message }, e.status);
       console.error(e);
       return json({ error: "Something went wrong on our side. Try again in a minute." }, 500);
     }

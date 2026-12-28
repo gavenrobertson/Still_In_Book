@@ -1,4 +1,4 @@
-import { arrive, me, onSwitch, signedIn } from "../lib/account";
+import { arrive, lapsed, me, onSwitch, signedIn, signedOutHere } from "../lib/account";
 import { offer } from "../lib/offer";
 import { all, forget, isDue, sync, when, type Saved } from "../lib/progress";
 import { moveText, movesParam, url } from "../lib/text";
@@ -44,14 +44,16 @@ function render() {
 }
 const fresh = arrive();
 render();
+const trouble = (e: Error) => { render(); $("trouble").textContent = e.message; $("trouble").hidden = false; };
+const out = () => { signedOutHere(); trouble(new Error("You've been signed out. Sign in on the Me page to see your account's practice.")); };
+if (lapsed) out();
 if (fresh || signedIn()) {
   $("where").textContent = "Saved to your account.";
   const done = () => { render(); $("start-title").scrollIntoView({ block: "nearest" }); };
-  const trouble = (e: Error) => { render(); $("trouble").textContent = e.message; $("trouble").hidden = false; };
   sync().then(async () => {
     render();
     if ((await me()).user) offer($("offer"), done);
-    else trouble(new Error("You've been signed out. Sign in on the Me page to see your account's practice."));
+    else out();
   }).catch(trouble);
 }
 onSwitch(() => location.reload());

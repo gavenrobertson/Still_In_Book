@@ -162,6 +162,77 @@ test("a page left open from another account can't delete this one", async () => 
   assert.ok((await account(one)).user);
 });
 
+test("a miss offline isn't forgotten by a clean repeat", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "misser");
+  await page.evaluate(async () => { const { user } = await (await fetch("/api/me")).json(); await fetch("/api/practice", { method: "PUT", headers: { "Content-Type": "application/json", "X-Account": user.id }, body: JSON.stringify({ lines: [{ slug: "italian-game", side: "w", moves: "e4_e5", name: "Italian Game", box: 3, due: 5, misses: 0, at: 5 }] }) }); });
+  await page.goto(s.site + recall, { waitUntil: "networkidle" });
+  await page.route("**/api/**", (r) => r.abort());
+  await page.click('[data-board] [data-sq="d2"]');
+  await page.click('[data-board] [data-sq="d4"]');
+  await play(page);
+  await page.getByRole("button", { name: "Go again from memory" }).click();
+  await play(page);
+  await page.unroute("**/api/**");
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  assert.equal((await account(page)).practice[0].box, 0);
+});
+
+test("a run belongs to whoever began it", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "began");
+  await page.goto(s.site + recall, { waitUntil: "networkidle" });
+  const two = await page.context().newPage();
+  await two.goto(`${s.site}/me/`);
+  await two.getByRole("button", { name: "Sign out" }).click();
+  await two.locator("[data-out]:visible").waitFor();
+  s.people.next = "arrived";
+  await two.getByRole("link", { name: "Continue with Lichess" }).click();
+  await two.locator("[data-in]:visible").waitFor();
+  await play(page);
+  await page.waitForLoadState("networkidle");
+  assert.equal((await account(two)).practice.length, 0);
+});
+
+test("ended sessions: Sign out finishes the job, and Learn still knows who you are if storage is cleared", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "ended");
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(s.site + recall, { waitUntil: "networkidle" });
+  await play(page);
+  await page.waitForFunction(() => fetch("/api/me").then((r) => r.json()).then((a) => a.practice.length === 1));
+  await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  await page.context().clearCookies({ name: "__Host-sib" });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.locator("[data-out]:visible").waitFor();
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).length), 0);
+});
+
+test("a dialog left open closes when the account changes, and Save names the line from the start", async () => {
+  const out = await visitor("/openings/italian-game/?m=e4_e5");
+  assert.equal(await out.locator("[data-keep]").innerText(), "Save line");
+  const page = await visitor("/me/");
+  await signIn(page, "dialogs");
+  await page.goto(`${s.site}/openings/italian-game/`, { waitUntil: "networkidle" });
+  await page.click("[data-claim]");
+  const two = await page.context().newPage();
+  await two.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  await two.getByRole("button", { name: "Sign out" }).click();
+  await page.locator(".ask").waitFor({ state: "detached" });
+  assert.deepEqual(page.errors, []);
+});
+
+test("a line the account can't take stays in the browser, and says so", async () => {
+  const page = await visitor("/learn/");
+  await page.evaluate((l) => localStorage.setItem("still-in-book:v1", JSON.stringify({ a: l, b: { ...l, slug: "left-the-book", name: "Old line" } })), line);
+  await signIn(page, "refused");
+  await page.getByRole("button", { name: "Add them to my account" }).click();
+  await page.getByText("One line couldn't be added").waitFor();
+  await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("[data-list] li").count(), 2);
+  assert.equal((await account(page)).practice.length, 1);
+});
+
 test("signing out in one tab changes the others", async () => {
   const one = await visitor("/me/");
   await signIn(one, "tabs");

@@ -24,17 +24,27 @@ type Where = "localStorage" | "sessionStorage";
 const keep = (where: Where, key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value); } catch { /* blocked */ } };
 const get = (where: Where, key: string) => { try { return window[where].getItem(key); } catch { return null; } };
 
-/** The account this page is showing, noted at sign-in so visitors without one never call the server. It stays the same even if another tab signs in as someone else; the server refuses changes from a page that's out of date. */
-let id = get("localStorage", FLAG);
+const cookieId = () => { try { return document.cookie.match(/(?:^|; )sib-account=([\w-]+)/)?.[1] ?? null; } catch { return null; } };
+
+/** The account this page is showing. The server leaves its id in a cookie, so visitors without one never call the server. If another tab signs in as someone else, the server refuses changes from this page until it catches up. */
+let id = cookieId();
+/** Someone was signed in here, and their sign-in has since run out. */
+export const lapsed = !id && !!get("localStorage", FLAG);
 export const accountId = () => id;
 export const signedIn = () => !!id;
-const pin = (to: string | null) => { if (get("localStorage", FLAG) !== to) keep("localStorage", FLAG, to); id = to; };
+/** The copy in localStorage is how other tabs hear about it. */
+const pin = (to: string | null) => { id = to; if (get("localStorage", FLAG) !== to) keep("localStorage", FLAG, to); };
 export const signedOutHere = () => pin(null);
-/** Runs when another tab signs in or out, or the browser brings back an old copy of the page. */
+const listeners: (() => void)[] = [];
+const switched = () => { asked = null; document.querySelectorAll<HTMLDialogElement>("dialog.ask").forEach((d) => d.close()); listeners.forEach((f) => f()); };
+/** Runs when this page turns out to be showing an account that isn't the one signed in now. */
 export function onSwitch(then: () => void) {
-  const check = () => { const now = get("localStorage", FLAG); if (now !== id) { id = now; asked = null; then(); } };
+  listeners.push(then);
+  if (listeners.length > 1) return;
+  const check = () => { const now = cookieId(); if (now !== id) { id = now; switched(); } };
   addEventListener("storage", (e) => { if (e.key === FLAG || e.key === null) check(); });
   addEventListener("pageshow", (e) => { if (e.persisted) check(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 }
 
 export async function api<T = unknown>(method: "GET" | "PUT" | "POST" | "DELETE", path: string, data?: unknown): Promise<T> {
@@ -50,7 +60,12 @@ export async function api<T = unknown>(method: "GET" | "PUT" | "POST" | "DELETE"
 
 let asked: Promise<Account> | null = null;
 export const me = (again = false) => {
-  if (again || !asked) asked = api<Account>("GET", "/me").then((a) => { pin(a.user?.id ?? null); return a; }).catch((e) => { asked = null; throw e; });
+  if (again || !asked) asked = api<Account>("GET", "/me").then((a) => {
+    const was = id;
+    pin(a.user?.id ?? null);
+    if (was && id && was !== id) switched();
+    return a;
+  }).catch((e) => { asked = null; throw e; });
   return asked;
 };
 /** A file of ours. An error page counts as a failure. */

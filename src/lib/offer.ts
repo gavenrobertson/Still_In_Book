@@ -16,6 +16,7 @@ export function offer(box: HTMLElement, done: () => void) {
   bad.setAttribute("role", "alert");
   yes.addEventListener("click", async () => {
     yes.disabled = true;
+    bad.textContent = "";
     try { await bringOver(); box.hidden = true; done(); }
     catch (e) { bad.textContent = (e as Error).message; yes.disabled = false; }
   });

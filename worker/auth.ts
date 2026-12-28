@@ -2,8 +2,20 @@
 import { cookie, json, Problem, random, sha256, type Env, type User } from "./env";
 
 const SESSION = "__Host-sib", FLOW = "__Host-sib-flow";
+/** Tells our own pages which account is signed in. It proves nothing: only the session cookie does. */
+const WHO = "sib-account";
 const DAYS = 180, DAY = 86_400;
 const set = (name: string, value: string, age: number) => `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+
+const who = (id: string) => (id ? `${WHO}=${id}; Path=/; Secure; SameSite=Lax; Max-Age=${DAYS * DAY}` : `${WHO}=; Path=/; Secure; SameSite=Lax; Max-Age=0`);
+/** Puts that note right if it has gone missing or stale. */
+export const noteWho = (req: Request, id: string): Record<string, string> => ((cookie(req, WHO) ?? "") === id ? {} : { "Set-Cookie": who(id) });
+/** A signed-out reply clears both cookies. */
+export function forgetCookies(res: Response) {
+  res.headers.append("Set-Cookie", set(SESSION, "", 0));
+  res.headers.append("Set-Cookie", who(""));
+  return res;
+}
 
 export type Provider = "google" | "lichess";
 export const providers = (env: Env): Provider[] => (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? ["google", "lichess"] : ["lichess"]);
@@ -49,10 +61,11 @@ export async function beginLink(req: Request, env: Env, user: User, provider: Pr
   const { to, cookie } = await plan(req, env, provider, "/me/", user.id);
   return json({ to }, 200, { "Set-Cookie": cookie });
 }
-/** One way in always has to stay. */
-export async function unlink(env: Env, user: User, provider: Provider) {
+/** One way in always has to stay. Other devices are signed out, since they may have used the one being removed. */
+export async function unlink(req: Request, env: Env, user: User, provider: Provider) {
   const { meta } = await env.DB.prepare("DELETE FROM identities WHERE user_id = ?1 AND provider = ?2 AND EXISTS (SELECT 1 FROM identities WHERE user_id = ?1 AND provider <> ?2)").bind(user.id, provider).run();
   if (!meta.changes) throw new Problem(400, "That's your only way to sign in, so it has to stay.");
+  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND hash <> ?").bind(user.id, await sha256(cookie(req, SESSION)!)).run();
   return json({ ok: true });
 }
 
@@ -107,7 +120,7 @@ export async function finish(req: Request, env: Env, provider: Provider) {
   ]);
   const to = new URL(here.origin + safeNext(flow.next, here.origin));
   to.searchParams.set("welcome", "");
-  return leave(to.pathname + to.search, [set(SESSION, token, DAYS * DAY)]);
+  return leave(to.pathname + to.search, [set(SESSION, token, DAYS * DAY), who(id)]);
 }
 
 async function askGoogle(env: Env, code: string, flow: { state: string; verifier: string }, redirect: string) {
@@ -150,6 +163,5 @@ export async function userFor(req: Request, env: Env): Promise<User | null> {
 export async function signOut(req: Request, env: Env) {
   const token = cookie(req, SESSION);
   if (token) await env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(await sha256(token)).run();
-  return json({ ok: true }, 200, { "Set-Cookie": set(SESSION, "", 0) });
+  return forgetCookies(json({ ok: true }));
 }
-export const forgetCookie = { "Set-Cookie": set(SESSION, "", 0) };

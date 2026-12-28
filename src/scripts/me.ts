@@ -183,11 +183,11 @@ $("name-form").addEventListener("submit", async (e) => {
 /** The offer's buttons go away when used, so focus moves on to Practice. */
 const onward = () => { const h = document.getElementById("practice-title")!; h.focus({ preventScroll: true }); h.scrollIntoView({ block: "center" }); };
 $("more").addEventListener("click", async () => { every = true; await saved(); $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus(); });
-function leave() { clearAccount(); signedOutHere(); location.href = url("/me/"); }
+function leave() { clearAccount(account.user!.id); signedOutHere(); location.href = url("/me/"); }
 const signOut = () => attempt(async () => { await api("POST", "/signout"); leave(); });
 $("signout").addEventListener("click", async () => {
   await sync().catch(() => {});
-  const n = unsent().length;
+  const n = unsent(account.user!.id).length;
   if (!n) return signOut();
   const go = el("button", "btn", "Sign out anyway");
   go.type = "button";

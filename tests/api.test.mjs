@@ -52,6 +52,8 @@ test("signing in, coming back, and signing out", async () => {
   assert.equal((await again.me()).user.name, "alice_plays");
   assert.equal((await a.send("POST", "/api/signout")).status, 200);
   assert.equal((await a.me()).user, null);
+  assert.equal((await a.send("POST", "/api/signout")).status, 200, "signing out twice is fine");
+  assert.equal(a.jar.has("sib-account"), false);
   assert.equal((await again.me()).user.name, "alice_plays", "other devices stay signed in");
 });
 
@@ -81,7 +83,12 @@ test("two ways in reach one account, and nobody can take another's", async () =>
   assert.equal(await b.link("bob@g", "google"), "/me/?problem=taken");
   assert.deepEqual((await b.me()).user.logins, ["lichess"]);
   assert.equal(await a.link("other", "google"), 409, "one of each");
+  const elsewhere = visitor();
+  await elsewhere.signIn("bob");
+  assert.equal(elsewhere.id, a.id);
   assert.equal((await a.send("DELETE", "/api/auth/link", { provider: "lichess" })).status, 200);
+  assert.equal((await elsewhere.me()).user, null, "a device that may have used it is signed out");
+  assert.ok((await a.me()).user, "this one isn't");
   assert.equal((await a.send("DELETE", "/api/auth/link", { provider: "google" })).status, 400, "the last way in stays");
   const c = visitor();
   await c.signIn("bob@g", "google");
@@ -152,7 +159,7 @@ test("saved lines and practice, with the latest run winning", async () => {
   await a.send("PUT", "/api/practice", { lines: [line({ at: 1000, box: 1 })] });
   assert.equal((await a.me()).practice[0].box, 3);
   const mixed = await (await a.send("PUT", "/api/practice", { lines: [line({ side: "x" }), line({ box: -1 }), line({ due: 1e15 }), line({ name: 5 }), null, line({ slug: "ruy-lopez", at: Date.now() + 9e8, due: Date.now() + 9e9 })] })).json();
-  assert.equal(mixed.skipped, 5);
+  assert.deepEqual(mixed.refused, [0, 1, 2, 3, 4]);
   assert.equal(mixed.practice.length, 2, "a good line gets through beside bad ones");
   const fast = mixed.practice.find((l) => l.slug === "ruy-lopez");
   assert.ok(fast.at <= Date.now(), "a fast clock is put right");
@@ -172,10 +179,16 @@ test("a device that's behind can't undo practice progress, and a full account st
   assert.deepEqual([l.box, l.due], [4, T + 82 * DAY], "a second run before it's due changes nothing");
   l = await run({ box: 0, misses: 2, at: T + 40 * DAY, due: T + 41 * DAY });
   assert.deepEqual([l.box, l.due], [0, T + 41 * DAY], "misses start it again");
+  l = await run({ box: 1, at: T + 42 * DAY, due: T + 45 * DAY, base: T });
+  assert.deepEqual([l.box, l.due], [1, T + 45 * DAY], "a stale page counts from the account, where the line had been missed");
+  l = await run({ box: 0, at: T + 46 * DAY, due: T + 47 * DAY, base: 0, reset: true });
+  assert.deepEqual([l.box, l.due], [0, T + 47 * DAY], "a miss before a clean repeat still starts it again");
+  l = await run({ box: 2, at: T + 48 * DAY, due: T + 55 * DAY, base: T + 46 * DAY });
+  assert.deepEqual([l.box, l.due], [2, T + 55 * DAY], "a page that was up to date is taken at its word");
   const squares = ["a3", "a4", "b3", "b4", "c3", "c4", "d3", "d4", "e3", "e4"];
   const many = squares.flatMap((x) => squares.flatMap((y) => squares.map((z) => line({ moves: `${x}_${y}_${z}` }))));
   const sent = await Promise.all([0, 200, 400, 600, 800].map((i) => a.send("PUT", "/api/practice", { lines: many.slice(i, i + 200) }).then((r) => r.json())));
-  assert.ok(sent.every((r) => !r.skipped));
+  assert.ok(sent.every((r) => !r.refused.length));
   while ((await a.me()).practice.length < 1000) await a.send("PUT", "/api/practice", { lines: many.slice(800) });
   const last = await (await a.send("PUT", "/api/practice", { lines: [line({ slug: "ruy-lopez" }), line({ misses: 1, at: T + 50 * DAY })] })).json();
   assert.equal(last.full, 1);

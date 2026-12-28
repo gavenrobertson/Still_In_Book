@@ -97,6 +97,7 @@ keep.addEventListener("click", () => save());
 claim.addEventListener("click", choose);
 root.addEventListener("line", () => { if (line() !== about) { about = null; say(""); } draw(); });
 
+draw();
 const fresh = arrive(), then = recallThen();
 if (fresh || signedIn()) {
   me().then(async (a) => {
