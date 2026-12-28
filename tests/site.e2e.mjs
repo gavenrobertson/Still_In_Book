@@ -202,4 +202,65 @@ test("damaged saved progress doesn't break the practice page", async () => {
   }
   assert.deepEqual(page.errors, []);
 });
+
+test("resting on a line opens a board that plays it, and leaving or Escape closes it", async () => {
+  const page = await open("/openings/italian-game/", { reducedMotion: "no-preference" });
+  const line = page.locator("a[data-peek]", { hasText: "Hungarian Defense" }).first(), pop = page.locator(".peek");
+  await line.scrollIntoViewIfNeeded();
+  await line.hover();
+  await pop.waitFor({ state: "visible" });
+  assert.equal(await text(page, ".peek-name"), "Hungarian Defense");
+  await page.waitForFunction(() => document.querySelector(".peek-moves .on")?.textContent === "Be7", null, { timeout: 8000 });
+  assert.equal(await page.locator('.peek [data-sq="e7"].to').count(), 1);
+  const [a, b] = [await line.boundingBox(), await pop.boundingBox()];
+  assert.ok(b.x + b.width <= a.x || b.y >= a.y + a.height || b.y + b.height <= a.y, "the pop-up covers its own line");
+  await page.mouse.move(b.x + 50, b.y + 50, { steps: 4 });
+  await page.waitForTimeout(400);
+  assert.ok(await pop.isVisible(), "it stays while the pointer is on it");
+  await page.mouse.move(5, 5);
+  await pop.waitFor({ state: "hidden" });
+  await line.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await pop.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await pop.waitFor({ state: "hidden" });
+  assert.deepEqual(page.errors, []);
+});
+
+test("pop-up boards: search results, reduced motion and a quick pass", async () => {
+  const page = await open("/openings/?view=lines&q=najdorf"), pop = page.locator(".peek");
+  await page.locator(".lines a").nth(1).hover();
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(600);
+  assert.ok(!(await pop.isVisible()), "passing over a line opens nothing");
+  await page.locator(".lines a").nth(1).hover();
+  await pop.waitFor({ state: "visible" });
+  const last = (await page.locator(".lines a").nth(1).getAttribute("data-peek")).split("_").at(-1);
+  assert.equal(await text(page, ".peek-moves .on"), last);
+});
+
+test("a small board plays its moves on hover and settles back", async () => {
+  const page = await open("/openings/", { reducedMotion: "no-preference" });
+  const card = page.locator(".cards li:visible a").first(), moved = () => card.locator('.diagram [style*="translate"]').count();
+  await card.hover();
+  await page.waitForTimeout(500);
+  assert.ok(await moved() > 0);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(100);
+  assert.equal(await moved(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("touch: a button on each line opens the moves, and can open the line", async () => {
+  const page = await open("/openings/italian-game/", { hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+  const button = page.getByRole("button", { name: "See the moves: Hungarian Defense" }).first();
+  await button.tap();
+  await page.locator(".peek-sheet[open]").waitFor();
+  assert.equal(await text(page, ".peek-sheet .on"), "Be7");
+  await page.getByRole("button", { name: "Close" }).tap();
+  assert.equal(await page.locator(".peek-sheet[open]").count(), 0);
+  await button.tap();
+  await Promise.all([page.waitForURL(/m=e4_e5_Nf3_Nc6_Bc4_Be7/), page.getByRole("button", { name: "Open this line" }).tap()]);
+});
 });

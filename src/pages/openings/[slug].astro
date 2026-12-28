@@ -32,9 +32,10 @@ const replies = f.replies.map((r) => {
     san: plyLabel(start) + r.san,
     name: r.slug === f.slug ? sub || `${fam}, main road` : fam,
     more: r.note || (r.n > 1 ? `${r.n} named lines` : ""),
+    moves: [...f.start, r.san],
   };
 });
-const links = (list: Family["into"]) => list.map((l) => ({ href: url(`/openings/${l.slug}/`), san: "", name: l.name, more: moveText(l.moves) }));
+const links = (list: Family["into"]) => list.map((l) => ({ href: url(`/openings/${l.slug}/`), san: "", name: l.name, more: moveText(l.moves), moves: l.moves }));
 const nextToMove = start % 2 === 0 ? "White" : "Black";
 const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLES[s as keyof typeof STYLES]).join(", "), LEVELS[f.level], COMMON[f.common], `ECO ${f.eco}`];
 ---
@@ -129,7 +130,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
           <h2>What {nextToMove} can play next</h2>
           <p class="soft">After {moveText(f.start)}. Pick one to see it on the board.</p>
         </div>
-        <div><Rows rows={replies} /></div>
+        <div><Rows rows={replies} side={f.side} /></div>
       </div>
     </section>
   )}
@@ -145,11 +146,11 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         <div class="two">
           <div>
             <h3>It can turn into</h3>
-            {f.into.length ? <Rows rows={links(f.into)} limit={6} /> : <p class="soft none">Nothing else. Every named line from here stays a {f.name}.</p>}
+            {f.into.length ? <Rows rows={links(f.into)} limit={6} side={f.side} /> : <p class="soft none">Nothing else. Every named line from here stays a {f.name}.</p>}
           </div>
           <div>
             <h3>You can arrive from</h3>
-            {f.from.length ? <Rows rows={links(f.from)} limit={6} /> : <p class="soft none">Only the direct route.</p>}
+            {f.from.length ? <Rows rows={links(f.from)} limit={6} side={f.side} /> : <p class="soft none">Only the direct route.</p>}
           </div>
         </div>
       </div>
@@ -170,7 +171,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         {f.groups.map((g) => {
           const items = g.ids.map((i) => f.lines[i]);
           const li = (l: Family["lines"][number]) => (
-            <li><a href={lineHref(l.moves)} data-load={l.moves.join("_")}><span class="who">{(l.v.startsWith(g.name) ? l.v.slice(g.name.length).replace(/^,\s*/, "") : l.v) || (g.name === "Main line" ? f.name : g.name)}</span><span class="more">{moveText(l.moves)}</span></a></li>
+            <li><a href={lineHref(l.moves)} data-load={l.moves.join("_")} data-peek={l.moves.join("_")} data-peek-side={f.side}><span class="who">{(l.v.startsWith(g.name) ? l.v.slice(g.name.length).replace(/^,\s*/, "") : l.v) || (g.name === "Main line" ? f.name : g.name)}</span><span class="more">{moveText(l.moves)}</span></a></li>
           );
           return items.length > 1 && f.count > 8
             ? <details><summary><span>{g.name === "Main line" ? f.name : g.name}</span><span class="n">{items.length}</span></summary><ul class="rows plain">{items.map(li)}</ul></details>

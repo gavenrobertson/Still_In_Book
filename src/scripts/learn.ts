@@ -25,6 +25,8 @@ function render() {
   $("list").replaceChildren(...lines.map((s) => {
     const li = el("li", ""), a = el("a", "who", s.name), rm = el("button", "link", "Remove");
     a.href = link(s);
+    a.dataset.peek = s.moves;
+    a.dataset.peekSide = s.side;
     rm.type = "button";
     rm.setAttribute("aria-label", `Remove ${s.name}`);
     rm.addEventListener("click", () => { forget(s); render(); $(all().length ? "saved" : "start-title").scrollIntoView({ block: "nearest" }); });
@@ -32,5 +34,6 @@ function render() {
     li.append(a, el("span", "moves san", moveText(s.moves.split("_"))), el("span", "side", s.side === "w" ? "As White" : "As Black"), el("span", d ? "due now" : "due", d ? "Practice now" : when(s.due)), rm);
     return li;
   }));
+  document.dispatchEvent(new Event("rows"));
 }
 render();

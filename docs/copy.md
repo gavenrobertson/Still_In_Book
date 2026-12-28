@@ -33,6 +33,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 
 ## Microcopy
 - Left book: "That's out of book. Your game starts here."
+- Pop-up board on touch: "See the moves" opens it; "Open this line", "Play again" and "Close" inside.
 - Wrong move in Learn: "Not this one." then what the piece needs to do, then "Show me".
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.

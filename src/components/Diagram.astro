@@ -7,12 +7,13 @@ const { pieces, steps } = diagram(moves, flip);
 // The whole line plays in about a second, however long it is.
 const pace = steps ? Math.min(140, 900 / steps) : 0;
 ---
-<svg class:list={["diagram", cls, { thumb }]} viewBox="0 0 800 800" role="img" aria-label={label} data-plays={animate && steps ? "" : undefined}>
+<svg class:list={["diagram", cls, { thumb }]} viewBox="0 0 800 800" role="img" aria-label={label} data-plays={animate && steps ? "" : undefined} data-steps={steps || undefined}>
   <rect class="diagram-paper" width="800" height="800"></rect>
   <use href="#dark-squares" fill={thumb ? "var(--red-square)" : "url(#hatch)"}></use>
   {pieces.map((p) => (
     <use
       href={`#${p.type}`} x={p.x * 100} y={p.y * 100} width="100" height="100"
+      data-hops={p.step ? p.hops : undefined} data-gone={p.gone ? p.step : undefined}
       class:list={[p.color, { gone: p.gone, ran: p.step > 0 && !p.gone }]}
       style={p.step ? `--dx:${p.dx * 100}px;--dy:${p.dy * 100}px;--at:${Math.round((p.step - 1) * pace)}ms` : undefined}
     ></use>

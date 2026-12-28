@@ -1,0 +1,25 @@
+/* The board that opens beside a line. */
+.peek { position: fixed; inset: 0 auto auto 0; z-index: 30; width: min(500px, calc(100vw - 16px)); padding: var(--space-3); background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-control); }
+.peek[hidden] { display: none; }
+.peek-view { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: var(--space-3); }
+.peek-name { grid-column: 1 / -1; font: 800 var(--text-m)/1.2 var(--font-display); text-wrap: balance; }
+.peek-view .board { align-self: start; }
+.peek-moves { position: relative; list-style: none; margin: 0; padding: 0; height: 0; min-height: 100%; overflow-y: auto; border-top: 2px solid var(--ink); font: 600 var(--text-s)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.peek-moves li { display: grid; grid-template-columns: 1.6em 1fr 1fr; align-items: center; min-height: 28px; border-bottom: 1px solid var(--line); }
+.peek-moves .no { color: var(--ink-soft); font-weight: 500; }
+.peek-moves li > :not(.no) { padding: 5px 3px; }
+.peek-moves .on { background: var(--red); color: var(--paper); }
+
+.replaying [data-hops] { transition: transform var(--dur-move) var(--ease-out); }
+
+/* Touch: a board button on each line, and the same view as a sheet. */
+.has-peek { position: relative; }
+.has-peek > a { padding-right: calc(var(--control) + var(--space-2)) !important; }
+.peek-open { position: absolute; top: 50%; right: 0; translate: 0 -50%; display: grid; place-items: center; width: var(--control); height: var(--control); padding: 0; background: none; border: 0; color: var(--red); }
+.peek-open svg { width: 22px; height: 22px; fill: currentColor; }
+.peek-sheet { width: min(100vw, 520px); max-width: none; max-height: 100dvh; margin: auto auto 0; padding: var(--space-4) var(--gutter); overflow: auto; background: var(--paper); color: var(--ink); border: 0; border-top: 2px solid var(--ink); }
+.peek-sheet::backdrop { background: var(--ink); opacity: 0.6; }
+.peek-sheet .peek-view { grid-template-columns: minmax(0, 1fr); }
+.peek-sheet .board { width: min(100%, calc(100dvh - 300px)); justify-self: center; }
+.peek-sheet .peek-moves { height: auto; min-height: 0; max-height: 92px; }
+.peek-sheet .controls { margin-top: var(--space-4); }

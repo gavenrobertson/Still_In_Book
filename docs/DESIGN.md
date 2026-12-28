@@ -75,6 +75,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Page load: the board sets itself up once, back rank to pawns, under 700 ms.
 - Diagrams play themselves from the starting position to the shown position when they scroll into view, once, in about a second.
+- Boards on hover: resting on a line opens a 320px board that plays its moves once. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
 - Section rules draw from left to right as they enter.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.

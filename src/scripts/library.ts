@@ -134,6 +134,8 @@ function drawLines(found: Row[], lines: boolean, searching: boolean) {
   $("lines").replaceChildren(...found.slice(0, size).map(([eco, name, moves, fam]) => {
     const li = document.createElement("li"), a = document.createElement("a");
     a.href = `${byIndex[fam].el.querySelector("a")!.getAttribute("href")}?m=${movesParam(moves.split(" "))}`;
+    a.dataset.peek = moves.replaceAll(" ", "_");
+    a.dataset.peekSide = byIndex[fam].side[0];
     for (const [cls, text] of [["eco", eco], ["who", name], ["san", moveText(moves.split(" "))]]) {
       const s = document.createElement("span");
       s.className = cls;
@@ -143,6 +145,7 @@ function drawLines(found: Row[], lines: boolean, searching: boolean) {
     li.append(a);
     return li;
   }));
+  document.dispatchEvent(new Event("rows"));
   more.hidden = found.length <= size;
   more.textContent = lines ? `Show ${Math.min(100, found.length - size)} more` : `See all ${found.length.toLocaleString("en")} lines`;
 }
