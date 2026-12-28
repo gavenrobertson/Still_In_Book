@@ -22,7 +22,12 @@ Then open http://localhost:4321.
 | `npm run check` | Type check |
 | `npm run slop` | Scans for the design tells listed in `docs/LOOK.md` |
 
-`dist/` can go on any static host. Set `SITE=https://your-domain` when building so pages get canonical links.
+## Put it online
+The site runs on Cloudflare at https://still-in-book.gaven-robertson.workers.dev. To publish the current code (run `npx wrangler login` once first):
+```bash
+npm run deploy
+```
+Settings are in `wrangler.jsonc`. If you add your own domain, change the address in `astro.config.mjs` so search engines get the right links. `dist/` also works on any other static host.
 
 ## Change the content
 | To change | Edit |
