@@ -120,7 +120,7 @@ test("learn: follow, then from memory with a miss and a hint, then saved for pra
   await page.evaluate(() => { const k = "still-in-book:v1", s = JSON.parse(localStorage.getItem(k)); for (const v of Object.values(s)) v.due = 0; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload({ waitUntil: "networkidle" });
   await page.click("[data-next] a");
-  assert.match(await text(page, "[data-note]"), /first move/);
+  await page.locator("[data-note]", { hasText: "first move" }).waitFor();
   await page.goto(`${SITE}/learn/`);
   await page.click("[data-list] button");
   assert.ok(await page.locator("[data-saved]").isHidden());
