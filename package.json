@@ -1,0 +1,27 @@
+{
+  "name": "still-in-book",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "node scripts/build-book.mjs && astro build",
+    "preview": "astro preview --port 4321",
+    "book": "node scripts/build-book.mjs",
+    "test": "node --test tests/book.test.mjs",
+    "shots": "node scripts/screenshot.mjs http://localhost:4321",
+    "slop": "sh scripts/slop-scan.sh src",
+    "test:site": "node --test tests/site.e2e.mjs",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "@fontsource-variable/literata": "^6.0.2",
+    "astro": "^7.5.3",
+    "chess.js": "^1.4.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "playwright": "^1.66.1",
+    "typescript": "^6.0.3"
+  }
+}
