@@ -22,9 +22,13 @@ pop.setAttribute("aria-hidden", "true");
 document.body.append(pop);
 
 let current: HTMLElement | null = null, waiting: HTMLElement | null = null, opening = 0, closing = 0;
+let dismissed: HTMLElement | null = null;
+let pointerX = 0, byPointer = false;
 
 function plan(a: HTMLElement, wait: number) {
   clearTimeout(closing);
+  if (a === dismissed) return;
+  dismissed = null;
   if (a === waiting || (a === current && !waiting)) return;
   clearTimeout(opening);
   waiting = a === current ? null : a;
@@ -32,8 +36,10 @@ function plan(a: HTMLElement, wait: number) {
 }
 async function open(a: HTMLElement) {
   const view = await load().catch(() => null);
-  if (!view || waiting !== a || !a.isConnected) return;
+  if (!view || waiting !== a) return;
   waiting = null;
+  const r = a.getBoundingClientRect();
+  if (!a.isConnected || r.bottom < 0 || r.top > innerHeight) return;
   current = a;
   if (view.el.parentElement !== pop) pop.append(view.el);
   pop.hidden = false;
@@ -42,8 +48,11 @@ async function open(a: HTMLElement) {
 }
 function close() {
   clearTimeout(opening);
-  clearTimeout(closing);
   waiting = null;
+  hide();
+}
+function hide() {
+  clearTimeout(closing);
   if (!current) return;
   current = null;
   pop.hidden = true;
@@ -51,19 +60,29 @@ function close() {
 }
 const closeSoon = () => { clearTimeout(opening); waiting = null; clearTimeout(closing); closing = window.setTimeout(close, GRACE); };
 
-/** Beside the list if there's room, so the other lines stay readable. Otherwise under or over the line. */
+/**
+ * Outside the list if there's room. Otherwise to one side of the pointer, so it can still travel up and down the lines.
+ * On narrow screens it goes under or over the line and lets the pointer pass straight through.
+ */
 function place(a: HTMLElement) {
-  const r = a.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, gap = 10, edge = 8;
+  pop.classList.remove("compact", "through");
+  const r = a.getBoundingClientRect(), gap = 10, edge = 8, aside = 36;
   const W = document.documentElement.clientWidth, H = innerHeight;
-  const top = (document.querySelector(".site-head")?.getBoundingClientRect().bottom ?? 0) + edge;
-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
-  const mid = clamp(r.top + r.height / 2 - h / 2, Math.max(edge, top), H - h - edge);
-  let x: number, y = mid;
+  const top = Math.max(0, document.querySelector(".site-head")?.getBoundingClientRect().bottom ?? 0) + edge;
+  let w = pop.offsetWidth, h = pop.offsetHeight;
+  const under = H - edge - r.bottom - gap, over = r.top - gap - top;
+  if (h > H - edge - top) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
+  const clampY = (y: number) => Math.max(top, Math.min(y, H - h - edge));
+  let x: number, y = clampY(r.top + r.height / 2 - h / 2);
   if (r.left - gap - w >= edge) x = r.left - gap - w;
   else if (r.right + gap + w <= W - edge) x = r.right + gap;
+  else if (byPointer && pointerX + aside + w <= W - edge) x = Math.max(pointerX + aside, Math.min(r.right, W - edge) - w);
+  else if (byPointer && pointerX - aside - w >= edge) x = Math.max(edge, Math.min(r.left, pointerX - aside - w));
   else {
-    x = clamp(r.left, edge, W - w - edge);
-    y = r.bottom + gap + h <= H - edge || r.top < H - r.bottom ? r.bottom + gap : r.top - gap - h;
+    pop.classList.add("through");
+    if (h > Math.max(under, over)) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
+    x = Math.max(edge, Math.min(r.left, W - w - edge));
+    y = clampY(under >= h || under >= over ? r.bottom + gap : r.top - gap - h);
   }
   pop.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
 }
@@ -71,19 +90,26 @@ function place(a: HTMLElement) {
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType !== "mouse") return;
   const t = e.target as Element, a = t.closest<HTMLElement>(LINE);
-  if (a) plan(a, REST);
-  else if (pop.contains(t)) { clearTimeout(closing); clearTimeout(opening); waiting = null; }
+  pointerX = e.clientX;
+  if (a) { byPointer = true; plan(a, REST); return; }
+  dismissed = null;
+  if (pop.contains(t)) { clearTimeout(closing); clearTimeout(opening); waiting = null; }
   else if (current || waiting) closeSoon();
 });
 document.documentElement.addEventListener("pointerleave", closeSoon);
 document.addEventListener("focusin", (e) => {
   const a = (e.target as Element).closest<HTMLElement>(LINE);
-  if (a?.matches(":focus-visible")) plan(a, FOCUS); else if (current) close();
+  if (a?.matches(":focus-visible")) { byPointer = false; dismissed = null; plan(a, FOCUS); } else if (current) close();
 });
 document.addEventListener("focusout", () => { if (current || waiting) closeSoon(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; dismissed = current ?? waiting; close(); });
+document.addEventListener("pointermove", (e) => { pointerX = e.clientX; }, { passive: true });
+// Following a link, by click or Enter, means the person has decided.
+document.addEventListener("click", (e) => { close(); dismissed = (e.target as Element).closest<HTMLElement>(LINE); });
+addEventListener("pagehide", () => { close(); light(null); });
 document.addEventListener("pointerdown", (e) => { if (!pop.contains(e.target as Node)) close(); });
-document.addEventListener("scroll", (e) => { if (current && !pop.contains(e.target as Node)) close(); }, { capture: true, passive: true });
+// Tabbing to a line further down scrolls the page, so one that is about to open still may.
+document.addEventListener("scroll", (e) => { if (current && (e.target as Node).contains(current)) hide(); }, { capture: true, passive: true });
 
 // ---- small boards already on the page
 const boardFor = (t: EventTarget | null) => {
