@@ -102,7 +102,11 @@
   .wide-only { display: none; }
   .naming .head { min-height: 10rem; padding-block: var(--space-3); }
   .naming .fit .big, .naming .fit.head .big { font-size: 11cqi; }
-  .naming .controls { flex-wrap: nowrap; }
+}
+/* A narrow button row swaps words for icons instead of wrapping. */
+.under { container-type: inline-size; }
+@container (max-width: 480px) {
+  .naming .stage .controls { flex-wrap: nowrap; }
   .naming .icon-only svg { display: block; }
   .naming .icon-only span { position: absolute; clip-path: inset(50%); }
 }
