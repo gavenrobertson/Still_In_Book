@@ -10,9 +10,16 @@ const DAY = 86_400_000;
 const GAPS = [1, 3, 7, 21, 60];
 
 const read = (): Store => {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Store; } catch { return {}; }
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw as Store).filter(([, s]) => s && typeof s.moves === "string" && typeof s.slug === "string" && typeof s.name === "string" && typeof s.due === "number"));
+  } catch { return {}; }
 };
 const write = (s: Store) => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } };
+
+/** Midnight at the start of a day, so a line is ready all day and not at the hour it was last played. */
+const dayStart = (time: number, plus = 0) => { const d = new Date(time); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + plus); return d.getTime(); };
 
 const id = (slug: string, moves: string, side: Side) => `${slug}|${side}|${moves}`;
 
@@ -26,9 +33,9 @@ export function record(line: Pick<Saved, "slug" | "name" | "moves" | "side">, mi
   const prev = store[k];
   const now = Date.now();
   // Practising twice in a day shouldn't push the next date further out.
-  const early = prev && prev.box > 0 && prev.due > now;
+  const early = prev && prev.due > now;
   const box = misses ? 0 : early ? prev.box : Math.min((prev?.box ?? -1) + 1, GAPS.length - 1);
-  const saved: Saved = { ...line, box, misses, at: now, due: early && !misses ? prev.due : now + GAPS[box] * DAY };
+  const saved: Saved = { ...line, box, misses, at: now, due: early && !misses ? prev.due : dayStart(now, GAPS[box]) };
   store[k] = saved;
   return write(store) ? saved : null;
 }
@@ -40,6 +47,6 @@ export function forget(s: Saved) {
 }
 
 export function when(due: number, now = Date.now()) {
-  const days = Math.ceil((due - now) / DAY);
+  const days = Math.round((dayStart(due) - dayStart(now)) / DAY);
   return days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
 }

@@ -1,8 +1,8 @@
 import { all, forget, isDue, when, type Saved } from "../lib/progress";
-import { moveText, url } from "../lib/text";
+import { moveText, movesParam, url } from "../lib/text";
 
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
-const link = (s: Saved) => `${url(`/openings/${s.slug}/`)}?m=${s.moves}&learn=${s.side}&recall`;
+const link = (s: Saved) => `${url(`/openings/${s.slug}/`)}?m=${movesParam(s.moves.split("_"))}&learn=${s.side}&recall`;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") {
   const e = document.createElement(tag);

@@ -4,7 +4,7 @@ import { Board } from "../lib/board";
 import { loadBook, type Book } from "../lib/book";
 import { describe, PIECE } from "../lib/describe";
 import { record, when } from "../lib/progress";
-import { plyLabel, url } from "../lib/text";
+import { moveText, movesParam, plyLabel, readMoves, url } from "../lib/text";
 import type { Mode, Side } from "../lib/types";
 
 const root = document.querySelector<HTMLElement>("[data-opening]")!;
@@ -25,7 +25,9 @@ let timer = 0;
 let book: Book | null = null;
 let nodes: number[] = [];
 
-const SPEEDS = [["slow", 2600], ["normal", 1500], ["fast", 700]] as const;
+// Each move stays up long enough to read its reason, stretched or squeezed by the chosen speed.
+const SPEEDS = [["slow", 1.6], ["normal", 1], ["fast", 0.4]] as const;
+const pause = () => Math.max(1400, (say.textContent ?? "").split(/\s+/).length * 260) * SPEEDS[speed][1];
 let speed = 1;
 
 const board = new Board($("board"), { flipped: home === "b", targets, onMove });
@@ -42,8 +44,14 @@ function load(moves: string[], start = 0) {
   }
   nodes = book?.walk(line.map((m) => m.san)) ?? [];
   const value = line.map((m) => m.san).join("_");
-  const option = [...select.options].find((o) => o.value === value);
-  if (option) select.value = value; else select.selectedIndex = -1;
+  // A line reached from a link may have no entry of its own, so give it one.
+  select.querySelector("[data-extra]")?.remove();
+  if (![...select.options].some((o) => o.value === value)) {
+    const sans = line.map((m) => m.san), extra = new Option(sans.length > 6 ? `… ${moveText(sans.slice(-4), sans.length - 4)}` : moveText(sans), value);
+    extra.dataset.extra = "";
+    select.append(extra);
+  }
+  select.value = value;
   for (const s of ["w", "b"] as Side[]) root.querySelector<HTMLButtonElement>(`[data-as="${s}"]`)!.disabled = !own(s);
   if (!own(side)) side = side === "w" ? "b" : "w";
   score();
@@ -109,6 +117,7 @@ function show(ply: number, animate = true) {
   });
   $<HTMLButtonElement>("start").disabled = $<HTMLButtonElement>("back").disabled = at === 0;
   $<HTMLButtonElement>("end").disabled = $<HTMLButtonElement>("forward").disabled = at === line.length;
+  $("learn-now").hidden = at < line.length;
   if (mode === "watch") {
     if (at) say.replaceChildren(moveNote(at - 1));
     else put("Press play to watch it, or step through one move at a time. Every move comes with a reason.");
@@ -124,7 +133,7 @@ function tick() {
   if (at >= line.length) return stop();
   show(at + 1);
   if (at >= line.length) return stop();
-  timer = window.setTimeout(tick, SPEEDS[speed][1]);
+  timer = window.setTimeout(tick, pause());
 }
 const go = (ply: number) => { stop(); show(ply); stop(); };
 
@@ -169,7 +178,7 @@ function turn() {
   board.refresh();
   if (stage === "follow") {
     board.arrow(m.from, m.to);
-    say.replaceChildren(moveNote(at, "Your move: "));
+    say.replaceChildren(...(before ? [before] : []), moveNote(at, "Your move: "));
   } else {
     const p = document.createElement("p");
     p.textContent = at ? `${side === "w" ? "Black" : "White"} played ${plyLabel(at - 1)}${line[at - 1].san}. What's your move?` : "You start. What's the first move?";
@@ -220,7 +229,7 @@ function onMove(from: string, to: string): boolean {
     stop();
     const san = new Chess(fens[at]).move({ from, to, promotion: "q" }).san;
     const p = document.createElement("p"), a = document.createElement("a");
-    a.href = `${url("/explore/")}?m=${[...line.slice(0, at).map((m) => m.san), san].join("_")}`;
+    a.href = `${url("/explore/")}?m=${movesParam([...line.slice(0, at).map((m) => m.san), san])}`;
     a.textContent = `See ${plyLabel(at)}${san} in Explore`;
     p.append("That's a different line. ", a, ".");
     say.replaceChildren(p);
@@ -253,7 +262,7 @@ function setMode(next: Mode) {
 /** On a phone the board sits above the buttons, so bring it back into view. */
 function toBoard() {
   const r = $("board").getBoundingClientRect();
-  if (r.top < 60 || r.top > innerHeight * 0.45) (innerWidth < 900 ? $("board") : root).scrollIntoView({ block: "start" });
+  if (r.top < 60 || r.top > innerHeight * 0.45) root.scrollIntoView({ block: "start" });
 }
 
 root.addEventListener("click", (e) => {
@@ -270,6 +279,7 @@ root.addEventListener("click", (e) => {
     b.querySelector("path")!.setAttribute("d", "M5 3h4v16H5zM13 3h4v16h-4z");
     timer = window.setTimeout(tick, 350);
   }
+  else if ("learnNow" in d) { setMode("learn"); toBoard(); }
   else if ("start" in d) go(0);
   else if ("back" in d) go(at - 1);
   else if ("forward" in d) go(at + 1);
@@ -277,7 +287,7 @@ root.addEventListener("click", (e) => {
   else if ("flip" in d) board.flip();
   else if ("speed" in d) { speed = (speed + 1) % SPEEDS.length; b.textContent = `Speed: ${SPEEDS[speed][0]}`; }
   else if ("hint" in d) hint();
-  else if ("go" in d) begin("recall");
+  else if ("go" in d) { begin("recall"); $("hint").focus({ preventScroll: true }); }
   else if ("again" in d) begin(stage === "recall" ? "recall" : "follow");
 });
 select.addEventListener("change", () => load(select.value.split("_")));
@@ -318,8 +328,9 @@ find?.addEventListener("input", () => {
 
 // ---- start
 const params = new URLSearchParams(location.search);
-const asked = params.get("m")?.split("_");
-load(asked ?? select.options[0].value.split("_"), asked ? asked.length : 0);
+const asked = readMoves(params.get("m"));
+if (asked.length) load(asked, asked.length);
+if (!line.length) load(select.options[0].value.split("_"));
 stop();
 const as = params.get("learn");
 if (as) { if (as === "w" || as === "b") side = as; setMode("learn"); if (params.has("recall")) begin("recall"); }
@@ -327,5 +338,5 @@ loadBook().then((b) => {
   book = b;
   nodes = b.walk(line.map((m) => m.san));
   if (mode === "watch" && at) say.replaceChildren(moveNote(at - 1));
-  else if (mode === "learn" && stage === "follow" && line[at]?.color === side) say.replaceChildren(moveNote(at, "Your move: "));
+  else if (mode === "learn" && stage === "follow" && line[at]?.color === side) say.replaceChildren(...(at ? [moveNote(at - 1)] : []), moveNote(at, "Your move: "));
 }).catch(() => { /* Moves still get their computed description. */ });
