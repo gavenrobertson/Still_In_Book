@@ -26,8 +26,8 @@ A visitor plays a move, sees the opening named, finds one they like, and learns 
 - Editorial ratings are judgement calls; the owner may want to adjust them.
 
 ## Done when
-- [ ] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
-- [ ] `scripts/slop-scan.sh` clean
-- [ ] Defaults and bans checked by eye
-- [ ] Real copy in
-- [ ] Data tests pass
+- [x] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
+- [x] `scripts/slop-scan.sh` clean
+- [x] Defaults and bans checked by eye
+- [x] Real copy in
+- [x] Data tests pass

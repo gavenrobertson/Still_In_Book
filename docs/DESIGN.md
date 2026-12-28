@@ -27,6 +27,8 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   --line:       oklch(85% 0.015 30);
   --line-strong: oklch(58% 0.03 30);      /* borders of controls, 3:1 on paper */
 
+  /* --hatch: the diagonal hatch as a tile, red on whatever is behind it (see tokens.css) */
+
   --font-display: "Gabarito Variable", "Arial Rounded MT Bold", sans-serif;
   --font-body:    "Literata Variable", Georgia, serif;
 
@@ -61,6 +63,8 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - Rules and space separate things, not cards. A list is a ruled list.
 - Radius: `--radius-control` on controls and board corners, 0 on sections. No pills.
 - Controls are at least 44 px tall on touch screens.
+- On phones the opening's name, the board and its buttons fit one screen, 375 by 667 included.
+- Diagrams under 220 px wide use the flat square tint. Hatching turns to noise at that size.
 
 ## Color rules
 - Two inks. There is no green for "correct" and no amber for "careful": right is ink, wrong is red plus a hatched square plus words.

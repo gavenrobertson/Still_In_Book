@@ -25,7 +25,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 ### Home
 - **Headline:** How long can you stay in book?
 - **Subhead:** Play any first move. We'll name the opening as you go, and tell you the moment you're on your own.
-- **Primary action:** the board. **Buttons:** Play it for me / Take it back / Start over
+- **Primary action:** the board. **Buttons:** Play it for me / Take back / Start over
 - **Sections:** The name gets longer as you go · Three openings cover most of your games · Find one that suits you · Watch it, follow it, then do it from memory
 
 ### Library
