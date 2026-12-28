@@ -1,13 +1,25 @@
 {
-  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "still-in-book",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  // Static files only: no server code runs.
+  // Pages are static files. Only /api/* runs code.
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "force-trailing-slash"
-  }
+    "html_handling": "force-trailing-slash",
+    "run_worker_first": ["/api/*"]
+  },
+  // The id is filled in when the database is created. Local runs and tests don't need it.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "still-in-book", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    { "name": "WRITES", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SIGNINS", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } }
+  ]
+  // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are secrets: npx wrangler secret put <name>
 }

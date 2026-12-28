@@ -5,6 +5,7 @@
 // Output (src/data/generated):
 //   families.json  everything the pages need for each family
 //   stats.json     counts used in copy
+//   slugs.json     each opening and whose it is, for the account server
 // Output (public/data):
 //   graph.json     the position graph walked by the board
 //   lines.json     every named line, for search
@@ -265,6 +266,7 @@ for (const d of [gen, pub]) fs.mkdirSync(d, { recursive: true });
 const write = (file, data) => fs.writeFileSync(file, JSON.stringify(data));
 
 write(path.join(gen, "families.json"), out);
+write(path.join(gen, "slugs.json"), Object.fromEntries(out.map((f) => [f.slug, f.side])));
 write(path.join(gen, "stats.json"), {
   lines: lines.length, families: out.length, positions: nodes.length, transpositions,
   defenses: out.filter((f) => f.side === "b").length,
