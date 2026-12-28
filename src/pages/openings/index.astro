@@ -26,7 +26,7 @@ const facets = [
       <h1>Every opening and defense</h1>
       <div class="search">
         <label class="vh" for="q">Search openings</label>
-        <input id="q" type="search" placeholder="Name, moves or ECO code" autocomplete="off" spellcheck="false" data-q />
+        <input id="q" type="search" placeholder="Name, moves or ECO code" autocomplete="off" autocapitalize="off" spellcheck="false" data-q />
         <p>Try <button type="button" class="link" data-try="najdorf">najdorf</button>, <button type="button" class="link" data-try="1.e4 c5">1.e4 c5</button> or <button type="button" class="link" data-try="C50">C50</button></p>
       </div>
     </div>
@@ -48,6 +48,7 @@ const facets = [
               {g.id === "eco" && <p class="hint">The five books of the Encyclopaedia of Chess Openings. A is flank openings, B and C are 1.e4, D and E are 1.d4.</p>}
             </fieldset>
           ))}
+          <p class="apply"><button class="btn primary" type="button" data-apply>Show {all.length} openings</button></p>
         </form>
       </details>
     </div>
@@ -72,7 +73,7 @@ const facets = [
         {sorted.map(({ f, i }) => (
           <li
             data-i={i} data-side={f.side} data-first={firstMoveGroup(f)} data-kind={f.kind} data-style={f.style.join(" ")} data-level={f.level}
-            data-common={f.common} data-eco={f.vols.split("").join(" ")} data-n={f.count} data-moves={f.main.join(" ")} data-aka={f.aka} data-codes={f.eco}
+            data-common={f.common} data-eco={f.vols.split("").join(" ")} data-n={f.count} data-moves={f.main.join(" ")} data-aka={f.aka} data-codes={[...new Set(f.lines.map((l) => l.eco))].join(" ")}
           >
             <a href={url(`/openings/${f.slug}/`)}>
               <Diagram moves={f.main} flip={f.side === "b"} label="" animate={false} thumb />
@@ -94,7 +95,7 @@ const facets = [
 
       <div class="empty" data-empty hidden>
         <Diagram moves={[]} label="" animate={false} />
-        <div><h2>Nothing in the book fits all of that.</h2><p>Drop a filter, or try a shorter search.</p><button class="btn" type="button" data-clear>Clear everything</button></div>
+        <div><h2>Nothing in the book fits all of that.</h2><p data-mean hidden>Did you mean <button class="link" type="button" data-suggest></button>?</p><p>Drop a filter, or try a shorter search.</p><button class="btn" type="button" data-clear>Clear everything</button></div>
       </div>
 
       <section class="named" data-named hidden aria-labelledby="named-title">
@@ -102,7 +103,7 @@ const facets = [
         <ul class="lines" data-lines></ul>
         <p><button class="btn" type="button" data-more hidden>Show more</button></p>
       </section>
-      <p class="credit">Side, style, difficulty and how often you'll meet an opening are our own calls, made for club players.</p>
+      <p class="credit" data-credit>Side, style, difficulty and how often you'll meet an opening are our own calls, made for club players.</p>
     </div>
   </div>
 </Base>

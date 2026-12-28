@@ -1,18 +1,17 @@
 // The library: every filter narrows the static list in place, and the address keeps up so a view can be shared.
-import { moveText, url } from "../lib/text";
+import { moveText, movesParam, url } from "../lib/text";
 
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
 const GROUPS = ["side", "first", "kind", "style", "level", "common", "eco"] as const;
 type Group = (typeof GROUPS)[number];
-type Item = Record<Group, string[]> & { el: HTMLElement; name: string; text: string; moves: string; n: number; i: number; order: number; codes: [string, string] };
+type Item = Record<Group, string[]> & { el: HTMLElement; name: string; text: string; moves: string; n: number; i: number; order: number; codes: string[] };
 type Row = [eco: string, name: string, moves: string, family: number];
 
 const lib = $("library"), form = $<HTMLFormElement>("form"), q = $<HTMLInputElement>("q"), sort = $<HTMLSelectElement>("sort"), list = $("list");
 const items: Item[] = [...list.children].map((node, order) => {
   const el = node as HTMLElement, d = el.dataset, name = el.querySelector(".name")!.textContent!;
-  const [a, b = a] = d.codes!.split("–");
   return {
-    el, order, name, i: +d.i!, n: +d.n!, moves: d.moves!, codes: [a, b],
+    el, order, name, i: +d.i!, n: +d.n!, moves: d.moves!, codes: d.codes!.split(" "),
     text: plain(`${name} ${d.aka}`),
     ...(Object.fromEntries(GROUPS.map((g) => [g, d[g]!.split(" ")])) as Record<Group, string[]>),
   };
@@ -30,7 +29,8 @@ type Query = { moves?: string; eco?: string; words?: string[] };
 function read(raw: string): Query {
   const s = raw.trim();
   if (!s) return {};
-  if (/^[a-e]\d{1,2}$/i.test(s)) return { eco: s.toUpperCase() };
+  // "e4" is a move and "E4" is the start of an ECO code.
+  if (/^([a-eA-E]\d\d|[A-E]\d)$/.test(s)) return { eco: s.toUpperCase() };
   const tokens = s.replace(/\d+\s*\.+/g, " ").trim().split(/\s+/);
   if (tokens[0] && tokens.every((t) => /^([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?|O-O(-O)?|0-0(-0)?)[+#]?$/.test(t))) {
     return { moves: tokens.map((t) => t.replaceAll("0", "O").replace(/[+#]/g, "")).join(" ") };
@@ -39,7 +39,7 @@ function read(raw: string): Query {
 }
 const bare = (m: string) => m.replace(/[+#]/g, "") + " ";
 function hitItem(it: Item, k: Query) {
-  if (k.eco) return k.eco.length < 3 ? it.codes[0].slice(0, 2) <= k.eco && it.codes[1].slice(0, 2) >= k.eco : it.codes[0] <= k.eco && it.codes[1] >= k.eco;
+  if (k.eco) return it.codes.some((c) => c.startsWith(k.eco!));
   if (k.moves) { const m = bare(it.moves), w = k.moves + " "; return m.startsWith(w) || w.startsWith(m); }
   return !k.words || k.words.every((w) => it.text.includes(w));
 }
@@ -69,6 +69,11 @@ function update(push = true) {
 
   if ((lines || searching) && !rows && !failed) loadRows();
   const found = rows && (lines || searching) ? rows.filter((r) => fits(byIndex[r[3]], want, undefined, r[0][0]) && hitRow(r, k)) : [];
+  // The plainest name first, so "najdorf" starts with the Najdorf itself and not one of its branches.
+  if (k.words) found.sort((a, b) => a[1].length - b[1].length || a[2].length - b[2].length);
+  // When no opening is called that, the named lines are the real answer, so they go first.
+  const linesFirst = !!k.words && !!found.length && !shown.some((it) => k.words!.every((w) => plain(it.name).includes(w)));
+  if (linesFirst) list.before($("named")); else $("credit").before($("named"));
 
   // Counts beside each choice: what you'd get by ticking it, keeping the other groups as they are.
   const source = lines && rows ? rows.filter((r) => hitRow(r, k)) : null;
@@ -87,14 +92,36 @@ function update(push = true) {
 
   const n = lines ? found.length : shown.length;
   const noun = lines ? (n === 1 ? "line" : "lines") : n === 1 ? "opening" : "openings";
-  $("count").textContent = lines && !rows ? (failed ? "" : "Opening the book…") : `${n.toLocaleString("en")} ${noun}`;
+  $("count").textContent = lines && !rows ? (failed ? "The named lines didn't load. Check your connection, then try again." : "Opening the book…") : `${n.toLocaleString("en")} ${noun}${!lines && found.length ? `, ${found.length.toLocaleString("en")} ${found.length === 1 ? "line" : "lines"}` : ""}`;
+  $("apply").textContent = n ? `Show ${n.toLocaleString("en")} ${noun}` : "Nothing fits. Close filters";
   const active = boxes.filter((b) => b.checked);
   $("active-count").textContent = active.length ? `${active.length} on` : "";
   chips(active);
 
   drawLines(found, lines, searching);
   $("empty").hidden = failed || !!shown.length && !lines || (lines && (!rows || !!found.length)) || (!lines && !!found.length) || (searching && !rows);
+  if (!$("empty").hidden) suggest(k);
   if (push) save(want);
+}
+
+// ---- "Did you mean": the closest word the book knows, for names that are hard to spell
+let vocab: string[] | null = null;
+function suggest(k: Query) {
+  vocab ??= [...new Set([...items.map((i) => i.text), ...(rows ?? []).map((r) => plain(r[1]))].join(" ").split(/[\s:,]+/).filter((w) => w.length > 3))];
+  const fixed = (k.words ?? []).map((w) => {
+    if (w.length < 4 || vocab!.some((v) => v.includes(w))) return w;
+    let best = w, dist = w.length > 6 ? 3 : 2;
+    for (const v of vocab!) if (Math.abs(v.length - w.length) < dist) { const d = distance(w, v); if (d < dist) { dist = d; best = v; } }
+    return best;
+  }).join(" ");
+  const useful = !!k.words && fixed !== k.words.join(" ");
+  $("mean").hidden = !useful;
+  $("suggest").textContent = fixed;
+}
+function distance(a: string, b: string) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) row = row.reduce<number[]>((next, up, j) => [...next, j ? Math.min(up + 1, next[j - 1] + 1, row[j - 1] + +(a[i - 1] !== b[j - 1])) : i], []);
+  return row[b.length];
 }
 
 function drawLines(found: Row[], lines: boolean, searching: boolean) {
@@ -106,7 +133,7 @@ function drawLines(found: Row[], lines: boolean, searching: boolean) {
   $("lines").hidden = failed;
   $("lines").replaceChildren(...found.slice(0, size).map(([eco, name, moves, fam]) => {
     const li = document.createElement("li"), a = document.createElement("a");
-    a.href = `${byIndex[fam].el.querySelector("a")!.getAttribute("href")}?m=${moves.replaceAll(" ", "_")}`;
+    a.href = `${byIndex[fam].el.querySelector("a")!.getAttribute("href")}?m=${movesParam(moves.split(" "))}`;
     for (const [cls, text] of [["eco", eco], ["who", name], ["san", moveText(moves.split(" "))]]) {
       const s = document.createElement("span");
       s.className = cls;
@@ -162,6 +189,8 @@ function loadRows() {
     .then(() => update(false));
 }
 
+const retry = () => { if (failed) { failed = false; wanted = null; } };
+
 // ---- address bar
 function save(want: Record<Group, string[]>) {
   const p = new URLSearchParams();
@@ -182,19 +211,23 @@ function restore() {
 }
 
 let wait = 0;
-q.addEventListener("input", () => { clearTimeout(wait); wait = window.setTimeout(() => { page = 1; update(); }, 120); });
+q.addEventListener("input", () => { clearTimeout(wait); wait = window.setTimeout(() => { page = 1; retry(); update(); }, 120); });
 form.addEventListener("change", () => { page = 1; update(); });
 form.addEventListener("submit", (e) => e.preventDefault());
 sort.addEventListener("change", () => { arrange(); update(); });
-document.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.addEventListener("click", () => { view = b.dataset.view as typeof view; page = 1; update(); }));
+document.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.addEventListener("click", () => { view = b.dataset.view as typeof view; page = 1; retry(); update(); }));
 document.querySelectorAll<HTMLElement>("[data-try]").forEach((b) => b.addEventListener("click", () => { q.value = b.dataset.try!; page = 1; update(); }));
 $("more").addEventListener("click", () => { if (view === "lines") page++; else { view = "lines"; page = 1; lib.scrollIntoView(); } update(); });
 $("clear").addEventListener("click", () => { q.value = ""; boxes.forEach((b) => { b.checked = false; }); page = 1; update(); });
+
+$("suggest").addEventListener("click", () => { q.value = $("suggest").textContent!; page = 1; update(); q.focus({ preventScroll: true }); });
 
 const filters = $<HTMLDetailsElement>("filters"), wide = matchMedia("(min-width: 1000px)");
 const fit = () => { filters.open = wide.matches; };
 wide.addEventListener("change", fit);
 fit();
+filters.addEventListener("toggle", () => { if (filters.open && !wide.matches && filters.getBoundingClientRect().top < 64) filters.parentElement!.scrollIntoView(); });
+$("apply").addEventListener("click", () => { filters.open = false; lib.scrollIntoView(); filters.querySelector("summary")!.focus({ preventScroll: true }); });
 restore();
 arrange();
 update(false);
