@@ -23,7 +23,7 @@ const rows = STARTERS.flatMap((s) => [s.slug, s.swap].map((slug) => ({ f: get(sl
   <section class="wrap section saved" data-saved hidden aria-labelledby="saved-title">
     <h2 id="saved-title">Your lines</h2>
     <ul class="table" data-list></ul>
-    <p class="soft small">Saved in this browser only. Clearing your browser data clears these too.</p>
+    <p class="soft small" data-where>Saved in this browser only. Clearing your browser data clears these too. <a href={url("/me/")}>Sign in</a> to keep them on every device.</p>
   </section>
 
   <section class="wrap section" aria-labelledby="start-title">

@@ -10,6 +10,7 @@
 //   graph.json     the position graph walked by the board
 //   lines.json     every named line, for search
 //   codes.json     a short code per position, to spot transpositions
+//   openings.json  name, side and main line of each opening, for the Me page
 
 import { Chess } from "chess.js";
 import crypto from "node:crypto";
@@ -266,7 +267,8 @@ for (const d of [gen, pub]) fs.mkdirSync(d, { recursive: true });
 const write = (file, data) => fs.writeFileSync(file, JSON.stringify(data));
 
 write(path.join(gen, "families.json"), out);
-write(path.join(gen, "slugs.json"), Object.fromEntries(out.map((f) => [f.slug, f.side])));
+write(path.join(gen, "slugs.json"), Object.fromEntries(out.map((f) => [f.slug, [f.side, f.name]])));
+write(path.join(pub, "openings.json"), out.map((f) => ({ slug: f.slug, name: f.name, side: f.side, first: f.first, common: f.common, main: f.main })));
 write(path.join(gen, "stats.json"), {
   lines: lines.length, families: out.length, positions: nodes.length, transpositions,
   defenses: out.filter((f) => f.side === "b").length,

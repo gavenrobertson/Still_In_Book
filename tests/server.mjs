@@ -41,6 +41,8 @@ function providers(people) {
 }
 
 export async function startServer(port) {
+  // A server left over from a crashed run would answer in place of this one.
+  if (await fetch(`http://localhost:${port}/`).then(() => true, () => false)) throw new Error(`Something is already running on port ${port}. Stop it first.`);
   const dir = mkdtempSync(path.join(tmpdir(), "sib-")), people = { next: "alice" };
   const made = spawnSync(bin, ["d1", "migrations", "apply", "still-in-book", "--local", "--persist-to", dir], { env, encoding: "utf8" });
   if (made.status) throw new Error(made.stdout + made.stderr);
@@ -49,6 +51,8 @@ export async function startServer(port) {
   const F = `http://127.0.0.1:${port + 1}`;
   const vars = { LICHESS_URL: F, GOOGLE_AUTH_URL: `${F}/google`, GOOGLE_TOKEN_URL: `${F}/google-token`, GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" };
   const proc = spawn(bin, ["dev", "--port", String(port), "--inspector-port", String(port + 2), "--ip", "127.0.0.1", "--persist-to", dir, ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { env, detached: true });
+  const end = () => { try { process.kill(-proc.pid); } catch { /* already gone */ } };
+  process.once("exit", end);
   let log = "";
   proc.stdout.on("data", (d) => { log += d; });
   proc.stderr.on("data", (d) => { log += d; });
@@ -58,5 +62,5 @@ export async function startServer(port) {
     if (i > 120) throw new Error(`The server didn't start.\n${log}`);
     await new Promise((r) => setTimeout(r, 250));
   }
-  return { site, people, log: () => log, stop() { try { process.kill(-proc.pid); } catch { /* already gone */ } fake.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { site, people, log: () => log, stop() { end(); fake.close(); rmSync(dir, { recursive: true, force: true }); } };
 }

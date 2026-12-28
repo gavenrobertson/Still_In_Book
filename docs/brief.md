@@ -7,13 +7,14 @@
 ## The one action
 > Play a move on a live board and be told what opening you're in.
 
-The board is in the first screen on a phone. No account, no setup.
+The board is in the first screen on a phone. No account needed, no setup.
 
 ## Supporting actions (in priority order)
 1. Filter the full library of openings and defenses to find one that suits you.
 2. Watch an opening play itself, move by move.
 3. Learn it: follow the moves with help, then play them from memory.
 4. See what an opening can turn into, and what the opponent can do about it.
+5. With a free account: say what you play, save openings and lines, and keep practice on every device.
 
 ## Tone
 Three words: plain, encouraging, exact.
@@ -29,7 +30,7 @@ Not this: grandmaster-gatekeeping, hype, "crush your opponents".
 ## Constraints
 - **Content the client will maintain:** opening write-ups in `src/data/families.mjs`, move notes in `src/data/notes.mjs`. Line names and moves come from `data/eco/*.tsv`.
 - **Existing brand assets:** logo set (SVG), red `#bf2f1f`, ink `#231512`.
-- **Tech / hosting:** static site (Astro), any static host. No server, no accounts. Progress is saved in the visitor's browser.
+- **Tech / hosting:** static pages (Astro) on Cloudflare, with a small account server (`worker/`) and database behind `/api/`. Everything except accounts works without it. Signed-out progress is saved in the visitor's browser.
 - **Budget / timeline:** built in one pass; the owner reviews the finished site.
 - **Must keep:** the original logo files, unchanged. The site shows the book version the owner asked for: paper pages, page edges, a red cover and a black pawn.
 

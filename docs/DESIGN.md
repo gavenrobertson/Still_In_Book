@@ -102,6 +102,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
+- Google's "G" in its own four colours on the sign-in button: Google requires its mark unaltered. The colours live only inside that mark.
 
 ### Hard bans
 - Emoji as icons

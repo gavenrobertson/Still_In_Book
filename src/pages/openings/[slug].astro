@@ -80,6 +80,12 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
     <div class="next on-red">
       <p class="blurb phone">{f.blurb}</p>
 
+      <div class="mine" data-mine>
+        <button class="btn" type="button" data-keep aria-pressed="false">Save opening</button>
+        <button class="btn" type="button" data-claim>I play this</button>
+        <p class="soft" data-mine-note aria-live="polite" hidden></p>
+      </div>
+
       <div class="pick">
         <label for="line">Line</label>
         <select id="line" data-line>
@@ -194,4 +200,4 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
     </ul>
   </section>
 </Base>
-<script>import "../../scripts/opening";</script>
+<script>import "../../scripts/mine"; import "../../scripts/opening";</script>

@@ -54,6 +54,10 @@ img, svg { display: block; }
 .site-foot .credit { font-size: var(--text-s); color: var(--line); }
 @media (min-width: 800px) { .site-foot .wrap { grid-template-columns: 4fr 3fr 5fr; } .site-foot li a { min-height: 34px; } }
 
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+.split { display: grid; gap: var(--space-5); }
+@media (min-width: 1000px) { .split { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-6); } }
+
 /* ---- controls ---- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);

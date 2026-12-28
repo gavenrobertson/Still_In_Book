@@ -1,0 +1,75 @@
+/* ---- signing in ---- */
+.sign-in { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.sign-in .btn { min-height: 48px; }
+.on-red .sign-in .btn { background: var(--paper); color: var(--ink); }
+.on-red .sign-in .btn:hover { background: var(--red-soft); color: var(--ink); }
+.page-head .sign-in + .soft { margin-top: var(--space-3); }
+.problem { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--paper); color: var(--red-deep); font: 700 var(--text-m)/1.4 var(--font-display); border-radius: var(--radius-control); }
+.bad { color: var(--red); font-weight: 700; }
+.bad:empty { display: none; }
+
+.ask { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: var(--space-5) var(--space-4) var(--space-3); overflow: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-control); }
+.ask::backdrop { background: var(--ink); opacity: 0.6; }
+.ask h2 { font-size: var(--text-xl); }
+.ask p { margin-top: var(--space-3); }
+.ask > .btn { margin-top: var(--space-4); }
+.ask > .link { display: flex; margin-top: var(--space-3); }
+.slots { margin-top: var(--space-4); border-top: 2px solid var(--ink); }
+.slots button { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 var(--space-4); width: 100%; min-height: 52px; padding: var(--space-2); text-align: left; background: none; color: inherit; border: 0; border-bottom: 1px solid var(--line); font: 500 var(--text-s)/1.35 var(--font-display); }
+.slots strong { font-size: var(--text-m); font-weight: 700; }
+.slots button:hover { background: var(--red-wash); }
+.slots [aria-pressed="true"] { background: var(--red); color: var(--paper); }
+.slots [aria-pressed="true"]:hover { background: var(--red-deep); }
+
+/* ---- on an opening page ---- */
+.mine { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.mine .btn[aria-pressed="true"] { background: var(--paper); color: var(--red-deep); }
+.mine p { flex-basis: 100%; font: 600 var(--text-s)/1.4 var(--font-display); }
+
+/* ---- the Me page ---- */
+.keeps { margin-block: var(--space-4); border-top: 2px solid var(--ink); }
+.keeps > div { display: grid; gap: var(--space-1) var(--space-5); padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
+.keeps dt { font: 700 var(--text-l)/1.2 var(--font-display); }
+.offer { padding-bottom: 0; }
+.jobs { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
+.job { border-top: 2px solid var(--ink); }
+.job h3 { padding-block: var(--space-3); font: 800 var(--text-l)/1.15 var(--font-display); }
+.slot { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.rank2 { grid-template-columns: 96px minmax(0, 1fr); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.rank { font: 600 var(--text-s)/1.3 var(--font-display); color: var(--red-deep); }
+.slot-name { font: 800 var(--text-l)/1.15 var(--font-display); }
+.slot-name a { text-decoration: none; }
+.slot-name a:hover { text-decoration: underline; }
+/* The whole control is the native list, so it opens the way each phone and computer does it. */
+.choose { position: relative; display: inline-flex; align-items: center; min-height: var(--control); font: 600 var(--text-m)/1.2 var(--font-display); text-decoration: underline; text-underline-offset: 0.2em; }
+.slot .link + .choose { margin-left: var(--space-4); }
+.choose select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+.choose:hover { color: var(--red); }
+.choose:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* Each part is ruled off across the full column, with its content level with its heading. */
+.part { padding-top: 0; }
+.part .split { padding-top: var(--space-4); border-top: 2px solid var(--ink); gap: var(--space-4) var(--space-6); }
+.split .actions, .account .actions { margin-top: var(--space-3); }
+.kept li:first-child > a[data-peek] { padding-top: 0; }
+.kept li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-4); align-items: center; border-bottom: 1px solid var(--line); }
+.kept a[data-peek] { display: block; padding-block: var(--space-3); text-decoration: none; min-height: var(--control); }
+.kept a[data-peek]:hover .who { text-decoration: underline; }
+.kept .who { display: block; font: 700 var(--text-m)/1.3 var(--font-display); }
+.kept .san { display: block; font-size: var(--text-s); font-weight: 500; line-height: 1.5; color: var(--ink-soft); }
+.kept .none { display: block; padding-bottom: var(--space-4); }
+.kept .has-peek { grid-template-columns: minmax(0, 1fr) var(--control) auto; }
+.kept .has-peek > a { padding-right: 0 !important; }
+.kept .peek-open { position: static; translate: none; }
+.account { display: grid; gap: var(--space-5); }
+.account label, .account h3 { font: 700 var(--text-l)/1.2 var(--font-display); }
+.field { display: flex; gap: var(--space-2); margin-top: var(--space-2); max-width: 460px; }
+.field input { flex: 1; min-width: 0; min-height: var(--control); padding: 0 var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-control); font: 600 var(--text-m)/1 var(--font-display); }
+.prose { max-width: 72ch; margin-inline: 0; }
+.prose h2 { margin-top: var(--space-5); font-size: var(--text-l); }
+.prose h2:first-child { margin-top: 0; }
+.prose ul { list-style: disc; padding-left: var(--space-4); }
+.prose p, .prose li { margin-top: var(--space-2); }
+@media (min-width: 700px) { .keeps > div { grid-template-columns: 14rem minmax(0, 1fr); } }
+@media (min-width: 1000px) { .jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Four links and the mark have to share a phone's width. */
+@media (max-width: 420px) { .site-head nav a { padding-inline: var(--space-2); } }

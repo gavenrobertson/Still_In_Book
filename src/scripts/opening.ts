@@ -52,6 +52,7 @@ function load(moves: string[], start = 0) {
     select.append(extra);
   }
   select.value = value;
+  root.dispatchEvent(new Event("line"));
   for (const s of ["w", "b"] as Side[]) root.querySelector<HTMLButtonElement>(`[data-as="${s}"]`)!.disabled = !own(s);
   if (!own(side)) side = side === "w" ? "b" : "w";
   score();

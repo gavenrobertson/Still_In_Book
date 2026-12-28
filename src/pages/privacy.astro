@@ -1,0 +1,23 @@
+---
+import Base from "../layouts/Base.astro";
+import { url } from "../lib/text";
+import "../styles/pages.css";
+---
+<Base title="Privacy | Still in Book" description="What Still in Book keeps if you make an account, what it never asks for, and how to delete it.">
+  <section class="on-red page-head"><div class="wrap"><h1>What we keep</h1><p class="lead">You can use the whole site without an account. If you make one, this is everything it holds.</p></div></section>
+  <section class="wrap section prose">
+    <h2>If you don't sign in</h2>
+    <p>Lines you practise are saved in your own browser and never sent to us. Clearing your browser data removes them.</p>
+    <h2>If you do</h2>
+    <ul>
+      <li>The account number that Google or Lichess gives us, so we know it's you next time. We don't ask for your email address, your real name or your password, and we don't keep the key they give us.</li>
+      <li>A username, if you choose one.</li>
+      <li>The openings you say you play, the ones you save, and your practice results.</li>
+      <li>One cookie that keeps you signed in for up to 180 days. There are no advertising or tracking cookies.</li>
+    </ul>
+    <h2>Who can see it</h2>
+    <p>Only you. There are no public profiles yet. The site and its database run on Cloudflare, which handles every request, including your IP address, to deliver the pages and slow down abuse.</p>
+    <h2>Taking it with you, or deleting it</h2>
+    <p>Your <a href={url("/me/")}>Me page</a> has a button to download everything as a file and one to delete your account. Deleting removes it from our database straight away. Cloudflare's own backups of the database last up to 30 days.</p>
+  </section>
+</Base>

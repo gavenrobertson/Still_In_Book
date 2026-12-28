@@ -3,14 +3,16 @@ import openings from "../src/data/generated/slugs.json";
 import { begin, finish, forgetCookie, providers, signOut, userFor, type Provider } from "./auth";
 import { json, Problem, type Env, type User } from "./env";
 
-const SIDE = openings as Record<string, "w" | "b">;
+const BOOK = openings as unknown as Record<string, [side: "w" | "b", name: string]>;
+/** Adds the opening's name, and drops any that have since left the book. */
+const named = <T extends { slug: string }>(rows: unknown[]) => (rows as T[]).filter((r) => Object.hasOwn(BOOK, r.slug)).map((r) => ({ ...r, opening: BOOK[r.slug][1] }));
 const RESERVED = /^(admin|administrator|mod|moderator|official|support|help|staff|system|root|owner|stillinbook|still-in-book|chesscom|chess-com|lichess|me|you|anonymous|deleted)$/i;
 const MOVE = "(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?";
 const LINE = new RegExp(`^${MOVE}(?:_${MOVE}){0,59}$`);
 const LIMITS = { saved: 500, practice: 1000 };
 
 const need = (ok: unknown, message: string) => { if (!ok) throw new Problem(400, message); };
-const slugOk = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(SIDE, v);
+const slugOk = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(BOOK, v);
 const lineOk = (v: unknown): v is string => typeof v === "string" && v.length <= 420 && LINE.test(v);
 const whole = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 
@@ -31,7 +33,7 @@ async function everything(user: User, env: Env) {
   ]);
   return {
     user: { name: user.name, listed: !!user.listed, created: user.created, logins: (logins.results as { provider: string }[]).map((r) => r.provider) },
-    playing: playing.results, saved: saved.results, practice: practice.results,
+    playing: named(playing.results), saved: named(saved.results), practice: practice.results,
   };
 }
 
@@ -51,14 +53,14 @@ async function setPlaying(req: Request, env: Env, user: User) {
   if (slug === null) await env.DB.prepare("DELETE FROM playing WHERE user_id = ? AND job = ? AND rank = ?").bind(user.id, job, rank).run();
   else {
     need(slugOk(slug), "We don't know that opening.");
-    need((SIDE[slug!] === "w") === (job === "white"), job === "white" ? "That one is played by Black." : "That one is played by White.");
+    need((BOOK[slug!][0] === "w") === (job === "white"), job === "white" ? "That one is played by Black." : "That one is played by White.");
     // An opening holds one place per job, so choosing it again moves it.
     await env.DB.batch([
       env.DB.prepare("DELETE FROM playing WHERE user_id = ? AND job = ? AND slug = ?").bind(user.id, job, slug),
       env.DB.prepare("INSERT OR REPLACE INTO playing (user_id, job, rank, slug) VALUES (?, ?, ?, ?)").bind(user.id, job, rank, slug),
     ]);
   }
-  return { playing: (await env.DB.prepare("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job, rank").bind(user.id).all()).results };
+  return { playing: named((await env.DB.prepare("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job, rank").bind(user.id).all()).results) };
 }
 
 async function setSaved(req: Request, env: Env, user: User) {

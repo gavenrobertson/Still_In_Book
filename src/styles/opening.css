@@ -52,7 +52,6 @@
 
 .block { padding-bottom: var(--space-7); }
 .block > .rule { margin-bottom: var(--space-5); }
-.split { display: grid; gap: var(--space-5); }
 .split h2 + p { margin-top: var(--space-3); max-width: 36ch; }
 .split h3 { padding-bottom: var(--space-3); }
 .none { border-top: 2px solid var(--ink); padding-top: var(--space-3); }
@@ -90,7 +89,6 @@
 
 @media (min-width: 720px) { .two { grid-template-columns: 1fr 1fr; gap: var(--space-5) var(--space-6); } }
 @media (min-width: 1000px) {
-  .split { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-6); }
   .alike { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
 }
 

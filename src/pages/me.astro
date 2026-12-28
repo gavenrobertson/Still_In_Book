@@ -1,0 +1,73 @@
+---
+import Base from "../layouts/Base.astro";
+import { url } from "../lib/text";
+import "../styles/pages.css";
+---
+<Base title="Your openings | Still in Book" description="Keep the openings you play, the ones you've saved and your practice, on every device." current="me">
+  <section class="on-red page-head">
+    <div class="wrap">
+      <h1 data-title>Your openings</h1>
+      <p class="lead" data-lead>Say what you play, save what you want to try, and pick up your practice on any device.</p>
+      <div data-enter><noscript>Turn on JavaScript to sign in.</noscript></div>
+      <p class="problem" role="alert" data-problem hidden></p>
+    </div>
+  </section>
+
+  <div data-out hidden>
+    <section class="wrap section">
+      <h2>What an account keeps</h2>
+      <dl class="keeps">
+        <div><dt>What you play</dt><dd>A primary and a secondary opening as White, against 1.e4, and against 1.d4 and the rest.</dd></div>
+        <div><dt>What you've saved</dt><dd>Whole openings or single lines, each one a tap from the board.</dd></div>
+        <div><dt>Your practice</dt><dd>Lines you've learned and the day each one is due, the same on your phone and your computer.</dd></div>
+      </dl>
+      <p class="soft">You don't need one to use the site. <a href={url("/privacy/")}>What we keep, and what we don't</a></p>
+    </section>
+  </div>
+
+  <div data-in hidden>
+    <section class="wrap section offer" data-offer hidden>
+      <h2 data-offer-title></h2>
+      <p>They were saved in this browser before you signed in.</p>
+      <p class="actions"><button class="btn primary" type="button" data-bring>Add them to my account</button><button class="link" type="button" data-leave>Not now</button></p>
+    </section>
+
+    <section class="wrap section" aria-labelledby="playing-title">
+      <h2 id="playing-title">Playing now</h2>
+      <div class="jobs" data-jobs></div>
+    </section>
+
+    <section class="wrap section part" aria-labelledby="saved-title">
+      <div class="split">
+        <div><h2 id="saved-title">Saved</h2><p class="soft" data-saved-note></p></div>
+        <ul class="kept" data-saved></ul>
+      </div>
+    </section>
+
+    <section class="wrap section part" aria-labelledby="practice-title">
+      <div class="split">
+        <h2 id="practice-title">Practice</h2>
+        <div><p data-practice></p><p class="actions"><a class="btn" href={url("/learn/")}>Go to practice</a></p></div>
+      </div>
+    </section>
+
+    <section class="wrap section part" aria-labelledby="account-title">
+      <div class="split">
+        <h2 id="account-title">Account</h2>
+        <div class="account">
+          <form data-name-form>
+            <label for="name">Username</label>
+            <div class="field"><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-describedby="name-help" /><button class="btn" type="submit">Save name</button></div>
+            <p class="soft small" id="name-help" aria-live="polite" data-name-help>3 to 20 letters, numbers, - or _. It's private for now.</p>
+          </form>
+          <div><h3>Ways to sign in</h3><p data-logins></p><div data-add></div></div>
+          <div>
+            <h3>Your data</h3>
+            <p class="actions"><a class="btn" href={url("/api/me/export")} download>Download it</a><button class="btn" type="button" data-signout>Sign out</button><button class="link" type="button" data-delete>Delete my account</button></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
+<script>import "../scripts/me";</script>

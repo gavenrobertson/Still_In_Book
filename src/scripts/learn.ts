@@ -1,4 +1,5 @@
-import { all, forget, isDue, when, type Saved } from "../lib/progress";
+import { arrive, signedIn } from "../lib/account";
+import { all, forget, isDue, sync, when, type Saved } from "../lib/progress";
 import { moveText, movesParam, url } from "../lib/text";
 
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
@@ -29,11 +30,20 @@ function render() {
     a.dataset.peekSide = s.side;
     rm.type = "button";
     rm.setAttribute("aria-label", `Remove ${s.name}`);
-    rm.addEventListener("click", () => { forget(s); render(); $(all().length ? "saved" : "start-title").scrollIntoView({ block: "nearest" }); });
+    rm.addEventListener("click", async () => {
+      rm.disabled = true;
+      try { await forget(s); render(); $(all().length ? "saved" : "start-title").scrollIntoView({ block: "nearest" }); }
+      catch (e) { rm.disabled = false; $("where").textContent = (e as Error).message; }
+    });
     const d = isDue(s);
     li.append(a, el("span", "moves san", moveText(s.moves.split("_"))), el("span", "side", s.side === "w" ? "As White" : "As Black"), el("span", d ? "due now" : "due", d ? "Practice now" : when(s.due)), rm);
     return li;
   }));
   document.dispatchEvent(new Event("rows"));
 }
+arrive();
 render();
+if (signedIn()) {
+  $("where").textContent = "Saved to your account.";
+  sync().then(render, () => { $("where").textContent = "We couldn't reach your account, so this list may be a little behind."; });
+}

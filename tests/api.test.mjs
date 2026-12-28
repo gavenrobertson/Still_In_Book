@@ -82,7 +82,7 @@ test("usernames: rules, reserved names and duplicates in any case", async () => 
 test("playing now: primary and secondary, right side only, no doubles", async () => {
   const a = visitor();
   await a.signIn("frank");
-  const put = async (job, rank, slug) => { const r = await a.send("PUT", "/api/playing", { job, rank, slug }); return [r.status, (await r.json()).playing]; };
+  const put = async (job, rank, slug) => { const r = await a.send("PUT", "/api/playing", { job, rank, slug }); return [r.status, (await r.json()).playing?.map(({ opening, ...p }) => { assert.ok(opening); return p; })]; };
   assert.deepEqual(await put("white", 1, "italian-game"), [200, [{ job: "white", rank: 1, slug: "italian-game" }]]);
   assert.deepEqual((await put("white", 2, "italian-game"))[1], [{ job: "white", rank: 2, slug: "italian-game" }], "choosing it again moves it");
   assert.equal((await put("white", 1, "sicilian-defense"))[0], 400);

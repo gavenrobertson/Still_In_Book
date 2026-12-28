@@ -5,16 +5,18 @@ import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/board.css";
 import "../styles/peek.css";
+import "../styles/account.css";
 import Sprite from "../components/Sprite.astro";
 import stats from "../data/generated/stats.json";
 import { url } from "../lib/text";
 
-interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" }
+interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "me" }
 const { title, description, current } = Astro.props;
 const nav = [
   { id: "openings", label: "Openings", href: "/openings/" },
   { id: "explore", label: "Explore", href: "/explore/" },
   { id: "learn", label: "Learn", href: "/learn/" },
+  { id: "me", label: "Me", href: "/me/" },
 ];
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 ---
@@ -57,6 +59,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
           <li><a href={url("/openings/?view=lines")}>All {stats.lines.toLocaleString("en")} named lines</a></li>
           <li><a href={url("/explore/")}>Explore the book</a></li>
           <li><a href={url("/learn/")}>Your practice</a></li>
+          <li><a href={url("/privacy/")}>Privacy</a></li>
         </ul>
         <div class="credit">
           <p>Names and moves come from the <a href="https://github.com/lichess-org/chess-openings">lichess chess-openings</a> collection, released under CC0. Difficulty, style and how often you'll meet an opening are our own judgement.</p>

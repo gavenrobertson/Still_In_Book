@@ -14,7 +14,8 @@
     "check": "astro check && tsc -p worker",
     "deploy": "npm run build && wrangler d1 migrations apply still-in-book --remote && wrangler deploy",
     "dev:site": "wrangler d1 migrations apply still-in-book --local && wrangler dev --port 8787",
-    "test:api": "node --test tests/api.test.mjs"
+    "test:api": "node --test tests/api.test.mjs",
+    "test:account": "node --test tests/account.e2e.mjs"
   },
   "dependencies": {
     "@fontsource-variable/gabarito": "^6.0.0",
