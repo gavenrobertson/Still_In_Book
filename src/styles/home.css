@@ -1,0 +1,58 @@
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+
+/* ---- the name gets longer: the board stays put while four steps go by ---- */
+.longer { padding-block: var(--space-6); }
+.grow-board { position: sticky; top: var(--header); z-index: 2; background: var(--paper); padding-block: var(--space-3); box-shadow: 0 2px var(--ink); margin-inline: calc(-1 * var(--gutter)); }
+.grow-board .board { width: min(calc(100% - 2 * var(--gutter)), 42vh); margin-inline: auto; }
+.grow-intro { padding-block: var(--space-6) 0; }
+.grow-intro p { margin-top: var(--space-3); }
+.step { min-height: 40vh; padding-top: var(--space-6); display: grid; align-content: start; gap: var(--space-3); }
+.step-name { font: 900 var(--text-xl)/1.02 var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+.step-name b { font-weight: 900; color: var(--red); }
+.step .san { color: var(--ink-soft); }
+@media (min-width: 900px) {
+  .longer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-7); padding-block: var(--space-7); align-items: start; }
+  .grow-board { top: calc(var(--header) + max(var(--space-5), (100vh - var(--header) - 560px) / 2)); margin: 0; padding: 0; box-shadow: none; }
+  .grow-board .board { width: min(100%, 560px); margin: 0; }
+  .grow-intro { padding-top: 0; }
+  .step { min-height: 52vh; padding-top: var(--space-7); }
+  .step:last-child { min-height: 40vh; }
+  .step-name { font-size: var(--text-2xl); }
+}
+
+/* ---- three picks ---- */
+.starters .rule, .suits .rule { margin-bottom: var(--space-5); }
+.starters { padding-bottom: var(--space-7); }
+.starters li { display: grid; gap: var(--space-4); padding-block: var(--space-5); border-bottom: 1px solid var(--line); }
+.starters li:last-child { border-bottom: 0; padding-bottom: 0; }
+.starters h3 { color: var(--red-deep); }
+.starters .pic { max-width: 240px; }
+.pick-name { font: 800 var(--text-xl)/1.05 var(--font-display); letter-spacing: -0.015em; margin-bottom: var(--space-3); }
+.pick-name a { text-decoration: none; }
+.pick-name a:hover { text-decoration: underline; }
+.starters .actions { margin-top: var(--space-4); }
+@media (min-width: 640px) { .starters li { grid-template-columns: 220px minmax(0, 1fr); } .starters h3 { grid-column: 1 / -1; } }
+@media (min-width: 1000px) { .starters li { grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 6fr); gap: var(--space-6); } .starters h3 { grid-column: auto; } .starters .pic { max-width: none; } }
+
+/* ---- the sentence ---- */
+.suits { padding-bottom: var(--space-7); }
+.suits-in { display: grid; gap: var(--space-5); }
+.sentence { max-width: none; font: 800 var(--text-xl)/1.45 var(--font-display); letter-spacing: -0.015em; }
+.sentence span { display: inline-block; margin-right: 0.2em; }
+.sentence select { appearance: none; border: 0; border-bottom: 3px solid var(--red); border-radius: 0; padding: 0 0.62em 0 0; font: inherit; letter-spacing: inherit; color: var(--red); cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3h10L6 10z' fill='%23bf2f1f'/%3E%3C/svg%3E") no-repeat right center / 0.42em; field-sizing: content; }
+.sentence select:hover { background-color: var(--red-wash); }
+.sentence option { font-size: var(--text-m); color: var(--ink); }
+.suits .actions { margin-top: var(--space-5); }
+@media (min-width: 1000px) { .suits-in { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: var(--space-6); } }
+
+/* ---- how learning works ---- */
+.how { padding-block: var(--space-7); }
+.how h2 { font-size: var(--text-2xl); }
+.how-in { display: grid; gap: var(--space-5); margin-block: var(--space-6) var(--space-5); }
+.how ol { counter-reset: n; border-top: 2px solid var(--paper); align-self: start; }
+.how li { counter-increment: n; display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding-block: var(--space-4); border-bottom: 1px solid var(--red-line); }
+.how li::before { content: counter(n); grid-row: span 2; font: 900 var(--text-xl)/0.9 var(--font-display); }
+.how li p { margin-top: var(--space-1); color: var(--red-soft); }
+.how-pic { max-width: 420px; }
+.how-pic .diagram { border-color: var(--paper); }
+@media (min-width: 900px) { .how-in { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-7); } .how-pic { max-width: none; } }

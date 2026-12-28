@@ -1,0 +1,98 @@
+---
+import Base from "../layouts/Base.astro";
+import Naming from "../components/Naming.astro";
+import Diagram from "../components/Diagram.astro";
+import data from "../data/generated/families.json";
+import type { Family } from "../lib/types";
+import { STARTERS } from "../data/starters";
+import { SIDES, STYLES, moveText, url } from "../lib/text";
+import "../styles/home.css";
+
+const all = data as unknown as Family[];
+const get = (slug: string) => all.find((f) => f.slug === slug)!;
+
+const growth = [
+  { moves: "e4", old: "", add: "King's Pawn Game", text: "One move in and there's already a name. White has said very little, so the name does too." },
+  { moves: "e4 c5", old: "", add: "Sicilian Defense", text: "Black answers with the c-pawn. That one choice gives us a new name, and Black's side gets to pick it." },
+  { moves: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6", old: "Sicilian Defense: ", add: "Najdorf Variation", text: "Five moves each. The first part of the name is where you are, the second part is which road you took." },
+  { moves: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5", old: "Sicilian Defense: Najdorf Variation, ", add: "English Attack", text: "The bishop goes to e3 and the road splits again. Read any opening name this way, left to right." },
+];
+const pick = { s: "w", y: "solid", l: "1" };
+const mini = all.map((f) => [f.side, f.style, f.level]);
+const count = all.filter((f) => f.side === pick.s && f.style.includes(pick.y) && f.level === +pick.l).length;
+const italian = get("italian-game");
+---
+<Base title="Still in Book: learn chess openings on a live board" description="Play any first move and see the opening's name. Watch every chess opening and defense move by move, then learn to play it from memory.">
+  <Naming headline="How long can you stay in book?" sub="Play any first move. We'll name the opening as you go, and tell you the moment you're on your own." limit={6} />
+
+  <section class="longer wrap" data-grow aria-labelledby="grow-title">
+    <div class="grow-board">
+      <div class="board" data-grow-board><Diagram moves={growth[0].moves.split(" ")} label="Chess board" animate={false} /></div>
+    </div>
+    <div class="grow-steps">
+      <div class="grow-intro">
+        <h2 id="grow-title">The name gets longer as you go</h2>
+        <p>"Book" is the part of a chess game that has been played and named before. Scroll to follow one opening through four of its names.</p>
+      </div>
+      {growth.map((g) => (
+        <div class="step" data-moves={g.moves.replaceAll(" ", "_")}>
+          <p class="step-name"><span>{g.old}</span><b>{g.add}</b></p>
+          <p class="san">{moveText(g.moves.split(" "))}</p>
+          <p>{g.text}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap starters" aria-labelledby="starters-title">
+    <hr class="rule" />
+    <h2 id="starters-title">Three openings cover most of your games</h2>
+    <ul>
+      {STARTERS.map((s) => {
+        const f = get(s.slug), alt = get(s.swap);
+        return (
+          <li>
+            <h3>{s.job}</h3>
+            <a class="pic" href={url(`/openings/${f.slug}/`)} tabindex="-1" aria-hidden="true"><Diagram moves={f.main} flip={f.side === "b"} label="" /></a>
+            <div>
+              <p class="pick-name"><a href={url(`/openings/${f.slug}/`)}>{f.name}</a></p>
+              <p>{s.then}</p>
+              <p class="actions"><a class="btn" href={url(`/openings/${f.slug}/?learn=${f.side}`)}>Learn it</a><span class="soft">or try the <a href={url(`/openings/${alt.slug}/`)}>{alt.name}</a></span></p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <section class="wrap suits" aria-labelledby="suits-title">
+    <hr class="rule" />
+    <div class="suits-in">
+      <h2 id="suits-title">Find one that suits you</h2>
+      <form action={url("/openings/")} data-suits data-all={JSON.stringify(mini)}>
+        <p class="sentence">
+          <span>I'm playing <select name="side" aria-label="Side">{Object.entries(SIDES).map(([k, v]) => <option value={k}>{v}</option>)}</select>.</span>
+          <span>I like <select name="style" aria-label="Style">{Object.entries(STYLES).map(([k, v]) => <option value={k} selected={k === pick.y}>{v.toLowerCase()}</option>)}</select> games.</span>
+          <span>Make it <select name="level" aria-label="Difficulty">{Object.entries({ 1: "easy to start", 2: "a step up", 3: "a real project" }).map(([k, v]) => <option value={k}>{v}</option>)}</select>.</span>
+        </p>
+        <p class="actions"><button class="btn primary" type="submit" data-count>Show {count} openings</button><a class="link" href={url("/openings/")}>Or browse all {all.length}</a></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="on-red how" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title">Watch it, follow it, then do it from memory</h2>
+      <div class="how-in">
+        <ol>
+          <li><h3>Watch it</h3><p>Press play on any opening. The moves run on the board with the reason for each one.</p></li>
+          <li><h3>Follow it</h3><p>Now you move the pieces. An arrow shows the way.</p></li>
+          <li><h3>Do it from memory</h3><p>No arrows, and we play the other side. Finish a line and we'll ask you again in a few days, so it sticks.</p></li>
+        </ol>
+        <div class="how-pic"><Diagram moves={italian.main} label={`The Italian Game after ${moveText(italian.main)}`} /></div>
+      </div>
+      <p class="actions"><a class="btn primary" href={url("/openings/italian-game/?learn=w")}>Learn the Italian Game</a><span class="soft">Five moves. No account needed.</span></p>
+    </div>
+  </section>
+</Base>
+<script>import "../scripts/home";</script>
