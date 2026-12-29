@@ -8,7 +8,7 @@ Make the first ten seconds memorable, make joining obvious, and give people some
 ## Approach
 1. **Island menu.** A bordered bar that floats clear of the edges, with the page's red running up behind it. It drops in when you arrive. Scroll, and it draws in to a small one using "Sticky header shrink" from Frontend Sugar. The current page sits on an ink square that moves with "Tab pill glide".
 2. **Sign up.** A red "Sign up" button ("Join" on phones) with "Sign in" beside it. People who are signed in see "Me" instead. Nothing calls the server to find out: the cookie already says.
-3. **First screen.** The pieces fall onto the board, file by file. A knight lands on the red page and makes a proper knight's move every time you move, keeping to squares without words on them.
+3. **First screen.** The pieces fall onto the board, file by file. A knight lands on the red page, always on the same square in its bottom corner, and stays there. (It first hopped about with every move. The owner asked for a fixed place.)
 4. **Footer.** The fallen pieces can be picked up, thrown and knocked over (matter-js, loaded only once the footer is on screen). A button stands them up again.
 
 ## Files touched

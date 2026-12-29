@@ -568,26 +568,45 @@ test("every opening's name fits the big headline", async () => {
   }
 });
 
-test("the set falls onto the board and is ready to play, and the knight makes knight's moves on empty squares", async () => {
+test("the set falls onto the board and is ready to play", async () => {
   const page = await open("/", { reducedMotion: "no-preference", viewport: { width: 1440, height: 900 } });
-  await page.waitForFunction(() => !document.querySelector(".intro") && document.querySelector(".rover").style.visibility === "visible");
-  const where = () => page.evaluate(() => {
-    const k = document.querySelector(".rover"), t = new DOMMatrix(k.style.transform), sq = parseFloat(k.style.width), b = document.querySelector("[data-board]").getBoundingClientRect(), h = document.querySelector(".opener .head").getBoundingClientRect();
-    return { x: (h.left + t.e - b.left - 2) / sq, y: (h.top + t.f - b.top - 2) / sq };
-  });
-  let was = await where();
-  for (const [from, to] of [["e2", "e4"], ["c7", "c5"], ["g1", "f3"], ["d7", "d6"], ["d2", "d4"]]) {
-    await tap(page, from, to);
-    const now = await where(), step = [Math.abs(now.x - was.x), Math.abs(now.y - was.y)].map(Math.round).sort().join();
-    assert.equal(step, "1,2");
-    assert.ok([now.x, now.y].every((n) => Math.abs(n - Math.round(n)) < 0.05), "on a square");
-    was = now;
-  }
-  const phone = await open("/", { viewport: { width: 375, height: 667 } });
-  await phone.waitForFunction(() => document.querySelector(".rover").style.visibility === "visible");
-  const box = await phone.locator(".rover").boundingBox(), head = await phone.locator(".opener .head").boundingBox();
-  assert.ok(box.x >= -1 && box.x + box.width <= 376 && box.y >= head.y - 1 && box.y + box.height <= head.y + head.height + 1);
-  assert.deepEqual([...page.errors, ...phone.errors], []);
+  await page.waitForFunction(() => !document.querySelector(".intro"));
+  await tap(page, "e2", "e4");
+  await page.locator("[data-family]", { hasText: "King's Pawn Game" }).waitFor();
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test("the knight always lands on the same square, stays there and never covers words", async () => {
+  await Promise.all([[375, 667], [768, 1024], [900, 900], [1280, 720], [1440, 900]].map(async ([width, height]) => {
+    const page = await open("/", { reducedMotion: "no-preference", viewport: { width, height } });
+    const look = async () => {
+      await page.waitForFunction(() => { const k = document.querySelector(".rover"); return k.style.visibility === "visible" && !k.getAnimations().length; });
+      return page.evaluate(() => {
+        const el = document.querySelector(".rover"), k = el.getBoundingClientRect(), b = document.querySelector("[data-board]").getBoundingClientRect(), h = document.querySelector(".opener .head").getBoundingClientRect();
+        const beside = b.left >= h.right - 1, range = document.createRange(), text = document.createTreeWalker(document.querySelector(".opener"), NodeFilter.SHOW_TEXT);
+        let over = 0;
+        while (text.nextNode()) {
+          if (!text.currentNode.nodeValue.trim() || text.currentNode.parentElement.closest(".vh, .board, .walk")) continue;
+          range.selectNodeContents(text.currentNode);
+          for (const r of range.getClientRects()) over = Math.max(over, Math.max(0, Math.min(k.right, r.right) - Math.max(k.left, r.left)) * Math.max(0, Math.min(k.bottom, r.bottom) - Math.max(k.top, r.top)) / k.width ** 2);
+        }
+        return { at: [(k.left - b.left) / k.width, (beside ? k.top - b.top : k.bottom - h.bottom) / k.width].map((n) => Math.round(n * 10) / 10).join(), over, shown: getComputedStyle(el).opacity === "1", inside: k.left >= h.left - 1 && k.right <= h.right + 1 };
+      });
+    };
+    const first = await look();
+    assert.ok(first.shown && first.inside, `${width}`);
+    for (const [from, to] of [["e2", "e4"], ["c7", "c5"], ["g1", "f3"], ["d7", "d6"], ["d2", "d4"]]) {
+      await tap(page, from, to);
+      const now = await look();
+      assert.equal(now.at, first.at, `${width} after ${to}`);
+      assert.ok(!now.shown || now.over <= 0.06, `${width} after ${to}: covers ${now.over}`);
+    }
+    await page.reload();
+    assert.equal((await look()).at, first.at, `${width} on another visit`);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }));
 });
 
 test("the footer's pieces can be thrown about, stay in their strip, come to rest and stand up again", async () => {

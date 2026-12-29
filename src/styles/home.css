@@ -19,7 +19,8 @@
 .opener > .next { position: relative; }
 .opener > .walk { grid-area: walk; }
 /* The knight on the red page (scripts/rover.ts). */
-.rover { position: absolute; z-index: -1; top: 0; left: 0; visibility: hidden; --p-w: 4; }
+.rover { position: absolute; z-index: -1; top: 0; left: 0; visibility: hidden; --p-w: 4; transition: opacity var(--dur-fast); }
+.rover.away { opacity: 0; }
 .opener .name { overflow-wrap: normal; }
 
 /* ---- the pawn's walk ---- */

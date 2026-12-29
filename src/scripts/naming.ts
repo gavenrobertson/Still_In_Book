@@ -75,7 +75,7 @@ function render() {
   $<HTMLButtonElement>("undo").disabled = $<HTMLButtonElement>("reset").disabled = !hist.length;
   if (book) { name(book, hist); step(); }
   $("note").textContent = note(hist);
-  knight?.move(hist.length);
+  knight?.look();
   if (keepsUrl) history.replaceState(null, "", hist.length ? `?m=${movesParam(hist.map((m) => m.san))}` : location.pathname);
 }
 

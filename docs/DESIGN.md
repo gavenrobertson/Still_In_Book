@@ -87,7 +87,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 ## Motion
 The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Page load: the board sets itself up once, back rank to pawns, under 700 ms. On the home page the set falls onto it from above the screen, a file at a time, in about a second.
-- Home page, red page: a black knight lands after the set and makes a knight's move, two squares then one, each time a move is played. It keeps to squares without words on them: it jumps again if it has to, and leaves when there's no clear square.
+- Home page, red page: a black knight lands after the set, always on the same square in the page's bottom corner nearest the board, and stays there. If words need its square, it fades until they're gone.
 - Diagrams play themselves from the starting position to the shown position when they scroll into view, once, in about a second.
 - Boards on hover: resting on a line opens a 320px board that plays its moves once. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
