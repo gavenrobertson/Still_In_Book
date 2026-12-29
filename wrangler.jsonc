@@ -1,13 +1,28 @@
 {
-  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "still-in-book",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  // Static files only: no server code runs.
+  // Pages are static files. Only /api/* runs code.
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "force-trailing-slash"
-  }
+    "html_handling": "force-trailing-slash",
+    "run_worker_first": ["/api/*"]
+  },
+  // The live database. Local runs and tests use their own copy on disk.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "still-in-book", "database_id": "08717949-d83f-4216-9f92-9f8cc97fda48", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    { "name": "WRITES", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SIGNINS", "namespace_id": "4102", "simple": { "limit": 100, "period": 60 } },
+    { "name": "TRIES", "namespace_id": "4103", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // Password reset emails. They stay off until "vars": { "RESET_FROM": "<address on a domain set up for Email Sending>" } is added.
+  "send_email": [{ "name": "EMAIL" }]
+  // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are secrets: npx wrangler secret put <name>
 }

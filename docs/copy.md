@@ -15,7 +15,7 @@ elevate · seamless · unleash · supercharge · journey · empower · boost · 
 |---|---|---|
 | Name | Still in Book | Logo |
 | Named lines, openings, positions | Computed at build into `src/data/generated/stats.json` | lichess-org/chess-openings, CC0 |
-| Accounts | None. Progress stays in the browser. | How it's built |
+| Accounts | Optional and free. Email and password, or Google. We keep the email and a scrambled password, or the account number Google gives us; a username if chosen, what you play, what you saved, and practice. | `worker/`, `/privacy/` |
 | Win rates, user counts | None. Never invent them. | |
 | Contact address | Not supplied | Owner to confirm |
 
@@ -33,6 +33,12 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 
 ## Microcopy
 - Left book: "That's out of book. Your game starts here."
+- Pop-up board on touch: "See the moves" opens it; "Open this line", "Play again" and "Close" inside.
+- Account buttons: "Save opening" or "Save line", then "Saved". "I play this", then "You play this". The page is called Me.
+- Sign-in promise: "Your email is only for signing in. Other players never see it." With Google switched on, add: "Google gives us an account number, not your email."
+- Sign-in form: "Create account" first, with "Already have an account? Sign in". Wrong details: "That email and password don't match an account here."
+- Account server down: "Accounts aren't available right now. Try again in a minute. Everything else still works."
+- Playing now: Primary is your first choice, secondary is your backup. Slots are As White, Against 1.e4, Against anything else, each with a line saying what that means.
 - Wrong move in Learn: "Not this one." then what the piece needs to do, then "Show me".
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.

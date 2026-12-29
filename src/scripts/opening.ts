@@ -1,4 +1,5 @@
 // One opening on the board: watch it play, or learn it (follow, then from memory).
+import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
 import { Board } from "../lib/board";
 import { loadBook, type Book } from "../lib/book";
@@ -20,6 +21,8 @@ let at = 0;
 let mode: Mode = "watch";
 let side: Side = home;
 let stage: "follow" | "recall" | "done" = "follow";
+/** Who was signed in when the run began. */
+let runner = accountId();
 let misses = 0, tries = 0, shown = false;
 let timer = 0;
 let book: Book | null = null;
@@ -52,6 +55,7 @@ function load(moves: string[], start = 0) {
     select.append(extra);
   }
   select.value = value;
+  root.dispatchEvent(new Event("line"));
   for (const s of ["w", "b"] as Side[]) root.querySelector<HTMLButtonElement>(`[data-as="${s}"]`)!.disabled = !own(s);
   if (!own(side)) side = side === "w" ? "b" : "w";
   score();
@@ -142,6 +146,7 @@ function begin(next: "follow" | "recall") {
   clearTimeout(timer);
   stage = next;
   misses = 0;
+  runner = accountId();
   board.flip(side === "b");
   root.querySelectorAll<HTMLElement>("[data-as]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === side)));
   show(0, true);
@@ -195,7 +200,7 @@ function finish() {
     return;
   }
   stage = "done";
-  const saved = record({ slug, name: lineName() === "Main line" ? openingName : `${openingName}: ${lineName()}`, moves: line.map((m) => m.san).join("_"), side }, misses);
+  const saved = record({ slug, name: lineName() === "Main line" ? openingName : `${openingName}: ${lineName()}`, moves: line.map((m) => m.san).join("_"), side }, misses, runner);
   steps();
   put(misses ? `Done, with ${misses} ${misses === 1 ? "miss" : "misses"}. Go again while it's fresh.` : `Done. You played all ${own(side)} from memory.`,
     saved ? `Saved to your practice. We'll ask you again ${when(saved.due)}.` : "Your browser is blocking storage, so this wasn't saved.");

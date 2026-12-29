@@ -120,7 +120,7 @@ test("learn: follow, then from memory with a miss and a hint, then saved for pra
   await page.evaluate(() => { const k = "still-in-book:v1", s = JSON.parse(localStorage.getItem(k)); for (const v of Object.values(s)) v.due = 0; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload({ waitUntil: "networkidle" });
   await page.click("[data-next] a");
-  assert.match(await text(page, "[data-note]"), /first move/);
+  await page.locator("[data-note]", { hasText: "first move" }).waitFor();
   await page.goto(`${SITE}/learn/`);
   await page.click("[data-list] button");
   assert.ok(await page.locator("[data-saved]").isHidden());
@@ -201,5 +201,113 @@ test("damaged saved progress doesn't break the practice page", async () => {
     assert.ok(await page.locator("[data-saved]").isHidden(), bad);
   }
   assert.deepEqual(page.errors, []);
+});
+
+test("resting on a line opens a board that plays it, and leaving or Escape closes it", async () => {
+  const page = await open("/openings/italian-game/", { reducedMotion: "no-preference" });
+  const line = page.locator("a[data-peek]", { hasText: "Hungarian Defense" }).first(), pop = page.locator(".peek");
+  await line.scrollIntoViewIfNeeded();
+  await line.hover();
+  await pop.waitFor({ state: "visible" });
+  assert.equal(await text(page, ".peek-name"), "Hungarian Defense");
+  await page.waitForFunction(() => document.querySelector(".peek-moves .on")?.textContent === "Be7", null, { timeout: 8000 });
+  assert.equal(await page.locator('.peek [data-sq="e7"].to').count(), 1);
+  const [a, b] = [await line.boundingBox(), await pop.boundingBox()];
+  const x = a.x + a.width / 2, y = a.y + a.height / 2;
+  assert.ok(x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height, "the pop-up is under the pointer");
+  await page.mouse.move(b.x + 50, b.y + 50, { steps: 4 });
+  await page.waitForTimeout(400);
+  assert.ok(await pop.isVisible(), "it stays while the pointer is on it");
+  await page.mouse.move(5, 5);
+  await pop.waitFor({ state: "hidden" });
+  await line.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await pop.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await pop.waitFor({ state: "hidden" });
+  assert.deepEqual(page.errors, []);
+});
+
+test("pop-up boards: search results, reduced motion and a quick pass", async () => {
+  const page = await open("/openings/?view=lines&q=najdorf"), pop = page.locator(".peek");
+  await page.locator(".lines a").nth(1).hover();
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(600);
+  assert.ok(!(await pop.isVisible()), "passing over a line opens nothing");
+  await page.locator(".lines a").nth(1).hover();
+  await pop.waitFor({ state: "visible" });
+  const last = (await page.locator(".lines a").nth(1).getAttribute("data-peek")).split("_").at(-1);
+  assert.equal(await text(page, ".peek-moves .on"), last);
+});
+
+test("a small board plays its moves on hover and settles back", async () => {
+  const page = await open("/openings/", { reducedMotion: "no-preference" });
+  const card = page.locator(".cards li:visible a").first(), moved = () => card.locator('.diagram [style*="translate"]').count();
+  await card.hover();
+  await page.waitForTimeout(500);
+  assert.ok(await moved() > 0);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(100);
+  assert.equal(await moved(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("touch: a button on each line opens the moves, and can open the line", async () => {
+  const page = await open("/openings/italian-game/", { hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+  const button = page.getByRole("button", { name: "See the moves: Hungarian Defense" }).first();
+  await button.tap();
+  await page.locator(".peek-sheet[open]").waitFor();
+  assert.equal(await text(page, ".peek-sheet .on"), "Be7");
+  await page.getByRole("button", { name: "Close" }).tap();
+  assert.equal(await page.locator(".peek-sheet[open]").count(), 0);
+  await button.tap();
+  await Promise.all([page.waitForURL(/m=e4_e5_Nf3_Nc6_Bc4_Be7/), page.getByRole("button", { name: "Open this line" }).tap()]);
+});
+
+test("pop-up boards never block the list, run off the screen or outlive their line", async () => {
+  for (const [width, height] of [[1440, 900], [1024, 700], [768, 1024]]) {
+    const page = await open("/openings/?view=lines", { viewport: { width, height } }), pop = page.locator(".peek");
+    const rows = page.locator(".lines a");
+    await rows.nth(3).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    for (let i = 1; i < 5; i++) {
+      const r = await rows.nth(i).boundingBox();
+      await page.mouse.move(r.x + 90, r.y + r.height / 2, { steps: 5 });
+      await page.waitForTimeout(450);
+      assert.equal(await text(page, ".peek-name"), await rows.nth(i).locator(".who").innerText(), `${width}: row ${i} opens`);
+      const b = await pop.boundingBox();
+      assert.ok(b.x >= 0 && b.y >= 64 && b.x + b.width <= width && b.y + b.height <= height, `${width}: on screen`);
+    }
+  }
+  const page = await open("/openings/italian-game/"), pop = page.locator(".peek");
+  const line = page.locator("[data-groups] a:visible").first();
+  await line.focus();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter");
+  await page.waitForTimeout(900);
+  assert.ok(await pop.isHidden(), "following a line cancels its pop-up");
+  await line.scrollIntoViewIfNeeded();
+  await page.mouse.move(5, 300);
+  await line.hover();
+  await pop.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await line.locator(".more").hover();
+  await page.waitForTimeout(600);
+  assert.ok(await pop.isHidden(), "Escape holds until the pointer leaves");
+});
+
+test("touch: the practice list and a phone held sideways", async () => {
+  const saved = { a: { slug: "italian-game", name: "Italian Game", moves: "e4_e5_Nf3_Nc6_Bc4", side: "w", box: 0, due: 0, misses: 0, at: 1 } };
+  for (const viewport of [{ width: 375, height: 667 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
+    const page = await open("/learn/", { hasTouch: true, isMobile: true, viewport });
+    await page.evaluate((v) => localStorage.setItem("still-in-book:v1", JSON.stringify(v)), saved);
+    await page.reload({ waitUntil: "networkidle" });
+    const [a, b] = [await page.locator(".peek-open").boundingBox(), await page.getByRole("button", { name: "Remove Italian Game" }).boundingBox()];
+    assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${viewport.width}: buttons don't overlap`);
+  }
+  const page = await open("/openings/italian-game/", { hasTouch: true, isMobile: true, viewport: { width: 812, height: 375 } });
+  await page.locator(".peek-open:visible").first().tap();
+  await page.locator(".peek-sheet[open]").waitFor();
+  assert.ok((await page.locator(".peek-sheet .board").boundingBox()).width > 300);
+  assert.ok((await page.getByRole("button", { name: "Close" }).boundingBox()).y < 375 - 44);
 });
 });

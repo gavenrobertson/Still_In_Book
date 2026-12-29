@@ -277,4 +277,4 @@ export class Board {
   }
 }
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export { reducedMotion } from "./motion";

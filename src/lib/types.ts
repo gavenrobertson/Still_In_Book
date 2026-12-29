@@ -10,6 +10,8 @@ export interface Family {
   kind: "opening" | "defense" | "gambit" | "system";
   style: string[]; level: 1 | 2 | 3; common: "main" | "side" | "rare";
   blurb: string; white: string; black: string; tip: string;
+  /** Where it can go under "Playing now". */
+  jobs: ("white" | "e4" | "d4")[];
   first: string; start: string[]; main: string[]; fen: string;
   eco: string; vols: string; count: number; longest: number;
   replies: Reply[]; into: Link[]; from: Link[];

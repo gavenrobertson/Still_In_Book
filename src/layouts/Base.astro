@@ -4,16 +4,19 @@ import "@fontsource-variable/literata";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/board.css";
+import "../styles/peek.css";
+import "../styles/account.css";
 import Sprite from "../components/Sprite.astro";
 import stats from "../data/generated/stats.json";
 import { url } from "../lib/text";
 
-interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" }
+interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "me" }
 const { title, description, current } = Astro.props;
 const nav = [
   { id: "openings", label: "Openings", href: "/openings/" },
   { id: "explore", label: "Explore", href: "/explore/" },
   { id: "learn", label: "Learn", href: "/learn/" },
+  { id: "me", label: "Me", href: "/me/" },
 ];
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 ---
@@ -28,7 +31,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {canonical && <link rel="canonical" href={canonical} />}
-    <link rel="icon" type="image/svg+xml" href={url("/favicon.svg")} />
+    <link rel="icon" type="image/svg+xml" href={url("/favicon.svg?v=2")} />
     <script is:inline>document.documentElement.classList.add("js")</script>
   </head>
   <body>
@@ -37,8 +40,8 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <header class="site-head">
       <div class="wrap">
         <a class="brand" href={url("/")} aria-label="Still in Book, home">
-          <img class="full" src={url("/brand/still-in-book-logo-one-line-color.svg")} alt="" width="217" height="34" />
-          <img class="mark" src={url("/brand/still-in-book-mark-red.svg")} alt="" width="47" height="34" />
+          <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
+          <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
         </a>
         <nav aria-label="Main">
           <ul>
@@ -50,18 +53,19 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <main id="main"><slot /></main>
     <footer class="site-foot">
       <div class="wrap">
-        <img src={url("/brand/still-in-book-logo-white.svg")} alt="Still in Book" width="193" height="60" loading="lazy" />
+        <img src={url("/brand/book-logo-on-dark.svg")} alt="Still in Book" width="193" height="60" loading="lazy" />
         <ul>
           <li><a href={url("/openings/")}>All {stats.families} openings</a></li>
           <li><a href={url("/openings/?view=lines")}>All {stats.lines.toLocaleString("en")} named lines</a></li>
           <li><a href={url("/explore/")}>Explore the book</a></li>
           <li><a href={url("/learn/")}>Your practice</a></li>
+          <li><a href={url("/privacy/")}>Privacy</a></li>
         </ul>
         <div class="credit">
           <p>Names and moves come from the <a href="https://github.com/lichess-org/chess-openings">lichess chess-openings</a> collection, released under CC0. Difficulty, style and how often you'll meet an opening are our own judgement.</p>
         </div>
       </div>
     </footer>
-    <script>import "../scripts/reveal";</script>
+    <script>import "../scripts/reveal"; import "../scripts/peek";</script>
   </body>
 </html>
