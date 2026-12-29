@@ -86,3 +86,5 @@ Steps 1 to 5:
 - [x] Render and code checked by a fresh reviewer, findings fixed. Not tested in Safari or Firefox.
 
 Step 6: built, and the same list done again. On phones the walk moved from under the buttons to the top of the board, where it can be seen. Very long names still push the buttons off a 375x667 screen.
+
+Left for later: check it in Safari and Firefox, and make room for the longest names on small phones.
