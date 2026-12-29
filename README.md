@@ -2,7 +2,7 @@
 
 A chess openings site: play moves on a board and see what the opening is called, filter every opening and defense, watch any line play itself, then learn it from memory.
 
-103 openings and defenses, 3,865 named lines. The pages are static files. An optional account, with an email and password or Google, keeps what you play, what you've saved and your practice on every device; without one, practice stays in the visitor's browser.
+103 openings and defenses, 3,865 named lines. The pages are static files. An optional account, with an email and password or Google, keeps what you play, what you've saved and your practice on every device. Players can choose to be found in the community and can link a Chess.com account. Without one, practice stays in the visitor's browser.
 
 ## Run it
 ```bash
@@ -36,6 +36,22 @@ Google sign-in needs an OAuth client of type "Web application" in Google Cloud, 
 
 Password reset emails go through Cloudflare Email Service. Set up a domain there (Compute, then Email Service, then Onboard Domain) and have the Workers Paid plan, which is needed to email anyone who isn't a verified address of yours. Then add the sender to `wrangler.jsonc` as `"vars": { "RESET_FROM": "hello@your-domain" }` and deploy. Until then "Forgot your password?" stays hidden and the form says resets aren't available.
 
+## Look after the community
+Players appear only if they choose to. A username is hidden by itself once accounts on three different networks, each more than a day old, have reported it; its owner can pick another. To see recent reports:
+```bash
+npx wrangler d1 execute still-in-book --remote --command "SELECT name, reason, count(*) AS reports, datetime(max(created), 'unixepoch') AS latest FROM reports GROUP BY name, reason ORDER BY max(created) DESC LIMIT 50"
+```
+To hide a username yourself:
+```bash
+npx wrangler d1 execute still-in-book --remote --command "INSERT INTO barred (name, created) VALUES ('the-name', unixepoch())"
+```
+To give one back, clear its reports too:
+```bash
+npx wrangler d1 execute still-in-book --remote --command "DELETE FROM barred WHERE name = 'the-name'; DELETE FROM reports WHERE name = 'the-name'"
+```
+Words that can't be used in usernames are in `worker/names.ts`.
+
+## More about hosting
 Settings are in `wrangler.jsonc`. If you add your own domain, change the address in `astro.config.mjs` so search engines get the right links. `dist/` also works on any other static host, without accounts.
 
 ## Change the content

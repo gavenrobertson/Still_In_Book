@@ -1,0 +1,28 @@
+.lib-head .lead { margin-top: var(--space-3); color: var(--red-soft); }
+.people-page { padding-block: var(--space-4) var(--space-7); }
+.people li { border-bottom: 1px solid var(--line); }
+.person { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-2) var(--space-4); padding-block: var(--space-4); text-decoration: none; }
+.person:hover { color: inherit; background: var(--red-wash); }
+.person:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.12em; }
+.person .diagram { grid-row: span 2; }
+.person .name { display: block; font: 800 var(--text-l)/1.1 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.person .chess, .person .both { display: block; margin-top: var(--space-1); font: 500 var(--text-s)/1.4 var(--font-display); color: var(--ink-soft); }
+.person .both { font-weight: 700; color: var(--red-deep); }
+.person .plays { grid-column: 2; display: grid; gap: var(--space-2); align-content: start; }
+.person .plays .soft { font-size: var(--text-s); }
+.person .play { display: grid; gap: 0 var(--space-3); font: 600 var(--text-m)/1.35 var(--font-display); }
+.person .when { font-weight: 500; font-size: var(--text-s); color: var(--ink-soft); }
+.people-page > .actions { margin-top: var(--space-4); }
+.join { margin-top: var(--space-4); }
+.none { padding-block: var(--space-6); }
+.none p { margin-top: var(--space-2); }
+.none .actions { margin-top: var(--space-4); }
+.crumb { margin-bottom: var(--space-3); font: 600 var(--text-m)/1.2 var(--font-display); }
+.page-head h1[data-name] { overflow-wrap: anywhere; }
+@media (min-width: 640px) { .person { grid-template-columns: 132px minmax(0, 1fr); } }
+@media (min-width: 900px) {
+  .person { grid-template-columns: 148px minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-5); }
+  .person .diagram { grid-row: auto; }
+  .person .plays { grid-column: auto; }
+  .person .play { grid-template-columns: 11rem minmax(0, 1fr); align-items: baseline; }
+}

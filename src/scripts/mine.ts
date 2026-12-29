@@ -106,6 +106,7 @@ if (fresh || signedIn()) {
     // So a run finished here counts on from the last one, wherever that was.
     if (a.user) adopt(a.practice);
     draw();
+    if (a.user) api<{ total: number }>("GET", `/community?opening=${slug}`).then(({ total }) => { if (total) box.querySelector("[data-who-plays]")!.textContent = `${total} ${total === 1 ? "player" : "players"} in the community ${total === 1 ? "plays" : "play"} this`; }, () => {});
     // Finish what they pressed before signing in, unless it's already done.
     if (!fresh || !a.user || !then) return;
     if (then.do === "play") choose();

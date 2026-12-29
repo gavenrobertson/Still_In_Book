@@ -174,9 +174,9 @@ export function resetForm(code: string, email: string, again: () => void) {
   return root;
 }
 
-export async function askToSignIn(title: string, next = location.pathname + location.search) {
+export async function askToSignIn(title: string, next = location.pathname + location.search, intro = "It's free, and it's kept for you on every device.") {
   try {
     const account = await me(true);
-    dialog(title, signInForm(account, next, { intro: "It's free, and it's kept for you on every device.", level: "h3" }));
+    dialog(title, signInForm(account, next, { intro, level: "h3" }));
   } catch { dialog("Accounts aren't available right now", para("Try again in a minute. Everything else still works.")).querySelector(":scope > .link")!.textContent = "Close"; }
 }

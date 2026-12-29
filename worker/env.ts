@@ -4,6 +4,8 @@ export interface Env {
   SIGNINS: RateLimit;
   /** Guesses at a password, and asking for emails. */
   TRIES: RateLimit;
+  /** Searches of the community, which don't need an account. */
+  LOOKS: RateLimit;
   EMAIL?: SendEmail;
   /** The address reset emails come from. Resets are off until it's set. */
   RESET_FROM?: string;
@@ -13,6 +15,8 @@ export interface Env {
   /** Only set by the tests, which run a pretend Google. */
   GOOGLE_AUTH_URL?: string;
   GOOGLE_TOKEN_URL?: string;
+  /** Likewise, a pretend Chess.com. */
+  CHESS_API?: string;
 }
 export interface User { id: string; name: string | null; listed: number; created: number; /** Seconds since signing in on this device. */ age: number }
 

@@ -474,3 +474,134 @@ test("if the account server is down, the page says so and the rest works", async
   await page.getByRole("heading", { name: "Accounts aren't available right now" }).waitFor();
   assert.deepEqual(page.errors, []);
 });
+
+const GAME = (moves, white, black, result, extra = {}) => ({ rules: "chess", end_time: 1000 + moves.length, pgn: `[Event "Live"]\n[Result "*"]\n\n${moves.split(" ").map((m, i) => `${Math.floor(i / 2) + 1}${i % 2 ? "..." : "."} ${m} {[%clk 0:09:5${i % 10}]}`).join(" ")} 1-0\n`, white: { username: white, result: result[0] }, black: { username: black, result: result[1] }, ...extra });
+async function pretendChess(page, name, games) {
+  await page.context().route("https://api.chess.com/**", (route) => {
+    const u = route.request().url();
+    page.asked = [...(page.asked ?? []), u];
+    if (u.endsWith("/games/archives")) return route.fulfill({ json: { archives: [`https://api.chess.com/pub/player/${name}/games/2026/11`, `https://api.chess.com/pub/player/${name}/games/2026/12`] }, headers: { "Access-Control-Allow-Origin": "*" } });
+    return route.fulfill({ json: { games: u.endsWith("/12") ? games : [] }, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+}
+
+test("joining the community, being found, and leaving it", async () => {
+  const page = await visitor("/me/"), other = await visitor("/community/");
+  await signIn(page, "joiner");
+  const tick = page.getByLabel("Show me in the community");
+  assert.ok(await tick.isDisabled());
+  await page.getByText("Choose a username first.").waitFor();
+  await page.getByLabel("Username", { exact: true }).fill("joiner_1");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await page.getByRole("button", { name: /^Choose your primary opening as White/ }).click();
+  await page.getByLabel("Opening", { exact: true }).selectOption({ label: "Vienna Game" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator(".slot-name", { hasText: "Vienna Game" }).waitFor();
+  await tick.check();
+  await page.getByText("You're in the community now.").waitFor();
+  await other.getByLabel("Search by username or opening").fill("vienna");
+  await other.locator(".person", { hasText: "joiner_1" }).waitFor();
+  assert.ok(other.url().endsWith("?q=vienna"), other.url());
+  await other.locator(".person", { hasText: "joiner_1" }).click();
+  await other.getByRole("heading", { name: "joiner_1" }).waitFor();
+  assert.ok(new URL(other.url()).pathname === "/players/joiner_1/");
+  await other.locator(".slot-name", { hasText: "Vienna Game" }).waitFor();
+  assert.equal(await other.getByRole("button", { name: /Change|Choose/ }).count(), 0);
+  await page.getByRole("link", { name: "See your page" }).click();
+  await page.getByText("This is your page, as others see it.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Report this username" }).count(), 0);
+  await page.goto(`${s.site}/openings/vienna-game/`, { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: /^\d+ players? in the community plays? this/ }).click();
+  await page.locator(".person", { hasText: "This is you" }).waitFor();
+  await page.getByRole("button", { name: /Remove this filter/ }).click();
+  await page.waitForFunction(() => !location.search);
+  await page.goto(`${s.site}/me/`);
+  await tick.uncheck();
+  await page.getByText("You're private again.").waitFor();
+  await other.reload();
+  await other.getByRole("heading", { name: "No one by that name" }).waitFor();
+  assert.deepEqual([...page.errors, ...other.errors], []);
+});
+
+test("searching: nothing found, clearing, and the address going back and forth", async () => {
+  const page = await visitor("/community/?q=zzzz&rating=1600-");
+  await page.getByRole("heading", { name: "Nobody here fits that." }).waitFor();
+  assert.equal(await page.locator("[data-rating]").inputValue(), "1600-");
+  await page.getByRole("button", { name: "Clear the search" }).click();
+  await page.waitForFunction(() => !location.search);
+  assert.equal(await page.locator("[data-q]").inputValue(), "");
+  assert.deepEqual(page.errors, []);
+});
+
+test("reporting a username", async () => {
+  const them = await visitor("/me/"), page = await visitor("/players/rude_name/");
+  await signIn(them, "rudeone");
+  await them.getByLabel("Username", { exact: true }).fill("rude_name");
+  await them.getByRole("button", { name: "Save name" }).click();
+  await them.getByLabel("Show me in the community").check();
+  await them.getByText("You're in the community now.").waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Report this username" }).click();
+  await page.getByRole("heading", { name: "Report a username" }).waitFor();
+  await fillIn(page, "reporter");
+  await page.waitForURL(/players\/rude_name\/$/);
+  await page.getByRole("button", { name: "Report this username" }).click();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await page.getByText("Choose what's wrong first.").waitFor();
+  await page.getByLabel("It's rude or hateful").check();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await page.getByText("Thanks, your report is in.").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("linking Chess.com shows what recent games opened with", async () => {
+  const page = await visitor("/me/", { permissions: ["clipboard-read", "clipboard-write"] });
+  s.chess.knightly = { name: "Knightly", id: 9001, location: "", stats: { chess_rapid: { last: { rating: 912 } } } };
+  await pretendChess(page, "knightly", [
+    GAME("e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6", "Knightly", "x", ["win", "resigned"]),
+    GAME("e4 e5 Nf3 Nc6 Bc4 Nf6 h4 h5", "Knightly", "x", ["agreed", "agreed"]),
+    GAME("e4 c5 Nf3 d6 d4 cxd4", "Knightly", "x", ["checkmated", "win"]),
+    GAME("e4 c6 d4 d5", "x", "knightly", ["timeout", "win"]),
+    GAME("d4 Nf6 c4 g6 Nc3 Bg7", "x", "knightly", ["win", "resigned"]),
+    GAME("e4 e5", "Knightly", "x", ["win", "resigned"], { rules: "chess960" }),
+  ]);
+  await signIn(page, "linkme");
+  await page.getByLabel("Chess.com username").fill("no-such");
+  await page.getByRole("button", { name: "Link it" }).click();
+  await page.getByText("Chess.com has no player with that username.").waitFor();
+  await page.getByLabel("Chess.com username").fill("knightly");
+  await page.getByRole("button", { name: "Link it" }).click();
+  const code = await page.locator(".code").innerText();
+  await page.getByRole("button", { name: "Copy the code" }).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await page.getByText("It isn't there yet.").waitFor();
+  assert.equal(page.asked, undefined, "nothing is asked of Chess.com by the browser before linking");
+  s.chess.knightly.location = code;
+  await page.reload();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await page.getByText("Your last 5 games as Knightly").waitFor();
+  const cols = await page.locator("[data-games-list] .job").evaluateAll((all) => all.map((c) => [...c.querySelectorAll(".tallies li")].map((l) => [l.querySelector("a").textContent, l.querySelector("span").textContent])));
+  assert.deepEqual(cols[0], [["Italian Game", "2 games: won 1, drew 1, lost 0"], ["Sicilian Defense", "1 game: won 0, drew 0, lost 1"]]);
+  assert.deepEqual(cols[1], [["Caro-Kann Defense", "1 game: won 1, drew 0, lost 0"]]);
+  assert.deepEqual(cols[2], [["King's Indian Defense", "1 game: won 0, drew 0, lost 1"]]);
+  await page.getByRole("button", { name: "Make the Italian Game your primary opening as White" }).click();
+  await page.getByText("You chose the Italian Game. 2 of your 3 games got there.").waitFor();
+  await page.locator('[data-slot="white1"] .slot-name', { hasText: "Italian Game" }).waitFor();
+  await page.getByRole("button", { name: "Unlink Knightly" }).click();
+  await page.getByLabel("Chess.com username").waitFor();
+  assert.ok(await page.locator("[data-games]").isHidden());
+  assert.deepEqual(page.errors, []);
+});
+
+test("the header and the community fit the narrowest phones", async () => {
+  for (const [width, height] of [[320, 568], [360, 640], [375, 667]]) {
+    const page = await visitor("/community/", { viewport: { width, height } });
+    await page.locator(".people > li, .none:visible").first().waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const links = await page.locator(".site-head nav a").evaluateAll((all) => all.map((a) => { const b = a.getBoundingClientRect(); return [b.left, b.right, b.height]; }));
+    assert.equal(links.length, 5);
+    for (const [i, [left, right, tall]] of links.entries()) assert.ok(right <= width && tall >= 44 && (!i || left >= links[i - 1][1]), `${width}: ${links}`);
+    await page.context().close();
+  }
+});
