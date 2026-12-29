@@ -1,11 +1,17 @@
 // The account server, end to end. Needs a build first: npm run build
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { startServer } from "./server.mjs";
 
 let s;
 before(async () => { s = await startServer(8810); });
 after(() => s?.stop());
+
+/** Stands in for the slow key the browser makes. */
+const key = (password) => createHash("sha256").update(password).digest("base64url");
+const mailTo = async (to, n = 1) => { for (let i = 0; i < 40; i++) { const all = s.mail(to); if (all.length >= n) return all; await new Promise((r) => setTimeout(r, 100)); } return s.mail(to); };
+const codeIn = (mail) => mail.match(/#reset=([\w-]+)\./)[1];
 
 /** A tiny browser: keeps cookies and follows the sign-in redirects. */
 let visitors = 0;
@@ -27,29 +33,36 @@ function visitor() {
   };
   return Object.assign(self, {
     jar, go, send, me,
-    async signIn(who, provider = "lichess", next = "/me/") {
-      s.people.next = who;
-      const start = await go(`/api/auth/${provider}?next=${encodeURIComponent(next)}`);
-      return follow(start.headers.get("location"));
+    /** Joins, or signs in if the address already has an account. */
+    async signIn(who, password = "correct horse") {
+      const entry = { email: `${who}@example.com`, key: key(password) };
+      let res = await send("POST", "/api/auth/join", entry);
+      if (res.status === 409) res = await send("POST", "/api/auth/enter", entry);
+      self.id = (await me()).user?.id ?? "";
+      return res.status;
     },
-    async link(who, provider) {
+    async google(who, next = "/me/") {
       s.people.next = who;
-      const res = await send("POST", "/api/auth/link", { provider });
+      return follow((await go(`/api/auth/google?next=${encodeURIComponent(next)}`)).headers.get("location"));
+    },
+    async addGoogle(who) {
+      s.people.next = who;
+      const res = await send("POST", "/api/auth/link");
       return res.ok ? follow((await res.json()).to) : res.status;
     },
   });
 }
 const line = (over = {}) => ({ slug: "italian-game", side: "w", moves: "e4_e5_Nf3_Nc6_Bc4", name: "Italian Game", box: 0, due: 1000, misses: 0, at: 1000, ...over });
 
-test("signing in, coming back, and signing out", async () => {
+test("joining, coming back, and signing out", async () => {
   const a = visitor();
-  assert.deepEqual(await a.me(), { providers: ["google", "lichess"], user: null });
-  assert.equal(await a.signIn("alice", "lichess", "/openings/italian-game/?m=e4_e5"), "/openings/italian-game/?m=e4_e5&welcome=");
-  assert.equal(s.people.revoked, 1, "the Lichess key is handed back");
+  assert.deepEqual(await a.me(), { google: true, resets: true, user: null });
+  assert.equal(await a.signIn("alice"), 200);
   await a.send("PUT", "/api/me/name", { name: "alice_plays" });
   const again = visitor();
-  await again.signIn("alice");
-  assert.equal((await again.me()).user.name, "alice_plays");
+  assert.equal((await again.send("POST", "/api/auth/enter", { email: "  ALICE@example.com ", key: key("correct horse") })).status, 200, "capitals and spaces don't matter");
+  const { user } = await again.me();
+  assert.deepEqual([user.name, user.email, user.google], ["alice_plays", "alice@example.com", false]);
   assert.equal((await a.send("POST", "/api/signout")).status, 200);
   assert.equal((await a.me()).user, null);
   assert.equal((await a.send("POST", "/api/signout")).status, 200, "signing out twice is fine");
@@ -57,41 +70,121 @@ test("signing in, coming back, and signing out", async () => {
   assert.equal((await again.me()).user.name, "alice_plays", "other devices stay signed in");
 });
 
-test("a sign-in can't be forged, replayed or sent to another site", async () => {
+test("wrong details, bad details, taken addresses and too many guesses", async () => {
+  const a = visitor(), b = visitor();
+  await a.signIn("walt");
+  const says = async (path, data, headers) => { const r = await b.send("POST", `/api/auth/${path}`, data, headers); return [r.status, (await r.json()).error]; };
+  const wrong = await says("enter", { email: "walt@example.com", key: key("nope") });
+  assert.equal(wrong[0], 400);
+  assert.deepEqual(await says("enter", { email: "nobody@example.com", key: key("nope") }), wrong, "the same answer whether or not the address is known");
+  assert.equal((await says("join", { email: "Walt@example.com", key: key("mine now") }))[0], 409);
+  for (const email of ["", "x", "a@b", "a b@example.com", "<x@example.com>", "a@example.com, b@example.com", "a\nBcc:b@example.com", "a@exa\nmple.com", 5, null, `${"a".repeat(250)}@example.com`]) assert.equal((await says("join", { email, key: key("x") }))[0], 400, String(email));
+  for (const k of ["", "short", "plain password sent by mistake", null, "a".repeat(44)]) assert.equal((await says("join", { email: "keys@example.com", key: k }))[0], 400, String(k));
+  for (const path of ["join", "enter", "forgot", "reset"]) assert.equal((await says(path, { email: "walt@example.com", key: key("correct horse") }, { Origin: "https://evil.example" }))[0], 403, path);
+  assert.equal((await b.me()).user, null);
+  const guesses = await Promise.all(Array.from({ length: 30 }, (_, i) => visitor().send("POST", "/api/auth/enter", { email: "walt@example.com", key: key(`guess ${i}`) }).then((r) => r.status)));
+  assert.ok(guesses.includes(429), "guessing at one account is slowed down, from any number of addresses");
+  assert.equal(await visitor().signIn("someone-else"), 200, "nobody else is held up");
+});
+
+test("changing the email or password needs the current one, and signs other devices out", async () => {
+  const a = visitor(), other = visitor(), thief = visitor();
+  await a.signIn("mover"); await other.signIn("mover"); await thief.signIn("holder");
+  const put = (who, data) => who.send("PUT", "/api/auth/password", data).then((r) => r.status);
+  assert.equal(await put(a, { email: "mover@example.com", key: key("new words here") }), 400);
+  assert.equal(await put(a, { email: "mover@example.com", key: key("new words here"), current: key("wrong") }), 400);
+  assert.equal(await put(a, { email: "holder@example.com", key: key("x"), current: key("correct horse") }), 409);
+  assert.ok((await other.me()).user, "a refused change signs nobody out");
+  assert.equal(await put(a, { email: "Moved@example.com", key: key("new words here"), current: key("correct horse") }), 200);
+  assert.equal((await a.me()).user.email, "moved@example.com");
+  assert.equal((await other.me()).user, null);
+  assert.equal((await visitor().send("POST", "/api/auth/enter", { email: "mover@example.com", key: key("correct horse") })).status, 400);
+  assert.equal(await visitor().signIn("moved", "new words here"), 200);
+});
+
+test("a reset link works once, for the right address, and signs every device out", async () => {
+  const a = visitor(), b = visitor();
+  await a.signIn("forgetful");
+  assert.equal((await b.send("POST", "/api/auth/forgot", { email: "unknown@example.com" })).status, 200, "never says who has an account");
+  assert.equal((await b.send("POST", "/api/auth/forgot", { email: "Forgetful@example.com" })).status, 200);
+  assert.equal((await b.send("POST", "/api/auth/forgot", { email: "forgetful@example.com" })).status, 200);
+  const mail = await mailTo("forgetful@example.com"), code = codeIn(mail[0]);
+  assert.ok(mail[0].includes(`${s.site}/me/#reset=`));
+  const put = (data) => b.send("POST", "/api/auth/reset", { email: "forgetful@example.com", key: key("a fresh start"), code, ...data }).then((r) => r.status);
+  assert.equal(await put({ code: "guess" }), 400);
+  assert.equal(await put({ code: undefined }), 400);
+  assert.equal(await put({ email: "alice@example.com" }), 400);
+  assert.equal(await put({ key: "" }), 400);
+  assert.equal(await put({}), 200);
+  assert.equal((await b.me()).user.id, a.id);
+  assert.equal((await a.me()).user, null);
+  assert.equal(await put({}), 400, "only once");
+  assert.equal((await visitor().send("POST", "/api/auth/enter", { email: "forgetful@example.com", key: key("correct horse") })).status, 400);
+  assert.equal(s.mail("forgetful@example.com").length, 1, "asking twice sends one email");
+  assert.equal(s.mail("unknown@example.com").length, 0);
+});
+
+test("changing the password cancels a reset link that's still out", async () => {
   const a = visitor();
-  assert.equal((await a.go("/api/auth/lichess/callback?code=x&state=y")).headers.get("location"), "/me/?problem=expired");
+  await a.signIn("canceller");
+  await a.send("POST", "/api/auth/forgot", { email: "canceller@example.com" });
+  const code = codeIn((await mailTo("canceller@example.com"))[0]);
+  await a.send("PUT", "/api/auth/password", { email: "canceller@example.com", key: key("changed by me"), current: key("correct horse") });
+  assert.equal((await visitor().send("POST", "/api/auth/reset", { email: "canceller@example.com", key: key("x"), code })).status, 400);
+});
+
+test("someone who joined with your address first is locked out when you prove it's yours", async () => {
+  const squatter = visitor(), owner = visitor();
+  await squatter.signIn("victim");
+  await squatter.addGoogle("squatter-g");
+  await owner.send("POST", "/api/auth/forgot", { email: "victim@example.com" });
+  const code = codeIn((await mailTo("victim@example.com"))[0]);
+  const res = await owner.send("POST", "/api/auth/reset", { email: "victim@example.com", key: key("really mine"), code });
+  assert.deepEqual(await res.json(), { ok: true, dropped: true });
+  assert.equal((await squatter.me()).user, null);
+  const back = visitor();
+  await back.google("squatter-g");
+  assert.notEqual(back.id, squatter.id, "their Google sign-in no longer opens it");
+});
+
+test("a Google sign-in can't be forged, replayed or sent to another site", async () => {
+  const a = visitor();
+  assert.equal((await a.go("/api/auth/google/callback?code=x&state=y")).headers.get("location"), "/me/?problem=expired");
   s.people.next = "mallory";
-  const start = await a.go("/api/auth/lichess");
+  const start = await a.go("/api/auth/google");
   const back = await fetch(start.headers.get("location"), { redirect: "manual" });
   const victim = visitor();
   assert.equal((await victim.go(back.headers.get("location"))).headers.get("location"), "/me/?problem=expired");
   assert.equal((await victim.me()).user, null);
-  for (const next of ["https://evil.example/", "//evil.example/", "/\\evil.example", "javascript:alert(1)", "/.//evil.example/a", "/.//x//evil.example/a", "/x/..//evil.example"]) assert.equal(await visitor().signIn("alice", "lichess", next), "/me/?welcome=", next);
-  assert.equal(await visitor().signIn(null), "/me/?problem=cancelled");
+  assert.equal(await visitor().google("gail", "/openings/italian-game/?m=e4_e5"), "/openings/italian-game/?m=e4_e5&welcome=");
+  for (const next of ["https://evil.example/", "//evil.example/", "/\\evil.example", "javascript:alert(1)", "/.//evil.example/a", "/.//x//evil.example/a", "/x/..//evil.example"]) assert.equal(await visitor().google("gail", next), "/me/?welcome=", next);
+  assert.equal(await visitor().google(null), "/me/?problem=cancelled");
   s.people.badNonce = true;
-  assert.equal(await visitor().signIn("gail", "google"), "/me/?problem=failed");
+  assert.equal(await visitor().google("gail"), "/me/?problem=failed");
   s.people.badNonce = false;
+  assert.equal((await a.go("/api/auth/lichess")).status, 401, "Lichess is gone");
 });
 
 test("two ways in reach one account, and nobody can take another's", async () => {
-  const a = visitor();
+  const a = visitor(), b = visitor(), elsewhere = visitor(), c = visitor();
   await a.signIn("bob");
-  assert.equal(await a.link("bob@g", "google"), "/me/");
-  assert.deepEqual((await a.me()).user.logins, ["google", "lichess"]);
-  const b = visitor();
+  assert.equal((await a.send("DELETE", "/api/auth/password")).status, 400, "the only way in stays");
+  assert.equal(await a.addGoogle("bob@g"), "/me/");
+  assert.equal((await a.me()).user.google, true);
+  assert.equal(await a.addGoogle("other"), 409, "one of each");
   await b.signIn("carol");
-  assert.equal(await b.link("bob@g", "google"), "/me/?problem=taken");
-  assert.deepEqual((await b.me()).user.logins, ["lichess"]);
-  assert.equal(await a.link("other", "google"), 409, "one of each");
-  const elsewhere = visitor();
-  await elsewhere.signIn("bob");
+  assert.equal(await b.addGoogle("bob@g"), "/me/?problem=taken");
+  assert.equal((await b.me()).user.google, false);
+  await elsewhere.google("bob@g");
   assert.equal(elsewhere.id, a.id);
-  assert.equal((await a.send("DELETE", "/api/auth/link", { provider: "lichess" })).status, 200);
+  assert.equal((await a.send("DELETE", "/api/auth/password")).status, 200);
   assert.equal((await elsewhere.me()).user, null, "a device that may have used it is signed out");
-  assert.ok((await a.me()).user, "this one isn't");
-  assert.equal((await a.send("DELETE", "/api/auth/link", { provider: "google" })).status, 400, "the last way in stays");
-  const c = visitor();
-  await c.signIn("bob@g", "google");
+  assert.equal((await a.me()).user.email, null);
+  assert.equal((await a.send("DELETE", "/api/auth/link")).status, 400, "the last way in stays");
+  assert.equal((await a.send("PUT", "/api/auth/password", { email: "carol@example.com", key: key("x") })).status, 409);
+  assert.equal((await a.send("PUT", "/api/auth/password", { email: "bob2@example.com", key: key("second try") })).status, 200, "a Google account can add a password");
+  assert.equal((await a.send("DELETE", "/api/auth/link")).status, 200);
+  await c.signIn("bob2", "second try");
   assert.equal(c.id, a.id);
 });
 
@@ -99,17 +192,18 @@ test("signing in while someone else is signed in switches account and never join
   const a = visitor();
   await a.signIn("first");
   const first = a.id, old = a.jar.get("__Host-sib");
-  await a.signIn("second", "google");
+  await a.google("second");
   assert.notEqual(a.id, first);
-  assert.deepEqual((await a.me()).user.logins, ["google"]);
+  assert.equal((await a.me()).user.email, null);
   const ghost = visitor();
   ghost.jar.set("__Host-sib", old);
   assert.equal((await ghost.me()).user, null, "the earlier sign-in here has ended");
   // Asked for by one account, finished after another has signed in.
-  s.people.next = "joiner";
-  const { to } = await (await a.send("POST", "/api/auth/link", { provider: "lichess" })).json();
-  const flow = a.jar.get("__Host-sib-flow");
   await a.signIn("first");
+  s.people.next = "joiner";
+  const { to } = await (await a.send("POST", "/api/auth/link")).json();
+  const flow = a.jar.get("__Host-sib-flow");
+  await a.signIn("third");
   a.jar.set("__Host-sib-flow", flow);
   const back = await fetch(to, { redirect: "manual" });
   assert.equal((await a.go(back.headers.get("location"))).headers.get("location"), "/me/?problem=expired");
@@ -118,7 +212,7 @@ test("signing in while someone else is signed in switches account and never join
 test("a page showing another account can't change this one", async () => {
   const a = visitor(), b = visitor();
   await a.signIn("stale-a"); await b.signIn("stale-b");
-  for (const id of [a.id, ""]) for (const [m, p] of [["DELETE", "/api/me"], ["PUT", "/api/me/name"], ["PUT", "/api/saved"], ["PUT", "/api/practice"], ["POST", "/api/auth/link"], ["POST", "/api/signout"]]) assert.equal((await b.send(m, p, {}, { "X-Account": id })).status, 409, `${m} ${p}`);
+  for (const id of [a.id, ""]) for (const [m, p] of [["DELETE", "/api/me"], ["PUT", "/api/me/name"], ["PUT", "/api/saved"], ["PUT", "/api/practice"], ["POST", "/api/auth/link"], ["PUT", "/api/auth/password"], ["POST", "/api/signout"]]) assert.equal((await b.send(m, p, {}, { "X-Account": id })).status, 409, `${m} ${p}`);
   assert.equal((await b.me()).user.id, b.id);
 });
 
@@ -202,7 +296,7 @@ test("only the owner, from our own pages, can read or change an account", async 
   assert.equal((await b.me()).saved.length, 0);
   await b.send("PUT", "/api/saved", { slug: "ruy-lopez", on: false });
   assert.equal((await a.me()).saved.length, 1);
-  for (const [m, p] of [["PUT", "/api/me/name"], ["PUT", "/api/playing"], ["PUT", "/api/saved"], ["PUT", "/api/practice"], ["DELETE", "/api/practice"], ["DELETE", "/api/me"], ["GET", "/api/me/export"]]) {
+  for (const [m, p] of [["PUT", "/api/me/name"], ["PUT", "/api/playing"], ["PUT", "/api/saved"], ["PUT", "/api/practice"], ["DELETE", "/api/practice"], ["DELETE", "/api/me"], ["PUT", "/api/auth/password"], ["DELETE", "/api/auth/password"], ["GET", "/api/me/export"]]) {
     assert.equal((await (m === "GET" ? out.go(p) : out.send(m, p, {}))).status, 401, `${m} ${p} signed out`);
     if (m !== "GET") for (const Origin of ["https://evil.example", "null"]) assert.equal((await a.send(m, p, {}, { Origin })).status, 403, `${m} ${p} from ${Origin}`);
   }
@@ -220,7 +314,8 @@ test("export has everything, and delete leaves nothing", async () => {
   const file = await a.go("/api/me/export"), data = await file.json();
   assert.match(file.headers.get("content-disposition"), /attachment/);
   assert.deepEqual([data.user.name, data.playing.length, data.saved.length, data.practice.length], ["judy", 1, 1, 1]);
-  assert.deepEqual(data.logins, [{ provider: "lichess", subject: "judy" }], "including the id we were given");
+  assert.equal(data.email, "judy@example.com");
+  assert.doesNotMatch(JSON.stringify(data), /salt|hash/);
   assert.equal((await a.send("DELETE", "/api/me")).status, 200);
   assert.equal((await second.me()).user, null, "every device is signed out");
   await a.signIn("judy");
@@ -236,6 +331,6 @@ test("pages are still served as files, and too many changes are slowed down", as
   await a.signIn("ken");
   const codes = await Promise.all(Array.from({ length: 80 }, () => a.send("PUT", "/api/saved", { slug: "ruy-lopez", on: true }).then((r) => r.status)));
   assert.ok(codes.includes(429));
-  const tries = await Promise.all(Array.from({ length: 130 }, () => a.go("/api/auth/lichess").then((r) => r.headers.get("location"))));
-  assert.ok(tries.includes("/me/?problem=busy") && tries.some((t) => t.includes("/oauth")));
+  const tries = await Promise.all(Array.from({ length: 130 }, () => a.go("/api/auth/google").then((r) => r.headers.get("location"))));
+  assert.ok(tries.includes("/me/?problem=busy") && tries.some((t) => t.includes("/google?")));
 });

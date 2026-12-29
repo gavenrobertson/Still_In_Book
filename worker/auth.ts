@@ -1,4 +1,4 @@
-// Sign-in with Google or Lichess. We keep the provider's id for the person and nothing else.
+// Sessions, and sign-in with Google. We keep Google's id for the person and nothing else from there. Passwords are in password.ts.
 import { cookie, json, Problem, random, sha256, type Env, type User } from "./env";
 
 const SESSION = "__Host-sib", FLOW = "__Host-sib-flow";
@@ -17,11 +17,7 @@ export function forgetCookies(res: Response) {
   return res;
 }
 
-export type Provider = "google" | "lichess";
-export const providers = (env: Env): Provider[] => (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? ["google", "lichess"] : ["lichess"]);
-
-const lichess = (env: Env) => env.LICHESS_URL ?? "https://lichess.org";
-const AGENT = { "User-Agent": "still-in-book (website sign-in)" };
+export const googleReady = (env: Env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
 /** Only paths on this site, so a sign-in link can't be used to send people elsewhere. */
 function safeNext(next: string | null, origin: string) {
@@ -33,40 +29,52 @@ function safeNext(next: string | null, origin: string) {
   return "/me/";
 }
 
-interface Flow { provider: string; state: string; verifier: string; next: string; /** The account a second way in is being added to. */ link?: string }
+interface Flow { state: string; verifier: string; next: string; /** The account Google is being added to. */ link?: string }
 
 /** Where to send someone to sign in, and the cookie that ties the answer to this browser. */
-async function plan(req: Request, env: Env, provider: Provider, next: string, link?: string) {
-  const here = new URL(req.url);
-  if (!providers(env).includes(provider)) throw new Problem(404, "That way of signing in isn't set up.");
+async function plan(req: Request, env: Env, next: string, link?: string) {
+  if (!googleReady(env)) throw new Problem(404, "Google sign-in isn't set up.");
   const state = random(16), verifier = random(48);
-  const flow = btoa(JSON.stringify({ provider, state, verifier, next, link } satisfies Flow));
+  const flow = btoa(JSON.stringify({ state, verifier, next, link } satisfies Flow));
   const q = new URLSearchParams({
     response_type: "code", state, code_challenge_method: "S256", code_challenge: await sha256(verifier),
-    redirect_uri: `${here.origin}/api/auth/${provider}/callback`,
-    client_id: provider === "google" ? env.GOOGLE_CLIENT_ID! : here.host,
+    redirect_uri: `${new URL(req.url).origin}/api/auth/google/callback`, client_id: env.GOOGLE_CLIENT_ID!,
     // "openid" alone gives an id number: no email address and no real name.
-    ...(provider === "google" ? { scope: "openid", nonce: state, prompt: "select_account" } : {}),
+    scope: "openid", nonce: state, prompt: "select_account",
   });
-  const to = provider === "google" ? env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth" : `${lichess(env)}/oauth`;
-  return { to: `${to}?${q}`, cookie: set(FLOW, encodeURIComponent(flow), 600) };
+  return { to: `${env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth"}?${q}`, cookie: set(FLOW, encodeURIComponent(flow), 600) };
 }
-export async function begin(req: Request, env: Env, provider: Provider) {
-  const here = new URL(req.url), { to, cookie } = await plan(req, env, provider, safeNext(here.searchParams.get("next"), here.origin));
+export async function begin(req: Request, env: Env) {
+  const here = new URL(req.url), { to, cookie } = await plan(req, env, safeNext(here.searchParams.get("next"), here.origin));
   return new Response(null, { status: 302, headers: { Location: to, "Set-Cookie": cookie, "Cache-Control": "no-store" } });
 }
-/** Adding a second way in is asked for from the Me page. Signing in never does it by itself. */
-export async function beginLink(req: Request, env: Env, user: User, provider: Provider) {
-  if (await env.DB.prepare("SELECT 1 FROM identities WHERE user_id = ? AND provider = ?").bind(user.id, provider).first()) throw new Problem(409, "That's already one of your ways to sign in.");
-  const { to, cookie } = await plan(req, env, provider, "/me/", user.id);
+/** Adding Google is asked for from the Me page. Signing in never does it by itself. */
+export async function beginLink(req: Request, env: Env, user: User) {
+  if (await env.DB.prepare("SELECT 1 FROM identities WHERE user_id = ?").bind(user.id).first()) throw new Problem(409, "Google is already one of your ways to sign in.");
+  const { to, cookie } = await plan(req, env, "/me/", user.id);
   return json({ to }, 200, { "Set-Cookie": cookie });
 }
 /** One way in always has to stay. Other devices are signed out, since they may have used the one being removed. */
-export async function unlink(req: Request, env: Env, user: User, provider: Provider) {
-  const { meta } = await env.DB.prepare("DELETE FROM identities WHERE user_id = ?1 AND provider = ?2 AND EXISTS (SELECT 1 FROM identities WHERE user_id = ?1 AND provider <> ?2)").bind(user.id, provider).run();
+export async function unlink(req: Request, env: Env, user: User, way: "google" | "email") {
+  const [from, other] = way === "google" ? ["identities", "passwords"] : ["passwords", "identities"];
+  const { meta } = await env.DB.prepare(`DELETE FROM ${from} WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM ${other} WHERE user_id = ?1)`).bind(user.id).run();
   if (!meta.changes) throw new Problem(400, "That's your only way to sign in, so it has to stay.");
-  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND hash <> ?").bind(user.id, await sha256(cookie(req, SESSION)!)).run();
+  await env.DB.batch([endOthers(env, user.id, await sessionHash(req)), env.DB.prepare("DELETE FROM resets WHERE user_id = ?").bind(user.id)]);
   return json({ ok: true });
+}
+
+export const sessionHash = async (req: Request) => sha256(cookie(req, SESSION) ?? "");
+/** Signs out every device but the one whose session is named. */
+export const endOthers = (env: Env, id: string, but = "") => env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND hash <> ?").bind(id, but);
+/** Signs this browser in, and whoever was signed in here before out. Returns the cookies to set. */
+export async function startSession(req: Request, env: Env, id: string) {
+  const token = random(), now = Math.floor(Date.now() / 1000);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(await sessionHash(req)),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires < ?").bind(id, now),
+    env.DB.prepare("INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)").bind(await sha256(token), id, now + DAYS * DAY),
+  ]);
+  return [set(SESSION, token, DAYS * DAY), who(id)];
 }
 
 export const backTo = (path: string, cookies: string[] = []) => {
@@ -75,25 +83,25 @@ export const backTo = (path: string, cookies: string[] = []) => {
   return new Response(null, { status: 302, headers });
 };
 
-export async function finish(req: Request, env: Env, provider: Provider) {
+export async function finish(req: Request, env: Env) {
   const here = new URL(req.url), leave = backTo;
   let flow: Flow;
   try { flow = JSON.parse(atob(decodeURIComponent(cookie(req, FLOW) ?? ""))); } catch { return leave("/me/?problem=expired"); }
-  if (flow.provider !== provider || !flow.state || flow.state !== here.searchParams.get("state")) return leave("/me/?problem=expired");
+  if (!flow.state || flow.state !== here.searchParams.get("state")) return leave("/me/?problem=expired");
   const code = here.searchParams.get("code");
   if (!code) return leave("/me/?problem=cancelled");
 
   let subject: string;
-  try { subject = await (provider === "google" ? askGoogle : askLichess)(env, code, flow, `${here.origin}/api/auth/${provider}/callback`, here.host); }
-  catch (e) { console.error("sign-in failed", provider, (e as Error).message); return leave("/me/?problem=failed"); }
+  try { subject = await askGoogle(env, code, flow, `${here.origin}/api/auth/google/callback`); }
+  catch (e) { console.error("sign-in failed", (e as Error).message); return leave("/me/?problem=failed"); }
 
   const now = Math.floor(Date.now() / 1000);
-  const known = await env.DB.prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?").bind(provider, subject).first<{ user_id: string }>();
+  const known = await env.DB.prepare("SELECT user_id FROM identities WHERE provider = 'google' AND subject = ?").bind(subject).first<{ user_id: string }>();
   const current = await userFor(req, env);
   if (flow.link) {
     if (current?.id !== flow.link) return leave("/me/?problem=expired");
     if (known && known.user_id !== current.id) return leave("/me/?problem=taken");
-    if (!known) await env.DB.prepare("INSERT OR IGNORE INTO identities (provider, subject, user_id) VALUES (?, ?, ?)").bind(provider, subject, current.id).run();
+    if (!known) await env.DB.prepare("INSERT INTO identities (provider, subject, user_id) SELECT 'google', ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM identities WHERE user_id = ?2 OR subject = ?1)").bind(subject, current.id).run();
     return leave("/me/");
   }
   let id = known?.user_id;
@@ -102,25 +110,18 @@ export async function finish(req: Request, env: Env, provider: Provider) {
     try {
       await env.DB.batch([
         env.DB.prepare("INSERT INTO users (id, created) VALUES (?, ?)").bind(id, now),
-        env.DB.prepare("INSERT INTO identities (provider, subject, user_id) VALUES (?, ?, ?)").bind(provider, subject, id),
+        env.DB.prepare("INSERT INTO identities (provider, subject, user_id) VALUES ('google', ?, ?)").bind(subject, id),
       ]);
     } catch (e) {
       // Two tabs finishing at once: the other one made the account.
-      const other = await env.DB.prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?").bind(provider, subject).first<{ user_id: string }>();
+      const other = await env.DB.prepare("SELECT user_id FROM identities WHERE provider = 'google' AND subject = ?").bind(subject).first<{ user_id: string }>();
       if (!other) throw e;
       id = other.user_id;
     }
   }
-  const token = random(), before = cookie(req, SESSION);
-  await env.DB.batch([
-    // Whoever was signed in here before is signed out here.
-    env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(before ? await sha256(before) : ""),
-    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires < ?").bind(id, now),
-    env.DB.prepare("INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)").bind(await sha256(token), id, now + DAYS * DAY),
-  ]);
   const to = new URL(here.origin + safeNext(flow.next, here.origin));
   to.searchParams.set("welcome", "");
-  return leave(to.pathname + to.search, [set(SESSION, token, DAYS * DAY), who(id)]);
+  return leave(to.pathname + to.search, await startSession(req, env, id));
 }
 
 async function askGoogle(env: Env, code: string, flow: { state: string; verifier: string }, redirect: string) {
@@ -134,23 +135,6 @@ async function askGoogle(env: Env, code: string, flow: { state: string; verifier
   const claims = JSON.parse(atob(id_token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/"))) as { iss: string; aud: string; sub: string; exp: number; nonce: string };
   if (!["https://accounts.google.com", "accounts.google.com"].includes(claims.iss) || claims.aud !== env.GOOGLE_CLIENT_ID || claims.nonce !== flow.state || claims.exp * 1000 < Date.now() || !claims.sub) throw new Error("token contents");
   return claims.sub;
-}
-
-async function askLichess(env: Env, code: string, flow: { verifier: string }, redirect: string, client: string) {
-  const res = await fetch(`${lichess(env)}/api/token`, {
-    method: "POST", headers: AGENT,
-    body: new URLSearchParams({ grant_type: "authorization_code", code, code_verifier: flow.verifier, redirect_uri: redirect, client_id: client }),
-  });
-  if (!res.ok) throw new Error(`token ${res.status}`);
-  const { access_token } = await res.json<{ access_token: string }>();
-  const headers = { ...AGENT, Authorization: `Bearer ${access_token}` };
-  const who = await fetch(`${lichess(env)}/api/account`, { headers });
-  if (!who.ok) throw new Error(`account ${who.status}`);
-  const { id } = await who.json<{ id: string }>();
-  // We only needed to know who it is, so the key goes straight back.
-  await fetch(`${lichess(env)}/api/token`, { method: "DELETE", headers }).catch(() => {});
-  if (!id) throw new Error("no account id");
-  return id;
 }
 
 export async function userFor(req: Request, env: Env): Promise<User | null> {

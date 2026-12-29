@@ -1,4 +1,3 @@
--- No email addresses, passwords or provider tokens are stored anywhere.
 CREATE TABLE users (
   id      TEXT PRIMARY KEY,
   name    TEXT UNIQUE COLLATE NOCASE,          -- chosen by the player; empty until then

@@ -1,5 +1,6 @@
 // Save and "I play this" on an opening page.
-import { api, arrive, askToSignIn, dialog, JOB_HELP, JOBS, me, onSwitch, para, RANKS, recallThen, remember, signedIn, type Account, type Job, type Playing } from "../lib/account";
+import { api, arrive, dialog, JOB_HELP, JOBS, me, onSwitch, para, RANKS, recallThen, remember, signedIn, type Account, type Job, type Playing } from "../lib/account";
+import { askToSignIn } from "../lib/signin";
 import { adopt } from "../lib/progress";
 import { movesParam } from "../lib/text";
 

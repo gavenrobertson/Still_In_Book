@@ -1,5 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--header); }
+/* The footer's colour carries on below it on short pages. */
+html { background: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding-top: var(--header); }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: 400 var(--text-m)/1.6 var(--font-body);

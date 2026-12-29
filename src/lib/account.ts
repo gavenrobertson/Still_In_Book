@@ -3,20 +3,19 @@ import type { Side } from "./types";
 import { url } from "./text";
 
 export type Job = "white" | "e4" | "d4";
-export type Provider = "google" | "lichess";
 export interface Playing { job: Job; rank: 1 | 2; slug: string; opening: string }
 export interface SavedOpening { slug: string; moves: string; created: number; opening: string }
 export interface PracticeLine { slug: string; side: Side; moves: string; name: string; box: number; due: number; misses: number; at: number }
 export interface Account {
-  providers: Provider[];
-  user: { id: string; name: string | null; listed: boolean; created: number; logins: Provider[] } | null;
+  /** Which ways in are switched on besides email and password. */
+  google: boolean; resets: boolean;
+  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean } | null;
   playing: Playing[]; saved: SavedOpening[]; practice: PracticeLine[];
 }
 
 export const JOBS: Record<Job, string> = { white: "As White", e4: "Against 1.e4", d4: "Against anything else" };
 export const JOB_HELP: Record<Job, string> = { white: "You make the first move.", e4: "White starts with the king's pawn.", d4: "White starts 1.d4, 1.c4 or something rarer." };
 export const RANKS = { 1: "Primary", 2: "Secondary" } as const;
-export const PROVIDERS: Record<Provider, string> = { google: "Google", lichess: "Lichess" };
 const FLAG = "still-in-book:account", THEN = "still-in-book:then";
 
 // Reading `localStorage` itself throws when the browser blocks site data, so it's only touched inside these.
@@ -71,8 +70,6 @@ export const me = (again = false) => {
 /** A file of ours. An error page counts as a failure. */
 export const file = async <T>(path: string): Promise<T> => { const res = await fetch(url(path)); if (!res.ok) throw new Error(`${path} ${res.status}`); return res.json(); };
 
-export const signInLink = (p: Provider, next = location.pathname + location.search) => url(`/api/auth/${p}?next=${encodeURIComponent(next)}`);
-
 // ---- something the visitor pressed before signing in, finished for them when they come back
 export type Then = { do: "save"; slug: string; moves: string } | { do: "play" };
 export const remember = (t: Then) => keep("sessionStorage", THEN, JSON.stringify({ ...t, on: location.pathname }));
@@ -114,27 +111,3 @@ export function dialog(title: string, ...content: (Node | string)[]) {
   return d;
 }
 export function para(text: string, cls = "") { const p = document.createElement("p"); p.className = cls; p.textContent = text; return p; }
-
-const GOOGLE = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
-/** With `link`, the buttons add another way in to this account instead of signing in. */
-export function signInButtons(list: Provider[], next?: string, link?: (p: Provider) => void) {
-  const box = document.createElement("div");
-  box.className = "sign-in";
-  for (const p of list) {
-    const a = document.createElement(link ? "button" : "a");
-    a.className = `btn ${p}`;
-    if (a instanceof HTMLAnchorElement) a.href = signInLink(p, next);
-    else { a.type = "button"; a.addEventListener("click", () => link!(p)); }
-    if (p === "google") a.innerHTML = GOOGLE;
-    a.append(`${link ? "Add" : "Continue with"} ${PROVIDERS[p]}`);
-    box.append(a);
-  }
-  return box;
-}
-export const PROMISE = "Google gives us an account number, Lichess gives us your username there. We never get your email address or password.";
-export async function askToSignIn(title: string, next?: string) {
-  try {
-    const { providers } = await me(true);
-    dialog(title, para("Sign in and it's kept for you on every device. It's free."), signInButtons(providers, next), para(PROMISE, "soft small"));
-  } catch { dialog("Accounts aren't available right now", para("Try again in a minute. Everything else still works.")).querySelector(":scope > .link")!.textContent = "Close"; }
-}

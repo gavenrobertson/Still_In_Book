@@ -1,6 +1,8 @@
-import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, PROMISE, PROVIDERS, RANKS, signedOutHere, signInButtons, type Account, type Job, type Playing, type Provider } from "../lib/account";
+import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedOutHere, type Account, type Job, type Playing } from "../lib/account";
 import { drawDiagram } from "../lib/draw";
 import { offer } from "../lib/offer";
+import { keyFor } from "../lib/password";
+import { addGoogle, box, checkEmail, checkNew, form, resetForm, signInForm } from "../lib/signin";
 import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
 import { moveText, movesParam, url } from "../lib/text";
 import type { Side } from "../lib/types";
@@ -11,9 +13,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") 
 const PROBLEMS: Record<string, string> = {
   expired: "That sign-in took too long or was started in another tab. Try again.",
   cancelled: "You didn't finish signing in. Nothing was changed.",
-  failed: "The other site didn't confirm who you are. Try again in a minute.",
+  failed: "Google didn't confirm who you are. Try again in a minute.",
   busy: "Lots of people are signing in from your network. Wait a minute, then try again.",
-  taken: "That sign-in already belongs to a different account here, so we left both alone.",
+  dropped: "Your new password is saved. We took Google off this account, because this is the first time you've shown the email is yours. You can add it again below.",
+  taken: "That Google account already belongs to a different account here, so we left both alone.",
 };
 let account: Account, openings: Opening[] = [];
 const find = (slug: string) => openings.find((o) => o.slug === slug);
@@ -129,35 +132,68 @@ function practice() {
     : `${lines.length} ${lines.length === 1 ? "line" : "lines"} learned. ${due ? `${due} ${due === 1 ? "is" : "are"} ready to practice now.` : `The next one is due ${when(lines[0].due)}.`}`;
 }
 function who() {
-  const { user, providers } = account;
+  const { user, google } = account;
   greet();
   $("name-form").querySelector("input")!.value = user!.name ?? "";
-  $("logins").replaceChildren(...user!.logins.map((l) => {
-    const li = el("li", "", PROVIDERS[l]);
-    if (user!.logins.length > 1) {
-      const rm = el("button", "link", "Remove");
-      rm.type = "button";
-      rm.setAttribute("aria-label", `Remove ${PROVIDERS[l]} as a way to sign in`);
-      rm.addEventListener("click", () => attempt(async () => { await api("DELETE", "/auth/link", { provider: l }); user!.logins = user!.logins.filter((x) => x !== l); who(); $("add").querySelector("button")?.focus(); }));
-      li.append(rm);
-    }
+  const way = (name: string, detail: string, ...buttons: [text: string, label: string, press: () => void][]) => {
+    const li = el("li"), words = el("span", "way", name);
+    if (detail) words.append(el("span", "soft small", detail));
+    li.append(words, ...buttons.map(([text, label, press]) => { const b = el("button", "link", text); b.type = "button"; b.setAttribute("aria-label", label); b.addEventListener("click", press); return b; }));
     return li;
-  }));
-  const more = providers.filter((p) => !user!.logins.includes(p));
-  $("add").replaceChildren(...(more.length ? [para("Add another, so you can still get in if you lose one."), signInButtons(more, "/me/", add)] : []));
+  };
+  const both = !!user!.email && user!.google;
+  const drop = (path: string, then: () => void) => attempt(async () => { await api("DELETE", path); then(); who(); $("add").querySelector("button")?.focus(); });
+  const ways = [
+    ...(user!.email ? [way("Email and password", user!.email, ["Change", "Change your email or password", password], ...(both ? [["Remove", "Remove email and password as a way to sign in", () => drop("/auth/password", () => { user!.email = null; })] as [string, string, () => void]] : []))] : []),
+    ...(user!.google ? [way("Google", "", ...(both ? [["Remove", "Remove Google as a way to sign in", () => drop("/auth/link", () => { user!.google = false; })] as [string, string, () => void]] : []))] : []),
+  ];
+  $("logins").replaceChildren(...ways);
+  const more: HTMLElement[] = [];
+  if (!user!.email) { const b = el("button", "btn", "Add email and password"); b.type = "button"; b.addEventListener("click", password); more.push(b); }
+  if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => attempt(async () => { location.href = (await api<{ to: string }>("POST", "/auth/link")).to; })); more.push(b); }
+  const row = el("p", "actions");
+  row.append(...more);
+  $("add").replaceChildren(...(more.length ? [para("Add another way in, so you're not stuck if you lose this one."), row] : []));
 }
-const add = (p: Provider) => attempt(async () => { location.href = (await api<{ to: string }>("POST", "/auth/link", { provider: p })).to; });
+function password() {
+  const had = account.user!.email;
+  const email = box("change-email", "Email", { type: "email", autocomplete: "username", inputMode: "email", maxLength: 254, value: had ?? "" });
+  const now = box("change-now", "Current password", { type: "password", autocomplete: "current-password" });
+  const next = box("change-next", "New password", { type: "password", autocomplete: "new-password" }, had ? "10 characters or more. Leave it empty to keep the one you have." : "10 characters or more.");
+  const send = el("button", "btn primary", "Save");
+  const d = dialog(had ? "Change your email or password" : "Add email and password", ...(had ? [para("Your other devices will be signed out.")] : []), form([email.wrap, ...(had ? [now.wrap] : []), next.wrap], send, async () => {
+    const to = checkEmail(email.input);
+    if (had && !now.input.value) { now.input.focus(); throw new Error("Enter your current password."); }
+    const fresh = had && !next.input.value ? now.input.value : checkNew(next.input, to);
+    const [key, current] = await Promise.all([keyFor(to, fresh), had ? keyFor(had, now.input.value) : undefined]);
+    account.user!.email = (await api<{ email: string }>("PUT", "/auth/password", { email: to, key, current })).email;
+    who();
+    d.close();
+    $("ways-note").textContent = had ? "Saved. Your other devices have been signed out." : "Saved. You can now sign in with your email too.";
+  }));
+  d.addEventListener("close", () => $("logins").querySelector("button")?.focus({ preventScroll: true }));
+}
 
 const greet = () => { $("lead").textContent = `${account.user!.name ? `Signed in as ${account.user!.name}. ` : ""}${account.playing.length ? "What you play, what's due, and what you've saved." : "Start with one opening for White. You can change it whenever you like."}`; };
 
 async function start() {
   const params = new URLSearchParams(location.search), said = params.get("problem");
   arrive();
+  // The link from a reset email. The code leaves the address bar straight away.
+  const sent = location.hash.match(/^#reset=([\w-]+)\.(.+)$/);
+  if (sent) {
+    history.replaceState(null, "", location.pathname);
+    let email = "";
+    try { email = decodeURIComponent(sent[2]); } catch { /* a broken link, which the server refuses */ }
+    document.querySelector("h1")!.textContent = "Choose a new password";
+    $("lead").textContent = "Then you're signed in, and everything you saved is still here.";
+    return $("enter").replaceChildren(resetForm(sent[1], email));
+  }
   if (said) { problem(PROBLEMS[said] ?? PROBLEMS.failed); history.replaceState(null, "", location.pathname); }
   try { account = await me(); }
   catch (e) { $("out").hidden = false; return problem((e as Error).message); }
   if (!account.user) {
-    $("enter").replaceChildren(signInButtons(account.providers, "/me/"), para(PROMISE, "soft"));
+    $("enter").replaceChildren(signInForm(account, "/me/", true));
     $("out").hidden = false;
     return;
   }
@@ -207,6 +243,8 @@ $("delete").addEventListener("click", () => {
   no.focus();
 });
 start();
+// The same tab can already be on this page when the link from the email is opened.
+addEventListener("hashchange", () => { if (location.hash.startsWith("#reset=")) location.reload(); });
 onSwitch(() => location.reload());
 // Going Back after signing out mustn't show the old page.
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

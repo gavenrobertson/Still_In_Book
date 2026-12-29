@@ -1,6 +1,7 @@
 // The account API. Pages are static files; only /api/* reaches this code.
 import openings from "../src/data/generated/slugs.json";
-import { backTo, begin, beginLink, finish, forgetCookies, noteWho, providers, signOut, unlink, userFor, type Provider } from "./auth";
+import { backTo, begin, beginLink, finish, forgetCookies, googleReady, noteWho, signOut, unlink, userFor } from "./auth";
+import { change, enter, forgot, join, reset, resetsReady, type Entry } from "./password";
 import { json, Problem, type Env, type User } from "./env";
 
 const BOOK = openings as unknown as Record<string, [side: "w" | "b", name: string]>;
@@ -27,18 +28,19 @@ async function body<T>(req: Request, max = 20_000): Promise<Partial<T>> {
 
 async function rows(user: User, env: Env) {
   const q = (sql: string) => env.DB.prepare(sql).bind(user.id);
-  const [logins, playing, saved, practice] = await env.DB.batch([
-    q("SELECT provider, subject FROM identities WHERE user_id = ? ORDER BY provider"),
+  const [google, password, playing, saved, practice] = await env.DB.batch([
+    q("SELECT provider, subject FROM identities WHERE user_id = ?"),
+    q("SELECT email FROM passwords WHERE user_id = ?"),
     q("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job, rank"),
     q("SELECT slug, moves, created FROM saved WHERE user_id = ? ORDER BY created DESC"),
     q("SELECT slug, side, moves, name, box, due, misses, at FROM practice WHERE user_id = ? ORDER BY due"),
   ]);
-  return { user, logins: logins.results as { provider: string; subject: string }[], playing: playing.results, saved: saved.results, practice: practice.results };
+  return { user, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results };
 }
 async function everything(user: User, env: Env) {
   const all = await rows(user, env);
   return {
-    user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created, logins: all.logins.map((l) => l.provider) },
+    user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created, email: all.email, google: !!all.google },
     playing: named(all.playing), saved: named(all.saved), practice: all.practice,
   };
 }
@@ -129,15 +131,14 @@ async function dropPractice(req: Request, env: Env, user: User) {
   return { ok: true };
 }
 
-async function route(req: Request, env: Env): Promise<Response> {
+async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url), path = url.pathname.replace(/\/$/, ""), at = `${req.method} ${path}`;
 
-  const auth = path.match(/^\/api\/auth\/(google|lichess)(\/callback)?$/);
-  if (auth && req.method === "GET") {
+  const visitor = () => env.SIGNINS.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
+  if (at === "GET /api/auth/google" || at === "GET /api/auth/google/callback") {
     // These are pages a person lands on, so problems go to the Me page, which explains them.
     try {
-      const { success } = await env.SIGNINS.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
-      return success ? await (auth[2] ? finish : begin)(req, env, auth[1] as Provider) : backTo("/me/?problem=busy");
+      return (await visitor()).success ? await (path.endsWith("/callback") ? finish : begin)(req, env) : backTo("/me/?problem=busy");
     } catch (e) { console.error(e); return backTo("/me/?problem=failed"); }
   }
 
@@ -145,8 +146,13 @@ async function route(req: Request, env: Env): Promise<Response> {
     // Changes are only accepted from our own pages.
     if (req.headers.get("Origin") !== url.origin) throw new Problem(403, "That request came from another site.");
   }
+  const door = { "POST /api/auth/join": join, "POST /api/auth/enter": enter, "POST /api/auth/reset": reset, "POST /api/auth/forgot": (r: Request, e: Env, d: Partial<Entry>) => forgot(r, e, ctx, d) }[at];
+  if (door) {
+    if (!(await visitor()).success) throw new Problem(429, "Lots of people are signing in from your network. Wait a minute, then try again.");
+    return door(req, env, await body<Entry>(req, 2000));
+  }
   const user = await userFor(req, env);
-  if (at === "GET /api/me") return json({ providers: providers(env), ...(user ? await everything(user, env) : { user: null }) }, 200, noteWho(req, user?.id ?? ""));
+  if (at === "GET /api/me") return json({ google: googleReady(env), resets: resetsReady(env), ...(user ? await everything(user, env) : { user: null }) }, 200, noteWho(req, user?.id ?? ""));
   // Signing out when already signed out just finishes the job.
   if (!user && at === "POST /api/signout") return signOut(req, env);
   if (!user) throw new Problem(401, "You've been signed out. Sign in again to carry on.");
@@ -165,11 +171,10 @@ async function route(req: Request, env: Env): Promise<Response> {
     case "PUT /api/saved": return json(await setSaved(req, env, user));
     case "PUT /api/practice": return json(await putPractice(req, env, user));
     case "DELETE /api/practice": return json(await dropPractice(req, env, user));
-    case "POST /api/auth/link": case "DELETE /api/auth/link": {
-      const { provider } = await body<{ provider: Provider }>(req);
-      need(provider === "google" || provider === "lichess", "Pick Google or Lichess.");
-      return req.method === "POST" ? beginLink(req, env, user, provider!) : unlink(req, env, user, provider!);
-    }
+    case "PUT /api/auth/password": return change(req, env, user, await body<Entry>(req, 2000));
+    case "DELETE /api/auth/password": return unlink(req, env, user, "email");
+    case "POST /api/auth/link": return beginLink(req, env, user);
+    case "DELETE /api/auth/link": return unlink(req, env, user, "google");
     case "DELETE /api/me":
       // Everything else belongs to the user row and goes with it.
       await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
@@ -179,9 +184,9 @@ async function route(req: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (!new URL(req.url).pathname.startsWith("/api/")) return env.ASSETS!.fetch(req);
-    try { return await route(req, env); }
+    try { return await route(req, env, ctx); }
     catch (e) {
       if (e instanceof Problem) return e.status === 401 ? forgetCookies(json({ error: e.message }, 401)) : json({ error: e.message }, e.status);
       console.error(e);

@@ -1,6 +1,6 @@
 # Plan: accounts, your openings and the community
 
-Status: **waiting for the owner's approval.** Nothing here is built yet.
+Status: stage 1 is live with Lichess sign-in. The owner has asked for ordinary accounts just for this website instead: email and password, or Google. The owner approved the new sign-in section below, with Cloudflare sending the reset emails, on 29 December 2026.
 
 ## Goal
 A player signs in, keeps the openings they've saved, says which ones they're playing now, and finds other players by name or by opening. Everything that works today keeps working without an account.
@@ -11,13 +11,28 @@ A player signs in, keeps the openings they've saved, says which ones they're pla
 - **What works today:** link a Chess.com account by proving it's yours. We show a short code, the player puts it in Location on Chess.com, and we read the public profile to confirm. Then the code can be removed. Changes can take a while to reach the public data (one profile we checked was 27 minutes old), so the page keeps checking and says so.
 
 ## Sign-in
-| Choice | For the player | Setup by the owner |
-|---|---|---|
-| **Google and Lichess (recommended)** | One tap, no new password | Create a Google sign-in client (about 10 minutes). Lichess needs none. |
-| Chess.com code only | No other account, but a code to paste on each new device | None |
-| Emailed link | Works for everyone | An email-sending service and a domain |
+An account belongs to this website. No chess account is involved.
 
-We never store passwords. If Chess.com grants real sign-in later, it becomes a third button on the same accounts.
+| Way in | For the player | Setup by the owner |
+|---|---|---|
+| **Email and password** | Create account, sign in, change password, change email | None, apart from reset emails (below) |
+| **Continue with Google** | One tap, no new password | A Google sign-in client. The button stays hidden until its keys are set. |
+
+Lichess sign-in is removed: button, server code, tests and wording. The live database has no accounts, so nobody loses one.
+
+**On the page.** One form on `/me/` and in the pop-up that appears when a signed-out player presses Save. It switches between "Sign in" and "Create account" and asks only for email and password. Passwords are 10 characters or more, any characters, with a show button and support for password managers. The username stays optional and is set afterwards.
+
+**Keeping passwords safe**
+- The browser runs the password through a deliberately slow scramble (PBKDF2, 600,000 rounds) before sending it, so the server never sees the password itself. The server scrambles the result again with a random salt and stores only that. This also fits the free Cloudflare plan, which allows 10 ms of computing per request.
+- A wrong email and a wrong password get the same answer. Attempts are limited per address and per email.
+- Changing or resetting a password signs out every other device.
+- Google and password accounts with the same email are never joined automatically. A signed-in player can add the other way in from `/me/`.
+
+**Forgotten passwords.** A link that works once, for 30 minutes, sent by email. Cloudflare Email Service sends it. That needs the Workers Paid plan and one of the owner's domains set up for sending. Until a sender address is set, the link is hidden and the form says passwords can't be reset yet.
+
+The first time a reset link is used, the email is proved to belong to that person, so any Google sign-in added before then is removed.
+
+**Privacy.** We now keep an email address for password accounts, used only for signing in and resets, never shown to other players. The privacy page, `docs/copy.md` and the sign-in wording change to say so.
 
 ## Pages
 | Path | What it does |
@@ -31,17 +46,16 @@ Once Chess.com is linked, `/me/` can also show what the player's recent games re
 
 ## Privacy and safety
 - New profiles are **private**. Being listed in the community is a switch the player turns on.
-- Public profiles show a chosen username, openings and a linked chess account. Never an email address or real name.
+- Public profiles show a chosen username, openings and, if the player links one, a chess account. Never an email address or real name.
 - No messages or comments in this version, so there's nothing to moderate except usernames: reserved names, a block list and a report button.
 - Download my data and Delete my account are on `/me/` from day one.
 - A short privacy page is needed before launch; the owner should review it and supply a contact address.
 
 ## How it's built
 - The site stays static. One Cloudflare Worker adds `/api/*`, backed by a D1 database called `still-in-book`.
-- Tables: `users`, `identities` (Google or Lichess id), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`, `reports`.
+- Tables: `users`, `identities` (Google id), `passwords` (email, salt, scrambled password), `resets` (hashed, 30 minutes), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`, `reports`.
 - Sessions use a secure, HTTP-only cookie. Every write checks the session and the request's origin, and is rate limited.
 - Signing in for the first time offers to bring over the practice lines already in the browser.
-- Lichess sign-in uses its public flow, which needs no app registration or secret. Only the account's id and name are read.
 
 ## Order of work
 1. Sign-in, saved openings, playing now, `/me/`.

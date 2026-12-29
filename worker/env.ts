@@ -2,13 +2,17 @@ export interface Env {
   DB: D1Database;
   WRITES: RateLimit;
   SIGNINS: RateLimit;
+  /** Guesses at one account's password. */
+  TRIES: RateLimit;
+  EMAIL?: SendEmail;
+  /** The address reset emails come from. Resets are off until it's set. */
+  RESET_FROM?: string;
   ASSETS?: Fetcher;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
-  /** Only set by the tests, which run a pretend Google and Lichess. */
+  /** Only set by the tests, which run a pretend Google. */
   GOOGLE_AUTH_URL?: string;
   GOOGLE_TOKEN_URL?: string;
-  LICHESS_URL?: string;
 }
 export interface User { id: string; name: string | null; listed: number; created: number }
 

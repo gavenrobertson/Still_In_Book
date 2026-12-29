@@ -1,4 +1,4 @@
-// The account pages in a browser, with a fresh database and a pretend Google and Lichess. Needs a build first.
+// The account pages in a browser, with a fresh database and a pretend Google. Needs a build first.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -18,10 +18,21 @@ async function visitor(path, opts = {}) {
   await page.goto(s.site + path, { waitUntil: "networkidle" });
   return page;
 }
-async function signIn(page, who, via = "Lichess") {
-  s.people.next = who;
+const PASSWORD = "four quiet rooks", joined = new Set();
+/** Fills in the form that's showing: a new account the first time, signing in after that. */
+async function fillIn(page, who, password = PASSWORD) {
+  const has = joined.has(who), swap = page.getByRole("button", { name: has ? "Sign in" : "Create an account", exact: true });
+  const go = page.getByRole("button", { name: has ? "Sign in" : "Create account", exact: true });
+  await page.getByLabel("Email", { exact: true }).waitFor();
+  if (await page.locator(".swap", { hasText: has ? "Already have" : "New here" }).count()) await swap.click();
+  joined.add(who);
+  await page.getByLabel("Email", { exact: true }).fill(`${who}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await go.click();
+}
+async function signIn(page, who) {
   await page.goto(`${s.site}/me/`);
-  await page.getByRole("link", { name: `Continue with ${via}` }).click();
+  await fillIn(page, who);
   await page.locator("[data-in]:visible").waitFor();
 }
 const line = { slug: "italian-game", name: "Italian Game", moves: "e4_e5_Nf3_Nc6_Bc4", side: "w", box: 1, due: 0, misses: 0, at: 5 };
@@ -156,7 +167,7 @@ test("a page left open from another account can't delete this one", async () => 
   await one.getByRole("button", { name: "Delete my account" }).click();
   assert.equal(await one.evaluate(() => document.activeElement.textContent), "Keep my account");
   s.people.next = "newcomer";
-  await one.context().request.get(`${s.site}/api/auth/lichess?next=/me/`);
+  await one.context().request.get(`${s.site}/api/auth/google?next=/me/`);
   await one.getByRole("button", { name: "Delete everything" }).click();
   await one.getByText("A different account is signed in now").waitFor();
   assert.ok((await account(one)).user);
@@ -186,8 +197,7 @@ test("a run belongs to whoever began it", async () => {
   await two.goto(`${s.site}/me/`);
   await two.getByRole("button", { name: "Sign out" }).click();
   await two.locator("[data-out]:visible").waitFor();
-  s.people.next = "arrived";
-  await two.getByRole("link", { name: "Continue with Lichess" }).click();
+  await fillIn(two, "arrived");
   await two.locator("[data-in]:visible").waitFor();
   await play(page);
   await page.waitForLoadState("networkidle");
@@ -266,9 +276,8 @@ test("signing out warns before losing practice, and a new device counts on from 
 test("Learn offers to bring over earlier practice after signing in from an opening", async () => {
   const page = await visitor("/openings/italian-game/");
   await page.evaluate((l) => localStorage.setItem("still-in-book:v1", JSON.stringify({ a: l })), line);
-  s.people.next = "from-opening";
   await page.getByRole("button", { name: "Save opening" }).click();
-  await page.getByRole("link", { name: "Continue with Lichess" }).click();
+  await fillIn(page, "from-opening");
   await page.locator("[data-mine-note]", { hasText: "Saved" }).waitFor();
   await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Add it to my account" }).click();
@@ -285,7 +294,7 @@ test("with site data blocked, the board and Learn still work", async () => {
   assert.equal(await page.locator("[data-board] [data-sq]").count(), 64);
   await page.goto(`${s.site}/learn/`, { waitUntil: "networkidle" });
   await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
-  assert.ok(await page.getByRole("link", { name: "Continue with Lichess" }).isVisible());
+  assert.ok(await page.getByRole("button", { name: "Create account" }).isVisible());
   assert.deepEqual(errors, []);
 });
 
@@ -335,14 +344,101 @@ test("username, second sign-in, sign out, and delete", async () => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.locator("[data-out]:visible").waitFor();
   assert.equal(await page.evaluate(() => Object.keys(localStorage).length), 0, "nothing of theirs stays in the browser");
-  await signIn(page, "owner-g", "Google");
+  s.people.next = "owner-g";
+  await page.getByRole("link", { name: "Continue with Google" }).click();
   await page.locator("[data-lead]", { hasText: "Signed in as Rook_Lift." }).waitFor();
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
   await page.locator("[data-out]:visible").waitFor();
+  joined.delete("owner");
   await signIn(page, "owner");
   assert.doesNotMatch(await page.locator("[data-lead]").innerText(), /Signed in as/);
   assert.deepEqual(page.errors, []);
+});
+
+test("the form explains mistakes, and works from the keyboard", async () => {
+  const page = await visitor("/me/");
+  const email = page.getByLabel("Email", { exact: true }), pass = page.getByLabel("Password", { exact: true }), bad = page.locator(".enter [role=alert]");
+  const send = () => page.getByRole("button", { name: "Create account" }).click();
+  await send();
+  await bad.getByText("Check the email address").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "enter-email");
+  await email.fill("typist@example.com");
+  for (const [text, says] of [["short", "10 characters or more"], ["password123", "easy to guess"], ["1234567890", "easy to guess"], ["Typist@example.com", "easy to guess"]]) { await pass.fill(text); await send(); await bad.getByText(says).waitFor(); }
+  await page.getByRole("button", { name: "Show password" }).click();
+  assert.equal(await pass.getAttribute("type"), "text");
+  assert.equal(page.calls.filter((c) => c.includes("/auth/")).length, 0, "nothing was sent");
+  await pass.fill(PASSWORD);
+  let sent = "";
+  page.on("request", (r) => { if (r.url().endsWith("/auth/join")) sent = r.postData(); });
+  await pass.press("Enter");
+  await page.locator("[data-in]:visible").waitFor();
+  assert.ok(sent.includes("typist@example.com") && !sent.includes(PASSWORD), "the password itself never leaves the page");
+  const again = await visitor("/me/");
+  await again.getByLabel("Email", { exact: true }).fill("typist@example.com");
+  await again.getByLabel("Password", { exact: true }).fill("something else entirely");
+  await again.getByRole("button", { name: "Create account" }).click();
+  await again.getByText("That email already has an account").waitFor();
+  await again.getByRole("button", { name: "Sign in", exact: true }).click();
+  assert.equal(await again.getByLabel("Email", { exact: true }).inputValue(), "typist@example.com", "what you typed is kept");
+  await again.getByLabel("Password", { exact: true }).fill("something else entirely");
+  await again.getByRole("button", { name: "Sign in", exact: true }).click();
+  await again.getByText("don't match an account here").waitFor();
+  assert.deepEqual([...page.errors, ...again.errors], []);
+});
+
+test("a forgotten password is replaced from the email, and changed again from the Me page", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "forgetter");
+  const phone = await visitor("/me/", { viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+  await phone.getByRole("button", { name: "Sign in", exact: true }).click();
+  await phone.getByRole("button", { name: "Forgot your password?" }).click();
+  await phone.getByLabel("Email", { exact: true }).fill("forgetter@example.com");
+  await phone.getByRole("button", { name: "Email me a link" }).click();
+  await phone.getByText("a link is on its way").waitFor();
+  await phone.waitForTimeout(500);
+  const link = s.mail("forgetter@example.com")[0].match(/http\S+/)[0];
+  const fresh = await visitor("/");
+  await fresh.goto(link);
+  await fresh.getByRole("heading", { name: "Choose a new password" }).waitFor();
+  assert.ok(!fresh.url().includes("reset"), "the code leaves the address bar");
+  await fresh.getByLabel("New password", { exact: true }).fill("a better set of words");
+  await fresh.getByRole("button", { name: "Save and sign in" }).click();
+  await fresh.locator("[data-in]:visible").waitFor();
+  await fresh.getByRole("button", { name: "Change your email or password" }).click();
+  await fresh.getByLabel("Email", { exact: true }).fill("renamed@example.com");
+  await fresh.getByRole("button", { name: "Save", exact: true }).click();
+  await fresh.getByText("Enter your current password.").waitFor();
+  await fresh.getByLabel("Current password", { exact: true }).fill("a better set of words");
+  await fresh.getByRole("button", { name: "Save", exact: true }).click();
+  await fresh.locator("[data-ways-note]", { hasText: "Saved." }).waitFor();
+  assert.ok(await fresh.getByText("renamed@example.com").isVisible());
+  joined.add("renamed");
+  const last = await visitor("/me/");
+  await fillIn(last, "renamed", "a better set of words");
+  await last.locator("[data-in]:visible").waitFor();
+  await last.goto(link);
+  await last.getByLabel("New password", { exact: true }).fill("used the link again");
+  await last.getByRole("button", { name: "Save and sign in" }).click();
+  await last.getByText("That link has expired or been used").waitFor();
+  assert.deepEqual([...page.errors, ...phone.errors, ...fresh.errors, ...last.errors], []);
+});
+
+test("a Google account can add an email and password", async () => {
+  const page = await visitor("/me/");
+  s.people.next = "google-first";
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByRole("button", { name: "Add email and password" }).click();
+  await page.getByLabel("Email", { exact: true }).fill("google-first@example.com");
+  await page.getByLabel("New password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("You can now sign in with your email too").waitFor();
+  await page.getByRole("button", { name: "Remove Google as a way to sign in" }).click();
+  await page.getByRole("button", { name: "Add Google" }).waitFor();
+  joined.add("google-first");
+  const other = await visitor("/me/");
+  await signIn(other, "google-first");
+  assert.equal((await account(other)).user.id, (await account(page)).user.id);
 });
 
 test("if the account server is down, the page says so and the rest works", async () => {

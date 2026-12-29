@@ -5,9 +5,11 @@ import "../styles/pages.css";
 ---
 <Base title="Your openings | Still in Book" description="Keep the openings you play, the ones you've saved and your practice, on every device." current="me">
   <section class="on-red page-head">
-    <div class="wrap">
-      <h1>Your openings</h1>
-      <p class="lead" data-lead>Say what you play, save what you want to try, and pick up your practice on any device.</p>
+    <div class="wrap door">
+      <div>
+        <h1>Your openings</h1>
+        <p class="lead" data-lead>Say what you play, save what you want to try, and pick up your practice on any device.</p>
+      </div>
       <div data-enter><noscript>Turn on JavaScript to sign in.</noscript></div>
       <p class="problem" role="alert" data-problem hidden></p>
     </div>
@@ -57,7 +59,7 @@ import "../styles/pages.css";
             <div class="field"><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-describedby="name-help" /><button class="btn" type="submit">Save name</button></div>
             <p class="soft small" id="name-help" aria-live="polite" data-name-help>3 to 20 letters, numbers, - or _. It's private for now.</p>
           </form>
-          <div><h3>Ways to sign in</h3><ul class="logins" data-logins></ul><div data-add></div><p class="actions"><button class="btn" type="button" data-signout>Sign out</button></p></div>
+          <div><h3>Ways to sign in</h3><ul class="logins" data-logins></ul><p class="soft small" role="status" data-ways-note></p><div data-add></div><p class="actions"><button class="btn" type="button" data-signout>Sign out</button></p></div>
           <div>
             <h3>Your data</h3>
             <p class="actions"><a class="btn" href={url("/api/me/export")} download>Download it</a><button class="link" type="button" data-delete>Delete my account</button></p>
