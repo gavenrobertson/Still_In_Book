@@ -1064,7 +1064,7 @@ test("an opening's long list opens a part at a time, and Back returns to the lin
 test("on a wide window an opening stays in the middle, and its left side is one tidy column", async () => {
   for (const [width, height] of [[900, 700], [1000, 800], [1440, 900], [1860, 1164], [2560, 1300]]) {
     const page = await open("/openings/french-defense/", { viewport: { width, height } });
-    const m = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const bar = r(".head-bar"); return { menu: Math.round(bar.width), left: Math.round(bar.left), edges: [".opening .head .modes", ".opening .settings", ".score", ".mine", ".opening .facts"].map((q) => [r(q).left, r(q).right].map(Math.round).join()), title: parseFloat(getComputedStyle(document.querySelector(".opening .big")).fontSize), over: document.documentElement.scrollWidth - innerWidth }; });
+    const m = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const bar = r(".head-bar"); return { menu: Math.round(bar.width), left: Math.round(bar.left), edges: [".opening .head .modes", ".opening .settings", ".score", ".next .mine", ".opening .facts"].map((q) => [r(q).left, r(q).right].map(Math.round).join()), title: parseFloat(getComputedStyle(document.querySelector(".opening .big")).fontSize), over: document.documentElement.scrollWidth - innerWidth }; });
     assert.ok(m.menu <= 1360 && m.title < 90 && m.over <= 0, `${width}: ${JSON.stringify(m)}`);
     assert.equal(new Set(m.edges).size, 1, `${width}: ${m.edges}`);
     assert.equal(+m.edges[0].split(",")[0], m.left);
