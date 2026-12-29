@@ -19,8 +19,8 @@ const pieces: Piece[] = [
   { type: "b", side: "w", col: 15, nth: 6 },
   { type: "p", side: "r", col: 16, nth: 11 },
 ];
-// Two rows of squares, half the width of a piece's square.
-const squares = Array.from({ length: 32 }, (_, x) => `M${x} ${x % 2}h1v1h-1z`).join("");
+// Two rows of squares, half the width of a piece's square, and enough of them for the widest screens.
+const squares = Array.from({ length: 96 }, (_, x) => `M${x} ${x % 2}h1v1h-1z`).join("");
 ---
 <div class="fallen" aria-hidden="true">
   <div class="drop">
@@ -28,5 +28,5 @@ const squares = Array.from({ length: 32 }, (_, x) => `M${x} ${x % 2}h1v1h-1z`).j
       <svg class:list={[p.side, { king: p.type === "k", wide: !p.small }]} viewBox="0 0 140 140" style={`--col:${p.col};--small-col:${p.small ?? 1};--nth:${p.nth}`}><use href={`#${p.type}`} width="140" height="140"></use></svg>
     ))}
   </div>
-  <svg class="floor" viewBox="0 0 32 2" preserveAspectRatio="none"><rect width="32" height="2"></rect><path d={squares}></path></svg>
+  <div class="floor"><svg viewBox="0 0 96 2" preserveAspectRatio="none"><rect width="96" height="2"></rect><path d={squares}></path></svg></div>
 </div>

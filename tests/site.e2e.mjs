@@ -374,6 +374,47 @@ test("pieces fall into the footer once, and the king tips over", async () => {
   assert.equal(await page.evaluate(() => document.querySelector(".fallen").getAnimations({ subtree: true }).length), 0);
 });
 
+test("the pieces wait until their strip of board is on screen and has stayed there", async () => {
+  const page = await open("/learn/", { reducedMotion: "no-preference", viewport: { width: 1280, height: 600 } });
+  const strip = page.locator(".fallen"), floor = () => page.evaluate(() => { const b = document.querySelector(".fallen .floor").getBoundingClientRect(); return b.top + scrollY; });
+  await page.evaluate((y) => scrollTo(0, y - innerHeight - 10), await floor());
+  await page.waitForTimeout(400);
+  assert.match(await strip.getAttribute("class"), /waits/, "only the empty top of the strip shows");
+  await page.evaluate((y) => scrollTo(0, y - innerHeight + 80), await floor());
+  await page.waitForTimeout(60);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(400);
+  assert.match(await strip.getAttribute("class"), /waits/, "a glimpse isn't enough");
+  await page.evaluate(() => scrollTo(0, 1e6));
+  await page.locator(".fallen.played").waitFor();
+});
+
+test("the menu stays clear of pop-up boards, and leaves the screen to the board on a phone held sideways", async () => {
+  const page = await open("/openings/italian-game/", { reducedMotion: "no-preference" });
+  const row = page.locator(".rows a[data-peek]").first();
+  await row.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 75));
+  await page.locator("[data-head].pinned").waitFor();
+  await page.waitForTimeout(400);
+  await row.hover();
+  await page.locator(".peek").first().waitFor();
+  assert.ok((await page.locator(".peek").first().boundingBox()).y >= 58);
+  const phone = await open("/", { reducedMotion: "no-preference", viewport: { width: 667, height: 375 } });
+  await phone.evaluate(() => scrollTo(0, 400));
+  await phone.waitForTimeout(400);
+  assert.ok((await phone.locator(".site-head .head-bar").boundingBox()).y < -66);
+  await phone.setViewportSize({ width: 375, height: 667 });
+  await phone.waitForFunction(() => document.querySelector(".head-bar").getBoundingClientRect().top === 0);
+});
+
+test("the picks stay square at every width that sets them side by side", async () => {
+  const page = await open("/");
+  for (const width of [768, 820, 1000, 1180, 1240, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const over = await page.locator(".picks li").evaluateAll((all) => all.map((li) => li.querySelector(".words").offsetHeight - li.querySelector(".diagram").getBoundingClientRect().height));
+    assert.ok(over.every((n) => Math.abs(n) <= 1), `${width}: ${over}`);
+  }
+});
+
 test("without motion or without JavaScript the menu stays put and the pieces have already landed", async () => {
   for (const opts of [{}, { javaScriptEnabled: false, reducedMotion: "no-preference" }]) {
     const page = await open("/learn/", { viewport: { width: 1280, height: 600 }, ...opts });

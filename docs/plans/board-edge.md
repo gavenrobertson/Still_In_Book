@@ -29,7 +29,7 @@ Make the site feel more like a chess set without slowing down the one action: pl
 - Same copy, same links. The boards have solid red squares, like the one you play on.
 
 ### 5. Small things you feel more than see
-- **Accordion glide:** groups of named lines on an opening page slide open instead of jumping.
+- **Accordion glide:** groups of named lines on an opening page slide open instead of jumping. Very long groups still open almost at once.
 - **No white flash:** moving between pages keeps the menu still while the page behind it changes.
 - **Prefetch on hover:** a page starts loading when you point at its link.
 
@@ -77,9 +77,12 @@ Status: **mocked up, waiting for approval.** Not built.
 - Older browsers skip the page transition and the sliding groups. Nothing breaks.
 
 ## Done when
-- [ ] Screenshots at 375 / 768 / 1440 reviewed, plus frames of the menu and footer mid-motion
-- [ ] Browser tests cover: the menu dropping in and returning, keyboard focus in it, the footer playing once, reduced motion, no JavaScript
-- [ ] Existing site, account, API and book tests pass
-- [ ] `scripts/slop-scan.sh` clean
-- [ ] Defaults and bans checked by eye
-- [ ] `anti-slop-audit` and `/code-review` run by a fresh reviewer, findings fixed
+Steps 1 to 5:
+- [x] Screenshots at 375 / 768 / 1440 reviewed, plus frames of the menu and footer mid-motion
+- [x] Browser tests cover: the menu dropping in and returning, keyboard focus in it, the footer playing once, reduced motion, no JavaScript
+- [x] Existing site, account, API and book tests pass
+- [x] `scripts/slop-scan.sh` clean
+- [x] Defaults and bans checked by eye
+- [x] Render and code checked by a fresh reviewer, findings fixed. Not tested in Safari or Firefox.
+
+Step 6: the same list again, once approved and built.

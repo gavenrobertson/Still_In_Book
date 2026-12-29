@@ -68,7 +68,7 @@ function place(a: HTMLElement) {
   pop.classList.remove("compact", "through");
   const r = a.getBoundingClientRect(), gap = 10, edge = 8, aside = 36;
   const W = document.documentElement.clientWidth, H = innerHeight;
-  const top = Math.max(0, document.querySelector(".site-head")?.getBoundingClientRect().bottom ?? 0) + edge;
+  const top = Math.max(0, document.querySelector(".site-head .head-bar")?.getBoundingClientRect().bottom ?? 0) + edge;
   let w = pop.offsetWidth, h = pop.offsetHeight;
   const under = H - edge - r.bottom - gap, over = r.top - gap - top;
   if (h > H - edge - top) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }

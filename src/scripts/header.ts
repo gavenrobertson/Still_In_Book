@@ -9,11 +9,19 @@ function follow() {
   if (!pinned && scrollY > DROP) head.classList.add("pinned");
   else if (pinned && scrollY <= BACK) head.classList.remove("pinned", "still");
 }
-if (!reducedMotion()) {
+// Phones held sideways need the full height for the board, so there the menu stays at the top of the page.
+const sideways = matchMedia("(min-width: 600px) and (max-height: 500px) and (orientation: landscape)");
+function start() {
+  document.documentElement.classList.toggle("follows", !sideways.matches);
+  head.classList.remove("pinned");
   // A page that opens part way down already has its menu.
-  if (scrollY > DROP) head.classList.add("still");
-  follow();
-  addEventListener("scroll", follow, { passive: true });
+  head.classList.toggle("still", scrollY > DROP);
+  if (!sideways.matches) follow();
+}
+if (!reducedMotion()) {
+  start();
+  sideways.addEventListener("change", start);
+  addEventListener("scroll", () => { if (!sideways.matches) follow(); }, { passive: true });
 }
 
 // ---- the red line under the current page is ruled across to the link you're on

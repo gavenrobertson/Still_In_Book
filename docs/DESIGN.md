@@ -70,7 +70,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - Controls are at least 44 px tall on touch screens.
 - On phones the opening's name, the board and its buttons fit one screen, 375 by 667 included.
 - Every board has solid dark squares, printed or playable. The owner asked for this. Small ones get a heavier piece outline.
-- Home page picks: six large squares, a board and its words by turns, like the board itself. One column on phones, board first.
+- Home page picks: six large squares, a board and its words by turns, like the board itself. From 768px each board sits beside its words, and from 1240px all six squares show. Narrower than that, one column, board first.
 
 ## Color rules
 - Two inks. There is no green for "correct" and no amber for "careful": right is ink, wrong is red plus a hatched square plus words.
@@ -85,10 +85,10 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Boards on hover: resting on a line opens a 320px board that plays its moves once. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
 - Section rules draw from left to right as they enter.
-- Footer: when it comes into view, pieces fall onto a strip of board, one per square, and the king lands last and tips over. Once per page view, under 1.5 seconds. They speed up as they fall and stop dead. Nowhere else on the site has falling pieces.
+- Footer: once its strip of board is on screen, pieces fall onto a strip of board, one per square, and the king lands last and tips over. Once per page view, under 1.5 seconds. They speed up as they fall and stop dead. Nowhere else on the site has falling pieces.
 - Menu: the red line under the current page is ruled across to the link you point at or tab to, and back again.
 - Two things move that aren't pieces or lines, on purpose:
-  - The menu. It scrolls away with the page, then a slimmer one drops in from the top in under 400ms and stays. Its checkered edge is ruled in from left to right as it lands.
+  - The menu. It scrolls away with the page, then a slimmer one drops in from the top in under 400ms and stays. Its checkered edge is ruled in from left to right as it lands. On phones held sideways it stays at the top of the page, so the board gets the full height.
   - Groups of lines slide open, so the list below doesn't jump.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.

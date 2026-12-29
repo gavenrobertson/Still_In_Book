@@ -33,12 +33,14 @@
 .pick-name a { text-decoration: none; }
 .pick-name a:hover { text-decoration: underline; }
 .picks .actions { margin-top: var(--space-4); }
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .picks li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .picks li:nth-child(even) .pic { order: 1; }
-  .picks .words { padding: var(--space-5); }
+  .picks .words { gap: var(--space-3); padding: var(--space-4); }
 }
-@media (min-width: 1000px) {
+@media (min-width: 820px) { .picks .words { gap: var(--space-5); padding: var(--space-5); } }
+/* Any narrower than this and the words need more than a square. */
+@media (min-width: 1240px) {
   .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .picks li { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 }

@@ -53,4 +53,6 @@
   --dur-move: 260ms;
   --dur-reveal: 600ms;
 }
-@media (prefers-reduced-motion: no-preference) { .js { --bar: var(--header-slim); } }
+.follows { --bar: var(--header-slim); }
+/* Phones held sideways: the menu doesn't follow, so the board gets the full height. */
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { :root { --bar: 0px; } }
