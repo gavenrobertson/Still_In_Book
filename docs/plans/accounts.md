@@ -47,7 +47,7 @@ Once Chess.com is linked, `/me/` can also show what the player's recent games re
 ## Privacy and safety
 - New profiles are **private**. Being listed in the community is a switch the player turns on.
 - Public profiles show a chosen username, openings and, if the player links one, a chess account. Never an email address or real name.
-- No messages or comments in this version, so there's nothing to moderate except usernames: reserved names, a block list and a report button. A name reported from three networks, by accounts more than a day old, is hidden until its owner picks another. The README says how the owner can look at reports, hide a name or give one back.
+- No messages or comments in this version, so there's nothing to moderate except usernames: reserved names, a block list and a report button. A name reported from five networks within 30 days, by accounts more than a day old, is hidden until its owner picks another. The README says how the owner can look at reports, hide a name or give one back.
 - Being listed is for players aged 13 and over. That age is our default; the owner can change it.
 - Players' pages ask search engines not to list them.
 - Download my data and Delete my account are on `/me/` from day one.

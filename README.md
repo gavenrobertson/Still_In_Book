@@ -34,10 +34,12 @@ Accounts use a Cloudflare D1 database called `still-in-book`, which already exis
 
 Google sign-in needs an OAuth client of type "Web application" in Google Cloud, with `https://still-in-book.gaven-robertson.workers.dev/api/auth/google/callback` as its redirect address. Store its two values with `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET`. The button stays hidden until both are set.
 
+Notes of networks and addresses, used to limit abuse, are mixed with a secret called `NOTE_KEY`. Any long random text will do: `openssl rand -hex 32 | npx wrangler secret put NOTE_KEY`.
+
 Password reset emails go through Cloudflare Email Service. Set up a domain there (Compute, then Email Service, then Onboard Domain) and have the Workers Paid plan, which is needed to email anyone who isn't a verified address of yours. Then add the sender to `wrangler.jsonc` as `"vars": { "RESET_FROM": "hello@your-domain" }` and deploy. Until then "Forgot your password?" stays hidden and the form says resets aren't available.
 
 ## Look after the community
-Players appear only if they choose to. A username is hidden by itself once accounts on three different networks, each more than a day old, have reported it; its owner can pick another. To see recent reports:
+Players appear only if they choose to. A username is hidden by itself once accounts on five different networks, each more than a day old, within 30 days have reported it; its owner can pick another. To see recent reports:
 ```bash
 npx wrangler d1 execute still-in-book --remote --command "SELECT name, reason, count(*) AS reports, datetime(max(created), 'unixepoch') AS latest FROM reports GROUP BY name, reason ORDER BY max(created) DESC LIMIT 50"
 ```

@@ -586,7 +586,7 @@ test("linking Chess.com shows what recent games opened with", async () => {
   assert.deepEqual(cols[1], [["Caro-Kann Defense", "1 game: won 1, drew 0, lost 0"]]);
   assert.deepEqual(cols[2], [["King's Indian Defense", "1 game: won 0, drew 0, lost 1"]]);
   await page.getByRole("button", { name: "Make the Italian Game your primary opening as White" }).click();
-  await page.getByText("You chose the Italian Game. 2 of your 3 games got there.").waitFor();
+  await page.getByText("You chose the Italian Game. It came up in 2 of your 3 games.").waitFor();
   await page.locator('[data-slot="white1"] .slot-name', { hasText: "Italian Game" }).waitFor();
   await page.getByRole("button", { name: "Unlink Knightly" }).click();
   await page.getByLabel("Chess.com username").waitFor();

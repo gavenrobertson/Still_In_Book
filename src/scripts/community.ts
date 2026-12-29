@@ -42,6 +42,12 @@ function row(p: Player) {
   const own = p.name === mine?.user?.name, both = own ? [] : [...new Set(p.playing.filter((x) => mine?.playing.some((y) => y.slug === x.slug)).map((x) => x.opening))];
   if (own) words.append(el("span", "both", "This is you"));
   else if (both.length) words.append(el("span", "both", `You both play the ${both[0].replace(/^The /, "")}${both.length > 1 ? ` and ${both.length - 1} more` : ""}`));
+  // Read out as the name, with the rest as a description.
+  const n = words.querySelector(".name")!;
+  n.id = `player-${p.name}`;
+  plays.id = `plays-${p.name}`;
+  a.setAttribute("aria-labelledby", n.id);
+  a.setAttribute("aria-describedby", plays.id);
   a.append(words, plays);
   li.append(a);
   return li;
@@ -57,10 +63,10 @@ function chips() {
   box.replaceChildren(off, link);
 }
 function nobody(filtered: boolean) {
-  const box = $("none");
-  const words = filtered ? ["Nobody here fits that.", "Try a shorter name, or part of an opening's name."] : ["Nobody's here yet.", "The community starts with whoever adds themselves first. Choose a username, tick the box on your Me page, and other players can find you."];
+  const box = $("none"), only = opening && !q.value.trim() && !rating.value ? find(opening) : undefined;
+  const words = only ? [`Nobody here plays the ${only.name.replace(/^The /, "")} yet.`, "Do you? Put it on your Me page and join the community, and the next person who looks will find you."] : filtered ? ["Nobody here fits that.", "Try a shorter name, or part of an opening's name."] : ["Nobody's here yet.", "The community starts with whoever adds themselves first. Choose a username, tick the box on your Me page, and other players can find you."];
   const row = el("p", "actions");
-  if (filtered) row.append(button("Clear the search", "btn", () => { q.value = ""; rating.value = ""; opening = ""; load(); q.focus(); }));
+  if (filtered) row.append(button(only ? "See everyone" : "Clear the search", "btn", () => { q.value = ""; rating.value = ""; opening = ""; load(); q.focus(); }));
   else { const a = el("a", "btn primary", "Be the first"); a.href = url("/me/#community"); row.append(a); }
   box.replaceChildren(el("h2", "", words[0]), el("p", "", words[1]), row);
   box.hidden = false;
@@ -77,7 +83,7 @@ async function load(from = 0) {
   catch (e) {
     if (now !== turn) return;
     $("count").textContent = (e as Error).message;
-    if (!from) { list.replaceChildren(); $("none").hidden = true; }
+    if (!from) { shown = []; list.replaceChildren(); $("none").hidden = true; }
     $("more").textContent = "Try again";
     $("foot").hidden = false;
     return;
@@ -90,7 +96,7 @@ async function load(from = 0) {
   $("more").textContent = "Show more";
   $("foot").hidden = !page.more;
   $("none").hidden = true;
-  $("join").hidden = !page.total || !!mine?.user?.listed;
+  $("join").hidden = (!page.total && !opening) || !!mine?.user?.listed;
   if (!page.total) nobody(!!search);
 }
 
@@ -106,5 +112,9 @@ read();
 Promise.all([
   file<Opening[]>("/data/openings.json").then((o) => { openings = o; }, () => {}),
   signedIn() ? me().then((a) => { mine = a; }, () => {}) : null,
-]).then(() => load());
+]).then(() => {
+  // A mistyped or outdated link shows everyone.
+  if (openings.length && !find(opening)) opening = "";
+  load();
+});
 onSwitch(() => location.reload());

@@ -7,12 +7,13 @@ import "../../styles/community.css";
 <Base title="A player | Still in Book" description="What one player plays as White and as Black, and the openings they've saved." current="community" hidden>
   <section class="on-red page-head">
     <div class="wrap">
-      <p class="crumb"><a href={url("/community/")}>Other players</a></p>
+      <p class="crumb"><a href={url("/community/")}>Community</a></p>
       <h1 data-name>One moment</h1>
       <p class="lead" data-lead>Finding this player.</p>
     </div>
   </section>
   <div data-found hidden>
+    <p class="wrap own" data-own hidden>This is your page, as others see it. <a href={url("/me/#community")}>Change it on your Me page</a>.</p>
     <section class="wrap section" aria-labelledby="plays-title">
       <h2 id="plays-title">What they play</h2>
       <div class="jobs" data-jobs></div>
@@ -24,7 +25,6 @@ import "../../styles/community.css";
       </div>
     </section>
     <section class="wrap section part">
-      <p class="own" data-own hidden>This is your page, as others see it. <a href={url("/me/#community")}>Change it on your Me page</a>.</p>
       <p data-flag><button class="link" type="button" data-report>Report this username</button></p>
       <p class="soft" role="status" data-reported></p>
     </section>

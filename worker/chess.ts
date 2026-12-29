@@ -1,12 +1,17 @@
 // Linking a Chess.com account. Chess.com has no sign-in we can use, so the player shows it's theirs by putting
 // a short code in the Location on their profile, which anyone can read through its public data.
-import { json, Problem, random, type Env, type User } from "./env";
+import { json, Problem, random, visitorKey, type Env, type User } from "./env";
 
 const now = () => Math.floor(Date.now() / 1000);
 /** A code works for a day. */
 const LASTS = 86_400;
 const PACES = ["rapid", "blitz", "bullet", "daily"] as const;
 const AWAY = "Chess.com isn't answering right now. Try again in a few minutes.";
+
+/** Chess.com would turn us all away if one person could make us ask it over and over. */
+async function gently(req: Request, env: Env) {
+  if (!(await env.TRIES.limit({ key: `chess ${visitorKey(req)}` })).success || !(await env.SIGNINS.limit({ key: "chess" })).success) throw new Problem(429, "That's a lot of checks. Wait a minute, then try again.");
+}
 
 interface Profile { username: string; url: string; player_id: number; location?: string }
 interface Row { name: string; player: number; code: string | null; begun: number; linked: number; rating: number | null; pace: string | null; checked: number | null }
@@ -37,10 +42,11 @@ export const chessRow = (env: Env, id: string) => env.DB.prepare("SELECT name, p
 export const chessView = (r: Row | null | undefined) => (!r || (!r.linked && r.begun < now() - LASTS) ? null : { name: r.name, linked: !!r.linked, code: r.linked ? null : r.code, rating: r.rating, pace: r.pace, checked: r.checked });
 
 /** Names the account and gives out the code. */
-export async function claimChess(env: Env, user: User, name: unknown) {
+export async function claimChess(req: Request, env: Env, user: User, name: unknown) {
   if (typeof name !== "string" || !/^[A-Za-z0-9_-]{3,25}$/.test(name)) throw new Problem(400, "Check the username. It's the one in your Chess.com profile's address.");
   const had = await chessRow(env, user.id).first<Row>();
   if (had?.linked) throw new Problem(409, `${had.name} is linked already. Unlink it first.`);
+  await gently(req, env);
   const p = await profile(env, name);
   if (!p) throw new Problem(400, "Chess.com has no player with that username.");
   // The same name again keeps its code, so one already put on the profile still works.
@@ -52,10 +58,17 @@ export async function claimChess(env: Env, user: User, name: unknown) {
 }
 
 /** Looks for the code, or brings a linked account's rating up to date. */
-export async function checkChess(env: Env, user: User) {
+export async function checkChess(req: Request, env: Env, user: User) {
   const row = await chessRow(env, user.id).first<Row>();
   if (!row || !chessView(row)) throw new Problem(400, "That code has run out. Enter your username again for a new one.");
-  if (!row.linked) {
+  if (row.linked && (row.checked ?? 0) > now() - 3600) return json({ chess: chessView(row) });
+  await gently(req, env);
+  if (row.linked) {
+    const p = await profile(env, row.name).catch(() => null);
+    if (!p) return json({ chess: chessView(row) });
+    // The name now belongs to someone else.
+    if (p.player_id !== row.player) return dropChess(env, user);
+  } else {
     const p = await profile(env, row.name);
     if (!p || p.player_id !== row.player) throw new Problem(400, "Chess.com has no player with that username now. Enter it again.");
     if (!(typeof p.location === "string" && p.location.toLowerCase().includes(row.code!))) return json({ chess: chessView(row) });

@@ -440,6 +440,8 @@ test("searching by username and by opening", async () => {
   assert.equal((await visitor().go("/api/community?opening=nope")).status, 400);
   assert.equal((await find("q=search_ann&rating=1200-1599")).total, 0, "no rating, no match");
   assert.equal((await find("q=' OR 1=1 --")).total, 0);
+  for (const q of ["caro kann", "Caro–Kann defence", "CARO"]) assert.ok((await find(`q=${encodeURIComponent(q)}`)).players.some((p) => p.name === "search_ann"), q);
+  for (const q of ["a".repeat(60), "_".repeat(40), "é".repeat(60)]) assert.equal((await visitor().go(`/api/community?q=${encodeURIComponent(q)}`)).status, 200);
 });
 
 test("a long list comes a page at a time, each player once", async () => {
@@ -453,21 +455,21 @@ test("a long list comes a page at a time, each player once", async () => {
 test("usernames other people would mind are refused, ordinary ones aren't", async () => {
   const a = visitor();
   await a.signIn("namer2");
-  for (const name of ["Admin", "still_in_book", "f_u_c_k", "sh1tposter", "Big_Dick", "dick99", "a55"]) assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 400, name);
-  for (const name of ["Dickens", "peacock", "classy", "skyscraper", "chess_therapist", "Essex_king", "Titania", "grass-hopper"]) assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 200, name);
+  for (const name of ["Admin", "still_in_book", "f_u_c_k", "sh1tposter", "Big_Dick", "dick99", "a55", "s1ut", "assho1e", "h1t1er", "nlgger", "chinks", "cocksucker", "BIGDICK", "adm1n", "m0derator", "chesscom_support", "fuuuuck"]) assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 400, name);
+  for (const name of ["Dickens", "peacock", "classy", "skyscraper", "chess_therapist", "Essex_king", "Titania", "grass-hopper", "Harshit", "Akshita", "Ishita", "Ignazio", "push_it", "badminton", "Will1234", "modern_benoni", "Billy"]) assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 200, name);
 });
 
 test("a username several people report is hidden until it's changed", async () => {
-  const bad = await listed("reported_one"), names = ["rep_a", "rep_b", "rep_c", "rep_new"], reporters = names.map(() => visitor());
+  const bad = await listed("reported_one"), names = ["rep_a", "rep_b", "rep_c", "rep_new", "rep_d", "rep_e"], reporters = names.map(() => visitor());
   await Promise.all(reporters.map((r, i) => r.signIn(names[i])));
   const report = (r, reason = "rude") => r.send("POST", "/api/reports", { name: "Reported_One", reason }).then((x) => x.status);
   assert.equal((await visitor().send("POST", "/api/reports", { name: "reported_one", reason: "rude" })).status, 401);
   assert.equal(await report(bad), 400);
   assert.equal(await report(reporters[0], "nonsense"), 400);
-  s.sql(`UPDATE users SET created = created - 90000 WHERE id IN ('${reporters.slice(0, 3).map((r) => r.id).join("','")}')`);
-  for (const r of [0, 0, 0, 3, 1]) assert.equal(await report(reporters[r]), 200);
-  assert.equal((await find("q=reported_one")).total, 1, "two older accounts and a new one aren't enough");
-  assert.equal(await report(reporters[2]), 200);
+  s.sql(`UPDATE users SET created = created - 90000 WHERE id IN ('${reporters.filter((_, i) => i !== 3).map((r) => r.id).join("','")}')`);
+  for (const r of [0, 0, 0, 3, 1, 2, 4]) assert.equal(await report(reporters[r]), 200);
+  assert.equal((await find("q=reported_one")).total, 1, "four older accounts and a new one aren't enough");
+  assert.equal(await report(reporters[5]), 200);
   assert.equal((await find("q=reported_one")).total, 0);
   assert.equal((await visitor().go("/api/players/reported_one")).status, 404);
   assert.equal((await bad.me()).user.barred, true);
@@ -476,6 +478,15 @@ test("a username several people report is hidden until it's changed", async () =
   await bad.send("PUT", "/api/me/name", { name: "better_name" });
   assert.equal((await bad.me()).user.barred, false);
   assert.equal((await find("q=better_name")).total, 1);
+  // A name taken over from someone else starts with a clean slate.
+  s.sql("DELETE FROM barred");
+  const next = await listed("new_holder");
+  assert.equal((await next.send("PUT", "/api/me/name", { name: "reported_one" })).status, 200);
+  assert.equal(await report(reporters[5]), 200);
+  assert.equal((await next.me()).user.barred, false);
+  // Names from before these rules can't be shown either.
+  s.sql(`UPDATE users SET name = 'fuck_you', listed = 0 WHERE id = '${next.id}'`);
+  assert.equal((await next.send("PUT", "/api/me/listed", { on: true })).status, 409);
 });
 
 test("linking Chess.com takes proof, and the newest proof wins", async () => {
@@ -503,11 +514,22 @@ test("linking Chess.com takes proof, and the newest proof wins", async () => {
   s.chess.magnus99.location = other.code;
   assert.equal((await (await b.send("POST", "/api/chess")).json()).chess.linked, true);
   assert.equal((await a.me()).chess, null);
+  const before = s.chess.agents.length;
+  await b.send("POST", "/api/chess");
+  assert.equal(s.chess.agents.length, before, "a rating is looked up once an hour at most");
+  s.sql(`UPDATE chess SET checked = 0 WHERE user_id = '${b.id}'`);
   s.chess.down = true;
   assert.equal((await b.send("POST", "/api/chess")).status, 200, "a linked account survives Chess.com being down");
   assert.equal((await a.send("PUT", "/api/chess", { name: "magnus99" })).status, 502);
   s.chess.down = false;
+  const greedy = visitor();
+  await greedy.signIn("greedy");
+  const asks = await Promise.all(Array.from({ length: 25 }, () => greedy.send("PUT", "/api/chess", { name: "magnus99" }).then((r) => r.status)));
+  assert.ok(asks.includes(429), "one network can't make us flood Chess.com");
   assert.ok(s.chess.agents.every((x) => x === "still-in-book/1.0 (website)"));
+  // The name passes to another player on Chess.com.
+  s.chess.magnus99.id = 7999;
+  assert.equal((await (await b.send("POST", "/api/chess")).json()).chess, null);
   await b.send("DELETE", "/api/chess");
   assert.equal((await b.me()).chess, null);
 });

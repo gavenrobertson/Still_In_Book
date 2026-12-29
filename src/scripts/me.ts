@@ -161,6 +161,7 @@ $("listed").addEventListener("change", async () => {
 });
 
 // ---- Chess.com
+const PUBLIC = "If you're in the community, everyone can see your Chess.com name and rating.";
 let looking = 0, tries = 0;
 /** One place shows the username box, the code to put on Chess.com, or the linked account. */
 function chess(focus = false) {
@@ -173,7 +174,7 @@ function chess(focus = false) {
     words.append(a, el("span", "soft small", ratingText(c) || "No rating yet"));
     off.setAttribute("aria-label", `Unlink ${c.name}`);
     row.append(words, off);
-    spot.replaceChildren(row, para("If you're in the community, other players see this name and rating.", "soft small"));
+    spot.replaceChildren(row, para(PUBLIC, "soft small"));
     if (focus) { spot.tabIndex = -1; spot.focus(); }
     return;
   }
@@ -214,7 +215,7 @@ function chess(focus = false) {
     chess(true);
   }, () => name.input);
   f.querySelector<HTMLButtonElement>(".btn")!.type = "submit";
-  spot.replaceChildren(para("See which openings your recent games really reached. We'll never ask for your Chess.com password.", "soft small"), f);
+  spot.replaceChildren(para("See which openings your recent games really reached. We'll never ask for your Chess.com password.", "soft small"), para(PUBLIC, "soft small"), f);
   if (focus) name.input.focus();
 }
 
@@ -231,14 +232,14 @@ async function games() {
   catch { note.textContent = "Chess.com isn't answering right now."; return spot.replaceChildren(button("Try again", "btn", games)); }
   if (account.chess?.name !== c.name) return;
   if (!seen.total) { note.textContent = "No games on Chess.com in the last few months you played."; return; }
-  note.textContent = `Your last ${seen.total} ${seen.total === 1 ? "game" : "games"} as ${c.name}, by the opening each one reached.`;
+  note.textContent = `Your last ${seen.total} ${seen.total === 1 ? "game" : "games"} as ${c.name}, by the opening each one reached. Your opponent has a say in that too.`;
   const draw = () => spot.replaceChildren(...(Object.keys(JOBS) as Job[]).map((job) => {
     const col = el("section", "job"), list = el("ul", "tallies"), { games: n, openings: all } = seen[job], first = account.playing.find((p) => p.job === job && p.rank === 1);
     col.append(el("h3", "", JOBS[job]));
     if (!n) { col.append(para("No games.", "soft")); return col; }
     if (first) {
       const hit = all.find((t) => t.slug === first.slug)?.games ?? 0;
-      col.append(para(`You chose the ${first.opening.replace(/^The /, "")}. ${hit || "None"} of your ${n === 1 ? "one game" : `${n} games`} got there.`, "said"));
+      col.append(para(`You chose the ${first.opening.replace(/^The /, "")}. It came up in ${hit} of your ${n === 1 ? "one game" : `${n} games`}.`, "said"));
     }
     // The other side has a say too, so only openings that are this player's to choose can be made primary.
     const offer = first ? undefined : all.find((t) => find(t.slug)?.jobs.includes(job));

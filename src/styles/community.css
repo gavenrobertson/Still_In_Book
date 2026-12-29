@@ -1,7 +1,7 @@
 .lib-head .lead { margin-top: var(--space-3); color: var(--red-soft); }
 .people-page { padding-block: var(--space-4) var(--space-7); }
 .people li { border-bottom: 1px solid var(--line); }
-.person { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-2) var(--space-4); padding-block: var(--space-4); text-decoration: none; }
+.person { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-2) var(--space-4); padding-block: var(--space-4); text-decoration: none; grid-template-rows: auto 1fr; }
 .person:hover { color: inherit; background: var(--red-wash); }
 .person:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.12em; }
 .person .diagram { grid-row: span 2; }
@@ -17,11 +17,13 @@
 .none { padding-block: var(--space-6); }
 .none p { margin-top: var(--space-2); }
 .none .actions { margin-top: var(--space-4); }
-.crumb { margin-bottom: var(--space-3); font: 600 var(--text-m)/1.2 var(--font-display); }
+.crumb { font: 600 var(--text-m)/1.2 var(--font-display); }
+.crumb a, .own a { display: inline-flex; align-items: center; min-height: var(--control); }
+.own { padding-top: var(--space-4); max-width: var(--page); }
 .page-head h1[data-name] { overflow-wrap: anywhere; }
 @media (min-width: 640px) { .person { grid-template-columns: 132px minmax(0, 1fr); } }
 @media (min-width: 900px) {
-  .person { grid-template-columns: 148px minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-5); }
+  .person { grid-template-columns: 148px minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: none; gap: var(--space-5); }
   .person .diagram { grid-row: auto; }
   .person .plays { grid-column: auto; }
   .person .play { grid-template-columns: 11rem minmax(0, 1fr); align-items: baseline; }

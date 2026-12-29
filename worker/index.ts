@@ -180,8 +180,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     case "PUT /api/me/name": return json(await setName(req, env, user));
     case "PUT /api/me/listed": return setListed(env, user, (await body<{ on: boolean }>(req)).on);
     case "POST /api/reports": return report(req, env, user, await body(req, 2000));
-    case "PUT /api/chess": return claimChess(env, user, (await body<{ name: string }>(req, 2000)).name);
-    case "POST /api/chess": return checkChess(env, user);
+    case "PUT /api/chess": return claimChess(req, env, user, (await body<{ name: string }>(req, 2000)).name);
+    case "POST /api/chess": return checkChess(req, env, user);
     case "DELETE /api/chess": return dropChess(env, user);
     case "PUT /api/playing": return json(await setPlaying(req, env, user));
     case "PUT /api/saved": return json(await setSaved(req, env, user));

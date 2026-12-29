@@ -14,14 +14,14 @@ export const openingPage = (slug: string, moves: string[] = [], learn?: Side) =>
 export const playerPage = (name: string) => url(`/players/${name}/`);
 /** "against 1.e4", for the middle of a sentence. */
 export const jobText = (job: Job) => JOBS[job].replace(/^A/, "a");
-export const ratingText = (c: Chess) => (c.rating ? `${c.rating} ${c.pace}` : "");
+export const ratingText = (c: Chess) => (c.rating ? `rated ${c.rating} in ${c.pace}` : "");
 
 /** The three jobs side by side, a primary and a secondary opening in each. With `edit`, empty places show too and each can be changed. */
 export function jobColumns(playing: Playing[], find: (slug: string) => Opening | undefined, edit?: (job: Job, rank: 1 | 2, now?: Playing) => void) {
   return (Object.keys(JOBS) as Job[]).map((job) => {
     const col = el("section", "job"), mine = playing.filter((p) => p.job === job);
     col.append(el("h3", "", JOBS[job]));
-    if (edit) col.append(para(JOB_HELP[job], "soft"));
+    if (edit || job !== "white") col.append(para(JOB_HELP[job], "soft"));
     if (!edit && !mine.length) col.append(para("Nothing chosen yet.", "soft"));
     for (const rank of [1, 2] as const) {
       const now = mine.find((p) => p.rank === rank), o = now && find(now.slug);

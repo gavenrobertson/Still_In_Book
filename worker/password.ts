@@ -1,7 +1,7 @@
 // Email and password accounts. The browser turns the password into a key slowly (src/lib/password.ts) and sends
 // only that, so the password itself never reaches us. We scramble the key again with a random salt before keeping it.
 import { beginLink, sessionHash, startSession, unlink } from "./auth";
-import { json, Problem, random, sha256, visitorKey, type Env, type User } from "./env";
+import { json, note, Problem, random, sha256, visitorKey, type Env, type User } from "./env";
 
 const now = () => Math.floor(Date.now() / 1000);
 const LASTS = 3600, AGAIN = 300, DAY = 86_400;
@@ -74,7 +74,7 @@ export async function change(req: Request, env: Env, user: User, data: Partial<E
       : env.DB.prepare(`INSERT INTO passwords (user_id, email, salt, hash) SELECT ?1, ?2, ?3, ?4 WHERE ${LIVE} AND NOT EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1)`).bind(user.id, email, salt, hash, here),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND hash <> ?2 AND EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1 AND hash = ?3)").bind(user.id, here, hash),
     // Someone who has shown the address is theirs can call off a link. Someone who hasn't might be blocking its real owner.
-    env.DB.prepare("UPDATE resets SET used = 1 WHERE about = ?1 AND EXISTS (SELECT 1 FROM passwords WHERE user_id = ?2 AND hash = ?3 AND confirmed = 1)").bind(await sha256(email), user.id, hash),
+    env.DB.prepare("UPDATE resets SET used = 1 WHERE about = ?1 AND EXISTS (SELECT 1 FROM passwords WHERE user_id = ?2 AND hash = ?3 AND confirmed = 1)").bind(await note(env, email), user.id, hash),
   ]).catch((e) => { if (/UNIQUE/i.test((e as Error).message)) throw new Problem(409, "That email already belongs to another account here."); throw e; });
   if (!wrote.meta.changes) throw new Problem(409, "Your sign-in details changed just now. Reload the page and try again.");
   return json({ email });
@@ -103,7 +103,7 @@ async function sendReset(origin: string, env: Env, email: string, asker: string)
       AND NOT EXISTS (SELECT 1 FROM resets WHERE about = ?2 AND created > ?3 - ${AGAIN})
       AND ((SELECT count(*) FROM resets WHERE about = ?2) < ${MOST.each} OR NOT EXISTS (SELECT 1 FROM resets WHERE about = ?2 AND used = 0 AND created > ?3 - ${LASTS}))
       AND (SELECT count(*) FROM resets WHERE asker = ?5) < ${MOST.asker}
-      AND (SELECT count(*) FROM resets) < (SELECT CASE confirmed WHEN 1 THEN ${MOST.all} ELSE ${MOST.all / 2} END FROM passwords WHERE email = ?4)`).bind(hash, await sha256(email), t, email, await sha256(asker)),
+      AND (SELECT count(*) FROM resets) < (SELECT CASE confirmed WHEN 1 THEN ${MOST.all} ELSE ${MOST.all / 2} END FROM passwords WHERE email = ?4)`).bind(hash, await note(env, email), t, email, await note(env, asker)),
     env.DB.prepare("SELECT count(*) AS n FROM resets"),
   ]);
   if (total.results[0].n >= MOST.all / 2) console.error("reset emails today", total.results[0].n);
@@ -126,7 +126,7 @@ async function sendReset(origin: string, env: Env, email: string, asker: string)
 /** The link belongs to the address, so it opens whichever account has that address now. All of it happens, or none. */
 export async function reset(req: Request, env: Env, data: Partial<Entry>) {
   const { salt, hash } = await fresh(keyOf(data.key)), email = emailOf(data.email);
-  const link = [await sha256(String(data.code ?? "")), await sha256(email), now() - LASTS, email];
+  const link = [await sha256(String(data.code ?? "")), await note(env, email), now() - LASTS, email];
   const GOOD = "EXISTS (SELECT 1 FROM resets WHERE hash = ?1 AND about = ?2 AND created > ?3 AND used = 0)";
   const [dropped, , wrote] = await env.DB.batch<{ user_id: string }>([
     // Until now nobody had shown the address was theirs, so any Google sign-in on the account could be someone else's.
