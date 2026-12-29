@@ -110,11 +110,20 @@
   .opening .facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; padding-block: var(--space-2); border-bottom: 1px solid var(--red-line); }
 }
 
-/* Wide windows have room to spare, so the red column gets a real share of it, with type a step up to match. */
+/* Wide windows have room to spare, so the words and the board are sized as a pair: the board first, then a column about two thirds
+   as wide, a fixed gap apart. The page is as wide as the two of them, so the menu ends where they do and it all sits in the middle. */
 @media (min-width: 1200px) {
-  .opening { --side: max(var(--gutter), calc((100vw - var(--page)) / 2 + var(--gutter))); --col: min(540px, 36vw); }
-  .opening.spread { grid-template-columns: calc(var(--side) + var(--col) + var(--space-6)) minmax(0, 1fr); }
-  .opening > .right { padding-right: max(var(--gutter), calc(var(--side) * 0.45)); }
+  :root:has(.opening) {
+    --gap: calc(2 * var(--space-6));
+    --board: max(380px, min(100vh - var(--header) - 160px, 30vw + 220px, 900px));
+    --col: max(0.69 * var(--board), min(1.05 * var(--board), min(1360px, 100vw) - 2 * var(--gutter) - var(--gap) - var(--board)));
+    --pair: calc(var(--col) + var(--gap) + var(--board));
+    --page: calc(var(--pair) + 2 * var(--gutter));
+  }
+  .opening.spread { grid-template-columns: calc(50% - var(--pair) / 2 + var(--col) + var(--space-6)) minmax(0, 1fr); }
+  .opening.spread > :is(.head, .next) { padding-inline: calc(100% - var(--col) - var(--space-6)) var(--space-6); }
+  .opening.spread > .right { padding-inline: var(--space-6) calc(100% - var(--board) - var(--space-6)); }
+  .opening .stage { max-width: none; }
   .opening > :is(.head, .next) { --text-s: 1.0625rem; --text-m: 1.25rem; --text-l: 1.625rem; --control: 52px; }
   .opening .fit .big, .opening .fit.big { font-size: clamp(2.25rem, 13cqi, 4.25rem); }
   .opening .blurb { font-size: 1.375rem; }

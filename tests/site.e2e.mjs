@@ -968,6 +968,17 @@ test("the red page is a whole number of squares tall, level with the board", asy
   }));
 });
 
+test("an opening's words and board are a balanced pair in the middle, as wide as the menu", async () => {
+  await Promise.all([[1200, 800], [1280, 720], [1440, 900], [1860, 1164], [2624, 1304]].map(async ([width, height]) => {
+    const page = await open("/openings/london-system/", { viewport: { width, height } });
+    const at = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), menu = r(".head-bar"), words = r(".modes"), board = r("[data-board]"); return { left: words.left - menu.left, right: menu.right - board.right, middle: words.left - (document.documentElement.clientWidth - board.right), gap: board.left - words.right, share: words.width / board.width, over: document.documentElement.scrollWidth - innerWidth }; });
+    const said = `${width}x${height}: ${JSON.stringify(at)}`;
+    assert.ok(Math.abs(at.left) < 2 && Math.abs(at.right) < 2 && Math.abs(at.middle) < 2, said);
+    assert.ok(at.gap > 90 && at.gap < 120 && at.share > 0.65 && at.share < 1.08 && at.over <= 0, said);
+    await page.context().close();
+  }));
+});
+
 test("Try replies: a second click never lands on something else, and Start again goes back to the opening", async () => {
   const page = await open("/openings/italian-game/?try", { reducedMotion: "no-preference", viewport: { width: 1860, height: 1164 } }), row = page.locator("[data-try-moves] button");
   await row.first().waitFor();

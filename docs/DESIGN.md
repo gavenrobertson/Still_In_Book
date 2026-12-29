@@ -67,7 +67,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 
 ## Layout
 - Spacing comes only from the scale above.
-- Grid: 12 columns, max 1360 px. Opening pages keep to the middle of the window at that width, however wide it is. The owner tried a full-width version with a much bigger title and didn't want it, then found the left side too small, so from 1200 px the red column is up to 540 px wide, its type and controls go up a step (text 20 px, small text 17 px, buttons 52 px), and the title stops at 68 px. The red page is one column of rows and controls, all the same width. The board is always the largest object on a screen that has one.
+- Grid: 12 columns, max 1360 px. Opening pages keep to the middle of the window at that width, however wide it is. The owner tried a full-width version with a much bigger title and didn't want it, then found the left side too small and the board out of balance with it. So from 1200 px the two are sized as a pair: the board first (up to 900 px), then the red column at about two thirds of it or more, never wider than the board by more than a hair, with a fixed 104 px between them. The pair sits in the middle and the menu is exactly as wide. Type and controls there go up a step (text 20 px, small text 17 px, buttons 52 px), and the title stops at 68 px. The red page is one column of rows and controls, all the same width. The board is always the largest object on a screen that has one.
 - Full-bleed red panels alternate with white pages. Two per page at most.
 - Rules and space separate things, not cards. A list is a ruled list.
 - Radius: `--radius-control` on controls and board corners, 0 on sections. No pills.
