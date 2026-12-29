@@ -30,9 +30,9 @@ The site runs on Cloudflare at https://still-in-book.gaven-robertson.workers.dev
 ```bash
 npm run deploy
 ```
-Accounts need two things set up once, before the first deploy that includes them:
-1. A database. Run `npx wrangler d1 create still-in-book` and put the id it prints in `wrangler.jsonc`. `npm run deploy` creates the tables.
-2. For Google sign-in, an OAuth client of type "Web application" in Google Cloud, with `https://still-in-book.gaven-robertson.workers.dev/api/auth/google/callback` as its redirect address. Store its two values with `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Until both are set, only Lichess is offered. Lichess needs no setup.
+Accounts use a Cloudflare D1 database called `still-in-book`, which already exists; `npm run deploy` applies any new `migrations/` to it. Lichess sign-in needs no setup.
+
+Google sign-in needs an OAuth client of type "Web application" in Google Cloud, with `https://still-in-book.gaven-robertson.workers.dev/api/auth/google/callback` as its redirect address. Store its two values with `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Until both are set, only Lichess is offered.
 
 Settings are in `wrangler.jsonc`. If you add your own domain, change the address in `astro.config.mjs` so search engines get the right links. `dist/` also works on any other static host, without accounts.
 

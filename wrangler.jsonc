@@ -13,9 +13,9 @@
     "html_handling": "force-trailing-slash",
     "run_worker_first": ["/api/*"]
   },
-  // The id is filled in when the database is created. Local runs and tests don't need it.
+  // The live database. Local runs and tests use their own copy on disk.
   "d1_databases": [
-    { "binding": "DB", "database_name": "still-in-book", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "still-in-book", "database_id": "08717949-d83f-4216-9f92-9f8cc97fda48", "migrations_dir": "migrations" }
   ],
   "ratelimits": [
     { "name": "WRITES", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
