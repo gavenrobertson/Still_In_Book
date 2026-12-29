@@ -110,6 +110,25 @@
   .opening .facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; padding-block: var(--space-2); border-bottom: 1px solid var(--red-line); }
 }
 
+/* Wide windows have room to spare, so the red column gets a real share of it, with type a step up to match. */
+@media (min-width: 1200px) {
+  .opening { --side: max(var(--gutter), calc((100vw - var(--page)) / 2 + var(--gutter))); --col: min(540px, 36vw); }
+  .opening.spread { grid-template-columns: calc(var(--side) + var(--col) + var(--space-6)) minmax(0, 1fr); }
+  .opening > .right { padding-right: max(var(--gutter), calc(var(--side) * 0.45)); }
+  .opening > :is(.head, .next) { --text-s: 1.0625rem; --text-m: 1.25rem; --text-l: 1.625rem; --control: 52px; }
+  .opening .fit .big, .opening .fit.big { font-size: clamp(2.25rem, 13cqi, 4.25rem); }
+  .opening .blurb { font-size: 1.375rem; }
+  .opening .modes button, .opening .score li { font-size: var(--text-m); }
+  .opening .modes button { min-height: 56px; }
+  .opening .score .mv { min-height: 46px; }
+  .opening :is(.step, .pick) { font-size: 1.1875rem; }
+  .opening .pick { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .opening .facts div { grid-template-columns: 9rem minmax(0, 1fr); }
+  .opening .next .btn { font-size: var(--text-m); }
+  .opening .turn { grid-template-columns: 68px minmax(0, 1fr); min-height: 6.5rem; }
+  .opening .note { font-size: 1.1875rem; }
+}
+
 .note p + p { margin-top: var(--space-1); }
 .note .bad { font-family: var(--font-display); font-weight: 700; color: var(--red); }
 @media (min-width: 900px) { .opening .note { min-height: 4.6em; } }

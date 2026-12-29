@@ -19,3 +19,4 @@ Goes live only when every box is ticked.
 - [x] Opening pages back in the middle at their earlier size, with a tidier left side
 - [x] Missing Chess.com ratings filled in by the server
 - [x] Try replies made easier to follow: one question at a time, side names instead of "you", choices that wait while the board answers, "Start again", and moves right under the board on phones
+- [x] Left side of the opening pages clearly bigger on computers: wider column, larger text and buttons
