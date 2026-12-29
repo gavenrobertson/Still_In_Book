@@ -1,8 +1,11 @@
 import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedIn, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
+import { display, printPage } from "../lib/display";
+import { fresh, KINDS, room, type Kind, type Look } from "../lib/look";
 import { recentGames, type Recent } from "../lib/games";
 import { offer } from "../lib/offer";
 import { keyFor } from "../lib/password";
-import { addGoogle, box, checkEmail, checkNew, checkThere, form, googleLink, resetForm, signInForm } from "../lib/signin";
+import { live, neatChess, neatName } from "../lib/live";
+import { addGoogle, box, checkEmail, checkNew, checkThere, emailBox, form, googleLink, newPassword, resetForm, signInForm } from "../lib/signin";
 import { reducedMotion } from "../lib/motion";
 import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
 import { button, el, jobColumns, jobText, openingPage, playerPage, ratingText, savedLink, type Opening } from "../lib/players";
@@ -28,12 +31,17 @@ function choose(job: Job, rank: 1 | 2, now?: Playing) {
   const label = el("label", "", "Opening"), select = el("select"), save = el("button", "btn primary", "Save"), out = el("button", "btn", "Take it out"), bad = para("", "bad"), buttons = el("p", "actions");
   select.append(new Option("Choose one", "", true, !now));
   const pool = openings.filter((o) => o.jobs.includes(job)).sort((a, b) => a.name.localeCompare(b.name));
-  for (const [title, list] of [["Most played", pool.filter((o) => o.common === "main")], ["The rest", pool.filter((o) => o.common !== "main")]] as const) {
+  // The likely choices come first, and an empty place starts on the best of them: something they've saved or practiced and haven't placed.
+  const liked = [...new Set([...account.saved.map((s) => s.slug), ...all().map((l) => l.slug)])], placed = account.playing.filter((p) => p.job === job).map((p) => p.slug);
+  const yours = pool.filter((o) => liked.includes(o.slug)), guess = now ? undefined : liked.find((s) => !placed.includes(s) && yours.some((o) => o.slug === s));
+  for (const [title, list] of [["You've saved or practiced", yours], ["Most played", pool.filter((o) => o.common === "main" && !yours.includes(o))], ["The rest", pool.filter((o) => o.common !== "main" && !yours.includes(o))]] as const) {
+    if (!list.length) continue;
     const g = document.createElement("optgroup");
     g.label = title;
     g.append(...list.map((o) => new Option(o.name, o.slug, false, o.slug === now?.slug)));
     select.append(g);
   }
+  if (guess) select.value = guess;
   select.id = label.htmlFor = "ask-opening";
   save.type = out.type = "button";
   bad.setAttribute("role", "alert");
@@ -55,6 +63,7 @@ let lineNames: Map<string, string> | null = null, every = false;
 const FIRST = 6, FOLD = 240;
 async function saved() {
   const list = account.saved;
+  counts();
   if (list.some((s) => s.moves) && !lineNames) {
     const rows = await file<[string, string, string][]>("/data/lines.json").catch(() => []);
     lineNames = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
@@ -98,7 +107,50 @@ async function saved() {
   document.dispatchEvent(new Event("rows"));
 }
 
+// ---- the top of the page
+/** Only things that are true of this account. */
+function counts() {
+  const lines = all(), due = lines.filter((l) => isDue(l)).length, since = new Date(account.user!.created * 1000);
+  $("counts").replaceChildren(...[...(lines.length ? [[lines.length, lines.length === 1 ? "line learned" : "lines learned"], [due, "due today"]] : []), ...(account.saved.length ? [[account.saved.length, "saved"]] : []), [since.getFullYear(), `here since ${since.toLocaleDateString("en", { month: "long" })}`]].map(([n, what]) => {
+    const d = el("div");
+    d.append(el("dt", "", String(what)), el("dd", "", String(n)));
+    return d;
+  }));
+}
+/** The board of pieces and the panel that changes it. A change shows at once and is saved a moment later. */
+function dress() {
+  const head = $("profile"), panel = $<HTMLFormElement>("look"), note = $("look-note");
+  let kept = account.user!.look, timer = 0;
+  const board = display($("display"), kept ?? fresh(), { onChange: (l) => changed(l) });
+  const tick = (l: Look) => {
+    for (const k of KINDS) { const box = panel.querySelector<HTMLInputElement>(`[value="${k}"]`)!; box.checked = l.set[k] !== undefined; box.disabled = box.checked && Object.keys(l.set).length === 1; }
+    for (const name of ["paint", "page"] as const) panel.querySelector<HTMLInputElement>(`[name="${name}"][value="${l[name]}"]`)!.checked = true;
+    printPage(head, l.page);
+  };
+  const send = async (l: Look | null) => {
+    clearTimeout(timer);
+    timer = 0;
+    try { await api("PUT", "/me/look", { look: l }); kept = l; if (!timer) note.textContent = "Saved."; }
+    catch (e) { if (timer) return; board.wear(kept ?? fresh()); tick(board.look); note.textContent = (e as Error).message; $<HTMLDetailsElement>("yours").open = true; }
+  };
+  function changed(l: Look, wait = 700) { tick(l); note.textContent = ""; clearTimeout(timer); timer = window.setTimeout(() => send(l), wait); }
+  const wear = (l: Look) => { board.wear(l); changed(l); };
+  panel.addEventListener("change", (e) => {
+    const { name, value, checked } = e.target as HTMLInputElement, l = structuredClone(board.look);
+    if (name === "piece") { if (checked) l.set[value as Kind] = room(l); else delete l.set[value as Kind]; }
+    else if (name === "paint") l.paint = value as Look["paint"];
+    else l.page = value as Look["page"];
+    wear(l);
+  });
+  panel.addEventListener("submit", (e) => e.preventDefault());
+  $("undress").addEventListener("click", () => { const l = fresh(); board.wear(l); tick(l); note.textContent = ""; send(null); });
+  // Leaving straight after a change still saves it.
+  document.addEventListener("visibilitychange", () => { if (document.hidden && timer) send(board.look); });
+  tick(board.look);
+}
+
 function practice() {
+  counts();
   const lines = all(), due = lines.filter((l) => isDue(l)).length;
   $("go-practice").classList.toggle("primary", !!due);
   $("practice").textContent = !lines.length ? "Finish a line from memory and it's kept here, with the day it's next due."
@@ -142,6 +194,8 @@ function password() {
   const email = box("change-email", "Email", { type: "email", autocomplete: "username", inputMode: "email", maxLength: 254, value: had ?? "" });
   const now = box("change-now", "Current password", { type: "password", autocomplete: "current-password" });
   const next = box("change-next", "New password", { type: "password", autocomplete: "new-password" }, had ? "10 characters or more. Leave it empty to keep the one you have." : "10 characters or more.");
+  emailBox(email);
+  newPassword(next, () => email.input.value);
   const send = el("button", "btn primary", "Save");
   const d = dialog(had ? "Change your email or password" : "Add email and password", ...(had ? [para("Your other devices will be signed out.")] : []), form([email.wrap, ...(had ? [now.wrap] : []), next.wrap], send, async () => {
     const to = checkEmail(email.input);
@@ -219,18 +273,19 @@ function chess(focus = false) {
     const again = () => { clearTimeout(looking); if (tries++ < 40) looking = window.setTimeout(() => (document.hidden ? again() : look(false)), 60_000); };
     const check = button("Check", "btn", () => look(true));
     row.append(check, button("Use a different account", "link", () => attempt(async () => { await api("DELETE", "/chess"); account.chess = null; chess(true); })));
-    spot.replaceChildren(para(`To show that ${c.name} is yours:`), steps, row, said);
+    spot.replaceChildren(para("Step 2 of 2: show it's you", "rank"), para(`To show that ${c.name} is yours:`), steps, row, said);
     if (focus) copy.focus();
     if (account.chess === c) again();
     return;
   }
   const name = box("chess-name", "Chess.com username", { autocomplete: "off", autocapitalize: "none", spellcheck: false, maxLength: 25 });
   const f = form([name.wrap], button("Link it", "btn", () => {}), async () => {
-    account.chess = (await api<{ chess: Linked | null }>("PUT", "/chess", { name: checkThere(name.input, "Enter your Chess.com username.").trim() })).chess;
+    account.chess = (await api<{ chess: Linked | null }>("PUT", "/chess", { name: neatChess(checkThere(name.input, "Enter your Chess.com username.")) })).chess;
     chess(true);
   }, () => name.input);
   f.querySelector<HTMLButtonElement>(".btn")!.type = "submit";
-  spot.replaceChildren(para("See which openings your recent games really reached. We'll never ask for your Chess.com password.", "soft small"), para(PUBLIC, "soft small"), f);
+  name.input.addEventListener("blur", () => { name.input.value = neatChess(name.input.value); });
+  spot.replaceChildren(para("Step 1 of 2: who you are there", "rank"), para("See which openings your recent games really reached. We'll never ask for your Chess.com password.", "soft small"), para(PUBLIC, "soft small"), f);
   if (focus) name.input.focus();
 }
 
@@ -275,7 +330,7 @@ async function games() {
   draw();
 }
 
-const greet = () => { $("lead").textContent = `${account.user!.name ? `Signed in as ${account.user!.name}. ` : ""}${account.playing.length ? "What you play, what's due, and what you've saved." : "Start with one opening for White. You can change it whenever you like."}`; };
+const greet = () => { document.querySelector("h1")!.textContent = account.user!.name || "Your openings"; document.querySelector("h1")!.style.setProperty("--len", `${(account.user!.name || "").length || 8}`); $("lead").textContent = account.playing.length ? "What you play, what's due, and what you've saved." : "Start with one opening for White. You can change it whenever you like."; };
 
 async function start() {
   const params = new URLSearchParams(location.search), said = params.get("problem");
@@ -285,6 +340,7 @@ async function start() {
   if (sent) {
     history.replaceState(null, "", location.pathname);
     let email = "";
+    $("profile").classList.add("bare");
     try { email = decodeURIComponent(sent[2]); } catch { /* a broken link, which the server refuses */ }
     document.querySelector("h1")!.textContent = "Choose a new password";
     $("lead").textContent = "Then you're signed in, and everything you saved is still here.";
@@ -301,7 +357,7 @@ async function start() {
   const tell = () => { if (said) problem(PROBLEMS[said] ?? PROBLEMS.failed); };
   const early = signedIn() ? file<Opening[]>("/data/openings.json").catch(() => null) : null;
   try { account = await me(); }
-  catch (e) { $("out").hidden = false; return problem((e as Error).message); }
+  catch (e) { $("out").hidden = false; $("profile").classList.add("bare"); return problem((e as Error).message); }
   if (!account.user) {
     const f = signInForm(account, "/me/", sign === "in" || sign === "up" ? { mode: sign === "in" ? "in" : "new" } : {});
     $("enter").replaceChildren(f);
@@ -310,7 +366,7 @@ async function start() {
     return tell();
   }
   try { openings = await early ?? await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
-  who(); jobs(); practice(); community(); chess();
+  dress(); who(); jobs(); practice(); community(); chess();
   $("in").hidden = false;
   tell();
   await saved();
@@ -323,9 +379,17 @@ async function start() {
   if (c?.linked && (c.checked ?? 0) < Date.now() / 1000 - 86_400) api<{ chess: Linked | null }>("POST", "/chess").then((r) => { account.chess = r.chess; chess(); }, () => {});
 }
 
+const nameBox = $("name-form").querySelector("input")!;
+live(nameBox, $("name-form"), async (name) => {
+  if (name === account.user!.name) return {};
+  try { const { wrong } = await api<{ wrong: string }>("GET", `/me/name?try=${encodeURIComponent(name)}`); return wrong ? { bad: wrong } : { ok: `${name} is free. Press Save name to take it.` }; }
+  catch { return {}; } // Saving says so if something's wrong.
+}, { tidy: neatName, soon: true });
 $("name-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const input = $("name-form").querySelector("input")!, help = $("name-help");
+  const input = nameBox, help = $("name-help");
+  input.value = neatName(input.value);
+  input.dispatchEvent(new Event("told"));
   help.classList.remove("bad");
   try {
     account.user!.name = (await api<{ name: string }>("PUT", "/me/name", { name: input.value.trim() })).name;

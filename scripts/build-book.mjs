@@ -17,6 +17,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { families as editorial } from "../src/data/families.mjs";
+import { history } from "../src/data/history.mjs";
 import { notes } from "../src/data/notes.mjs";
 import { positionCode } from "../src/lib/hash.js";
 
@@ -246,6 +247,7 @@ for (const f of editorial) {
   out.push({
     slug: f.slug, name: f.name, aka: f.aka ?? "", side: f.side, kind: f.kind, style: f.style, level: f.level, common: f.common,
     blurb: f.blurb, white: f.white, black: f.black, tip: f.tip,
+    history: history[f.slug]?.[0] ?? "", intent: history[f.slug]?.[1] ?? "",
     first: main[0], jobs, start, replies, main, fen: nodes[end].fen,
     eco: ecos[0] === ecos.at(-1) ? ecos[0] : `${ecos[0]}–${ecos.at(-1)}`,
     vols: [...new Set(ecos.map((e) => e[0]))].join(""),
@@ -257,6 +259,9 @@ for (const f of editorial) {
   });
 }
 function rank(c) { return { main: 0, side: 1, rare: 2 }[c]; }
+
+for (const f of out) if (!f.history || !f.intent) problems.push(`${f.name} has no history in history.mjs`);
+for (const slug of Object.keys(history)) if (!out.some((f) => f.slug === slug)) problems.push(`history.mjs: no opening called ${slug}`);
 
 if (problems.length) {
   console.error(`build-book: ${problems.length} problem(s)`);

@@ -1,4 +1,5 @@
 // Talks to the account server. Everything on the site works without it.
+import type { Look } from "./look";
 import type { Side } from "./types";
 import { url } from "./text";
 
@@ -11,7 +12,7 @@ export interface Linked { name: string; linked: boolean; code: string | null; ra
 export interface Account {
   /** Which ways in are switched on besides email and password. */
   google: boolean; resets: boolean;
-  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean; /** The username was reported, so nobody else sees it. */ barred: boolean; /** Signed in here within the last few minutes. */ fresh: boolean } | null;
+  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean; look: Look | null; /** The username was reported, so nobody else sees it. */ barred: boolean; /** Signed in here within the last few minutes. */ fresh: boolean } | null;
   chess: Linked | null;
   playing: Playing[]; saved: SavedOpening[]; practice: PracticeLine[];
 }

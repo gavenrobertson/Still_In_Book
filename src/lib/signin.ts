@@ -1,5 +1,6 @@
 // The one form for getting in: create an account, sign in, or get a new password.
 import { api, dialog, lapsed, me, para, type Account } from "./account";
+import { emailSaid, live, neatEmail } from "./live";
 import { keyFor, tidy, weak } from "./password";
 import { url } from "./text";
 
@@ -26,6 +27,14 @@ export function box(id: string, label: string, attrs: Partial<HTMLInputElement>,
   if (help) { const p = para(help, "soft small"); p.id = `${id}-help`; input.setAttribute("aria-describedby", p.id); wrap.append(p); }
   return { wrap, input };
 }
+/** Where a new password stands: how many characters are still to go, then whether it will do. */
+function newPassword({ wrap, input }: ReturnType<typeof box>, email: () => string) {
+  const help = wrap.querySelector<HTMLElement>(".small")!, text = help.textContent!;
+  input.addEventListener("input", () => { const n = 10 - [...input.value].length; help.textContent = input.value && n > 0 ? `${n} more ${n === 1 ? "character" : "characters"} to go.` : text; });
+  live(input, wrap, (v) => { const bad = weak(v, email()); return bad ? { bad } : {}; });
+}
+const emailBox = ({ wrap, input }: ReturnType<typeof box>) => live(input, wrap, emailSaid, { tidy: neatEmail });
+export { emailBox, newPassword };
 /** Something typed that needs putting right, and where. */
 class Wrong extends Error { constructor(public input: HTMLInputElement, message: string) { super(message); } }
 /** A form that says what went wrong beside the field it's about, and can't be sent twice. `blame` finds the field for a message from the server. */
@@ -44,6 +53,7 @@ export function form(fields: Node[], send: HTMLButtonElement, work: () => Promis
     if (described) marked?.setAttribute("aria-describedby", described); else marked?.removeAttribute("aria-describedby");
     marked = null;
   };
+  f.addEventListener("input", (e) => { if (e.target === marked) clear(); });
   // Not `disabled`, which would throw the keyboard back to the top of the page.
   const wait = (on: boolean) => { busy = on; send.textContent = on ? "One moment" : text; if (on) send.setAttribute("aria-disabled", "true"); else send.removeAttribute("aria-disabled"); };
   f.addEventListener("submit", async (e) => {
@@ -55,6 +65,7 @@ export function form(fields: Node[], send: HTMLButtonElement, work: () => Promis
     catch (err) {
       const { message } = err as Error;
       marked = err instanceof Wrong ? err.input : blame(message);
+      marked?.dispatchEvent(new Event("told"));
       const beside = marked?.closest(".box");
       if (beside) beside.append(bad); else send.before(bad);
       bad.textContent = message;
@@ -70,6 +81,7 @@ export function form(fields: Node[], send: HTMLButtonElement, work: () => Promis
   return f;
 }
 export function checkEmail(input: HTMLInputElement) {
+  input.value = neatEmail(input.value);
   if (!input.value.trim() || input.validity.typeMismatch) throw new Wrong(input, "Check the email address. It should look like name@example.com.");
   return tidy(input.value);
 }
@@ -101,6 +113,8 @@ export function signInForm(account: Account, next: string, { mode: first = lapse
   const draw = (mode: Mode, focus = true) => {
     const email = box("enter-email", "Email", { type: "email", autocomplete: "username", inputMode: "email", maxLength: 254, value: typed });
     const pass = box("enter-password", "Password", { type: "password", autocomplete: mode === "new" ? "new-password" : "current-password", value: secret }, mode === "new" ? `10 characters or more.${account.resets ? "" : " Keep it somewhere safe: we can't reset it for you yet."}` : "");
+    emailBox(email);
+    if (mode === "new") newPassword(pass, () => email.input.value);
     const swap = (to: Mode, text: string) => { const b = button(text, "link"); b.addEventListener("click", () => { typed = email.input.value; secret = pass.input.value; draw(to); }); return b; };
     const foot = document.createElement("p"), title = document.createElement(level);
     title.id = "enter-title";
@@ -159,6 +173,7 @@ export function addGoogle() {
 export function resetForm(code: string, email: string, again: () => void) {
   const name = box("reset-email", "Email", { type: "email", autocomplete: "username", readOnly: true, value: email });
   const pass = box("reset-password", "New password", { type: "password", autocomplete: "new-password" }, "10 characters or more. Your other devices will be signed out.");
+  newPassword(pass, () => email);
   const root = document.createElement("div");
   root.className = "sign-in";
   root.append(form([name.wrap, pass.wrap], button("Save and sign in", "btn primary"), async () => {

@@ -60,6 +60,7 @@ Settings are in `wrangler.jsonc`. If you add your own domain, change the address
 | To change | Edit |
 |---|---|
 | An opening's description, plans, tip, difficulty, style or main line | `src/data/families.mjs` |
+| An opening's history and the idea behind it | `src/data/history.mjs` |
 | The reason shown under a single move | `src/data/notes.mjs` |
 | The three suggested openings | `src/data/starters.ts` |
 | Colors, type, spacing | `docs/DESIGN.md` first, then `src/styles/tokens.css` |

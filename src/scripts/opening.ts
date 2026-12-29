@@ -8,6 +8,7 @@ import { describe, PIECE } from "../lib/describe";
 import { record, when } from "../lib/progress";
 import { moveText, movesParam, plyLabel, readMoves, url } from "../lib/text";
 import type { Mode, Side } from "../lib/types";
+import { replies } from "./replies";
 
 const root = document.querySelector<HTMLElement>("[data-opening]")!;
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
@@ -25,6 +26,9 @@ let stage: "follow" | "recall" | "done" = "follow";
 /** Who was signed in when the run began. */
 let runner = accountId();
 let misses = 0, tries = 0, shown = false;
+/** Moves that took more than one go, by their place in the line. */
+const missed = new Set<number>();
+const miss = () => { misses++; missed.add(at); };
 let timer = 0;
 let book: Book | null = null;
 let nodes: number[] = [];
@@ -36,8 +40,11 @@ let speed = 1;
 
 const board = new Board($("board"), { flipped: home === "b", targets, onMove });
 
+const other = replies(root, board, { slug, mine: home, main: select.options[0].value.split("_"), from: +root.dataset.from!, plan: root.dataset.plan! });
+
 // ---- line
 function load(moves: string[], start = 0) {
+  if (mode === "reply") setMode("watch");
   stop();
   const game = new Chess();
   fens = [game.fen()];
@@ -147,6 +154,7 @@ function begin(next: "follow" | "recall") {
   clearTimeout(timer);
   stage = next;
   misses = 0;
+  missed.clear();
   runner = accountId();
   board.flip(side === "b");
   root.querySelectorAll<HTMLElement>("[data-as]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === side)));
@@ -155,13 +163,9 @@ function begin(next: "follow" | "recall") {
   turn();
 }
 function steps() {
-  root.querySelectorAll<HTMLElement>("[data-step]").forEach((s) => {
-    const on = s.dataset.step === stage;
-    s.classList.toggle("on", on);
-    if (on) s.setAttribute("aria-current", "step"); else s.removeAttribute("aria-current");
-  });
-  const mine = line.slice(0, at).filter((m) => m.color === side).length, total = own(side);
-  $("tally").textContent = `${mine} of ${total} ${total === 1 ? "move" : "moves"}${stage !== "follow" && misses ? `, ${misses} ${misses === 1 ? "miss" : "misses"}` : ""}`;
+  $("step-no").textContent = stage === "done" ? "Done." : stage === "follow" ? "Step 1 of 2: follow along." : "Step 2 of 2: from memory.";
+  $("step-does").textContent = stage === "done" ? "Go again, or pick another line." : stage === "follow" ? "We show each move and why. You play it." : "Same moves, no arrows. We play the other side.";
+  tally();
   $("hint").hidden = stage !== "recall";
   const cta = $("go");
   cta.hidden = stage === "recall";
@@ -208,23 +212,31 @@ function finish() {
 }
 function hint() {
   if (stage !== "recall" || shown || line[at]?.color !== side) return;
-  if (!tries) misses++;
+  if (!tries) miss();
   shown = true;
   board.mark({ hint: [line[at].from] });
   board.arrow(line[at].from, line[at].to);
   say.replaceChildren(moveNote(at, "It's "));
   tries = Math.max(tries, 1);
-  tallyOnly();
+  tally();
 }
-const tallyOnly = () => { const mine = line.slice(0, at).filter((m) => m.color === side).length; $("tally").textContent = `${mine} of ${own(side)} moves${misses ? `, ${misses} ${misses === 1 ? "miss" : "misses"}` : ""}`; };
+/** One square for each of your moves: filled once it's played, hatched if it took more than one go. */
+function tally() {
+  const plies = line.flatMap((m, i) => (m.color === side ? [i] : [])), done = plies.filter((i) => i < at).length, run = $("run");
+  if (run.childElementCount !== plies.length) run.replaceChildren(...plies.map(() => document.createElement("li")));
+  plies.forEach((ply, i) => { run.children[i].className = missed.has(ply) ? "missed" : ply < at ? "done" : ply === at ? "now" : ""; });
+  $("tally").textContent = `${done} of ${plies.length} ${plies.length === 1 ? "move" : "moves"}${stage !== "follow" && misses ? `, ${misses} ${misses === 1 ? "miss" : "misses"}` : ""}`;
+}
 
 // ---- moves made on the board
 function targets(from: string): string[] {
+  if (mode === "reply") return other.targets(from);
   if (!fens.length) return [];
   if (mode === "learn" && (stage === "done" || line[at]?.color !== side)) return [];
   return new Chess(fens[at]).moves({ square: from as never, verbose: true }).map((m) => m.to);
 }
 function onMove(from: string, to: string): boolean {
+  if (mode === "reply") return other.move(from, to);
   const next = line[at];
   if (next && next.from === from && next.to === to) {
     if (mode === "watch") go(at + 1);
@@ -241,7 +253,7 @@ function onMove(from: string, to: string): boolean {
     say.replaceChildren(p);
     return false;
   }
-  if (!tries && stage === "recall") misses++;
+  if (!tries && stage === "recall") miss();
   tries++;
   board.mark({ miss: [to], ...(tries > 1 ? { hint: [next.from] } : {}) });
   const piece = PIECE[next.piece];
@@ -252,7 +264,7 @@ function onMove(from: string, to: string): boolean {
     bad.textContent = "Not this one. Follow the arrow.";
     say.replaceChildren(bad, keep);
   } else put(["bad", "Not this one."], clue);
-  if (stage === "recall") tallyOnly();
+  if (stage === "recall") tally();
   return false;
 }
 
@@ -260,10 +272,14 @@ function onMove(from: string, to: string): boolean {
 function setMode(next: Mode) {
   if (next === mode) return;
   stop();
+  if (mode === "reply") other.leave();
   mode = next;
+  root.dataset.now = mode;
   root.querySelectorAll<HTMLElement>("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
   root.querySelectorAll<HTMLElement>("[data-for]").forEach((el) => { el.hidden = el.dataset.for !== mode; });
-  if (mode === "learn") begin("follow"); else { board.flip(home === "b"); go(0); }
+  if (mode === "learn") return begin("follow");
+  board.flip(home === "b");
+  if (mode === "reply") other.enter(line.slice(0, at).map((m) => m.san)); else go(0);
 }
 /** On a phone the board sits above the buttons, so bring it back into view. */
 function toBoard() {
@@ -340,7 +356,8 @@ if (asked.length) load(asked, asked.length);
 if (!line.length) load(select.options[0].value.split("_"));
 stop();
 const as = params.get("learn");
-if (as) { if (as === "w" || as === "b") side = as; setMode("learn"); if (params.has("recall")) begin("recall"); }
+if (params.has("try")) setMode("reply");
+else if (as) { if (as === "w" || as === "b") side = as; setMode("learn"); if (params.has("recall")) begin("recall"); }
 // Until it loads, moves get their computed description.
 keepTrying(loadBook).then((b) => {
   book = b;

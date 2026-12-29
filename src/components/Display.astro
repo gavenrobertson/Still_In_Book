@@ -1,0 +1,11 @@
+---
+// The little board of pieces on a profile. Its room is kept from the start; the pieces arrive once the page has loaded (lib/display.ts).
+---
+<div class="display" data-display>
+  <div class="plinth" data-plinth>
+    <canvas aria-hidden="true"></canvas>
+    <div role="group" aria-label="Pieces. Arrow keys move one, Enter spins it." data-holds></div>
+  </div>
+  <p class="handy"><span>Drag a piece, or tap it and then a square. Drag the board to turn it.</span><button class="link" type="button" data-turn>Turn it</button><button class="link" type="button" data-still>Keep them still</button></p>
+  <p class="vh" role="status" data-moved></p>
+</div>

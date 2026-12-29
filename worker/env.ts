@@ -20,7 +20,7 @@ export interface Env {
   /** Likewise, a pretend Chess.com. */
   CHESS_API?: string;
 }
-export interface User { id: string; name: string | null; listed: number; created: number; /** Seconds since signing in on this device. */ age: number }
+export interface User { id: string; name: string | null; listed: number; created: number; look: string | null; /** Seconds since signing in on this device. */ age: number }
 
 export class Problem extends Error {
   constructor(public status: number, message: string) { super(message); }

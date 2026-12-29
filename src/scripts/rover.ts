@@ -11,9 +11,9 @@ export function rover(root: HTMLElement) {
   function square() {
     const h = head.getBoundingClientRect(), b = board.getBoundingClientRect(), edge = board.clientLeft;
     const sq = (b.width - 2 * edge) / 8, beside = b.left >= h.right - 1;
-    const x = beside ? b.left + edge : h.left, y = beside ? b.top + edge : h.bottom;
+    const y = beside ? b.top + edge : h.bottom;
     const row = beside ? Math.max(7, Math.floor((root.getBoundingClientRect().top + innerHeight - walk.offsetHeight + 1 - y) / sq) - 1) : -1;
-    const left = x + (Math.floor((h.right + 1 - x) / sq) - 1) * sq, top = y + row * sq;
+    const left = h.right - sq, top = y + row * sq;
     return { sq, left, top, x: left - h.left, y: top - h.top, beside };
   }
   /** Whether any words are on it. */

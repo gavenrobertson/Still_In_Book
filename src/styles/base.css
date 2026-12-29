@@ -46,7 +46,8 @@ img, svg { display: block; }
 .brand img { height: 28px; width: auto; }
 .brand .full { display: none; }
 .site-head nav { position: relative; }
-.site-head nav ul, .site-head .marker { display: flex; align-items: center; }
+/* The marker repeats the row, so the space between links is the same in both. */
+.site-head nav ul, .site-head .marker { display: flex; align-items: center; gap: var(--space-2); }
 .site-head nav a, .site-head .marker span { display: flex; align-items: center; justify-content: center; height: var(--control); padding-inline: var(--space-2); font: 600 var(--text-s)/1 var(--font-display); text-decoration: none; white-space: nowrap; }
 .site-head nav a:not(.btn) { color: var(--ink); }
 .site-head nav:not(.marked) a[aria-current] { background: var(--ink); color: var(--paper); }
@@ -68,7 +69,7 @@ img, svg { display: block; }
 /* Phones: "Join" stands in for both ways in. The page it opens has the other. */
 @media (max-width: 719px) { .site-head .guest:not(:has(.head-join)) { display: none; } }
 @media (max-width: 399px) { .site-head nav a, .site-head .marker span { padding-inline: 6px; font-size: var(--text-xs); } .brand img { height: 24px; } }
-@media (max-width: 359px) { .site-head nav a, .site-head .marker span { padding-inline: var(--space-1); } .head-row { padding-left: var(--space-1); } }
+@media (max-width: 359px) { .site-head nav ul, .site-head .marker { gap: 0; } .site-head nav a, .site-head .marker span { padding-inline: var(--space-1); } .head-row { padding-left: var(--space-1); } }
 @media (min-width: 720px) {
   .head-bar { width: min(100% - 2 * var(--gutter), var(--page) - 2 * var(--gutter)); }
   .head-row { height: 52px; padding: 0 var(--space-1) 0 var(--space-3); gap: var(--space-5); }
@@ -79,7 +80,8 @@ img, svg { display: block; }
   .site-head .short { display: none; }
   .site-head .long { display: inline; }
 }
-@media (min-width: 860px) { .brand .full { display: block; height: 32px; } .brand .mark { display: none; } }
+@media (min-width: 860px) { .site-head nav ul, .site-head .marker { gap: var(--space-4); } }
+@media (min-width: 960px) { .brand .full { display: block; height: 32px; } .brand .mark { display: none; } }
 /* A page that starts red starts at the very top of the screen. */
 /* The footer waits below the screen, so pages that fill in after they load never shove it down. */
 main { min-height: calc(100svh - var(--header)); }
@@ -107,7 +109,7 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
   .drawn-in .head-row { height: var(--control); }
   .drawn-in .head-edge { height: calc(2 * var(--check)); }
 }
-@media (min-width: 860px) { .drawn-in .brand .full { height: 26px; } }
+@media (min-width: 960px) { .drawn-in .brand .full { height: 26px; } }
 @keyframes drop-in {
   from { transform: translateY(-150%); clip-path: inset(0 44%); animation-timing-function: var(--ease-out); }
   50% { transform: none; clip-path: inset(0 44%); animation-timing-function: var(--ease-out); }

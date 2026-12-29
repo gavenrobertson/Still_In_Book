@@ -1,5 +1,6 @@
 // Finding other players. Only people who chose to be listed are ever returned, and never their email or account id.
 import { json, note, Problem, visitorKey, type Env, type User } from "./env";
+import { lookOf } from "./look";
 import { wrongName } from "./names";
 
 type Book = Record<string, [side: "w" | "b", name: string]>;
@@ -42,7 +43,7 @@ export async function community(url: URL, env: Env, book: Book) {
 }
 
 export async function player(name: string, env: Env, book: Book) {
-  const u = await env.DB.prepare(`SELECT u.id, u.name, u.created, c.name AS chess, c.rating, c.pace ${FROM} WHERE ${SEEN} AND u.name = ?`).bind(name).first<Found & { created: number }>();
+  const u = await env.DB.prepare(`SELECT u.id, u.name, u.created, u.look, c.name AS chess, c.rating, c.pace ${FROM} WHERE ${SEEN} AND u.name = ?`).bind(name).first<Found & { created: number; look: string | null }>();
   if (!u) throw new Problem(404, "No player in the community has that name.");
   const [playing, saved] = await env.DB.batch([
     env.DB.prepare("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job DESC, rank").bind(u.id),
@@ -50,7 +51,7 @@ export async function player(name: string, env: Env, book: Book) {
   ]);
   const named = (rows: unknown[]) => (rows as { slug: string }[]).filter((r) => Object.hasOwn(book, r.slug)).map((r) => ({ ...r, opening: book[r.slug][1] }));
   // The month is enough for "since", and says less than the day.
-  return json({ name: u.name, since: new Date(u.created * 1000).toISOString().slice(0, 7), chess: chessOf(u), playing: named(playing.results), saved: named(saved.results).map(({ created: _, ...s }: Record<string, unknown>) => s) });
+  return json({ name: u.name, since: new Date(u.created * 1000).toISOString().slice(0, 7), look: lookOf(u.look), chess: chessOf(u), playing: named(playing.results), saved: named(saved.results).map(({ created: _, ...s }: Record<string, unknown>) => s) });
 }
 
 export async function setListed(env: Env, user: User, on: unknown) {

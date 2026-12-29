@@ -46,5 +46,10 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Community: the page is called Community (Players on phones, where the menu is tight). Nobody listed: "Nobody's here yet." No match: "Nobody here fits that." The switch is "Show me in the community" and always says what others will see, with nothing left out.
 - Chess.com: "We'll never ask for your Chess.com password." Results are plain counts: "9 games: won 6, drew 0, lost 3".
 - Wrong move in Learn: "Not this one." then what the piece needs to do, then "Show me".
+- Opening page choices: "See every move, and the reason for it." / "Play it yourself: first with arrows, then from memory." / "You move Black. The board shows how to answer."
+- Try replies: "You answer 4.Ng5" then why. Lists are "Book moves for Black" and "You could also answer". Out of book: "That's out of book."
+- History: the section is "Where it comes from", linked as "The story behind it". Plain facts, dated where known. When a story is doubtful, say so or leave it out.
+- Forms: a box is checked when you leave it, never while you type, and each message says how to fix it. "Did you mean someone@gmail.com?" "3 more characters to go."
+- Me page: "Make it yours" opens the choices, "Saved." once the account confirms, "Start over" puts it all back.
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.

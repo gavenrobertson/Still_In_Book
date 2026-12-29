@@ -3,6 +3,7 @@ import openings from "../src/data/generated/slugs.json";
 import { backTo, begin, finish, forgetCookies, googleReady, noteWho, signOut, unlink, userFor } from "./auth";
 import { checkChess, chessGames, chessRow, chessView, claimChess, dropChess } from "./chess";
 import { community, isBarred, player, report, setListed } from "./community";
+import { lookOf, setLook } from "./look";
 import { wrongName } from "./names";
 import { addGoogle, change, enter, forgot, join, removePassword, reset, resetsReady, type Entry } from "./password";
 import { json, Problem, visitorKey, type Env, type User } from "./env";
@@ -39,7 +40,7 @@ async function rows(user: User, env: Env) {
     chessRow(env, user.id),
     q("SELECT name, reason, created FROM reports WHERE user_id = ?"),
   ]);
-  return { user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created }, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results, chess: (chess.results as Parameters<typeof chessView>[0][])[0] ?? null, reports: reports.results };
+  return { user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created, look: lookOf(user.look) }, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results, chess: (chess.results as Parameters<typeof chessView>[0][])[0] ?? null, reports: reports.results };
 }
 async function everything(user: User, env: Env) {
   const all = await rows(user, env);
@@ -58,6 +59,15 @@ async function setName(req: Request, env: Env, user: User) {
   try { await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, user.id).run(); }
   catch (e) { if (/UNIQUE/i.test((e as Error).message)) throw new Problem(409, "Someone already has that name. Try another."); throw e; }
   return { name };
+}
+
+/** Whether a username could be taken right now, so the page can say before it's saved. */
+async function tryName(name: string, env: Env, user: User) {
+  const wrong = wrongName(name);
+  if (wrong) return { wrong };
+  if (await isBarred(env, name)) return { wrong: "Other players would see that name. Try another." };
+  const there = await env.DB.prepare("SELECT 1 FROM users WHERE name = ? AND id <> ?").bind(name, user.id).first();
+  return { wrong: there ? "Someone already has that name. Try another." : "" };
 }
 
 async function setPlaying(req: Request, env: Env, user: User) {
@@ -174,12 +184,17 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
   if (at === "GET /api/me/export") {
     return json({ exported: new Date().toISOString(), ...(await rows(user, env)) }, 200, { "Content-Disposition": 'attachment; filename="still-in-book.json"' });
   }
+  if (at === "GET /api/me/name") {
+    if (!(await env.LOOKS.limit({ key: user.id })).success) throw new Problem(429, "That's a lot of names at once. Wait a minute, then try again.");
+    return json(await tryName(url.searchParams.get("try") ?? "", env, user));
+  }
   if (at === "GET /api/chess/games") return chessGames(env, user, url.searchParams.get("month"));
   const { success } = await env.WRITES.limit({ key: user.id });
   if (!success) throw new Problem(429, "That's a lot of changes at once. Wait a minute, then try again.");
   switch (at) {
     case "PUT /api/me/name": return json(await setName(req, env, user));
     case "PUT /api/me/listed": return setListed(env, user, (await body<{ on: boolean }>(req)).on);
+    case "PUT /api/me/look": return setLook(env, user, (await body<{ look: unknown }>(req, 2000)).look);
     case "POST /api/reports": return report(req, env, user, await body(req, 2000));
     case "PUT /api/chess": return claimChess(req, env, user, (await body<{ name: string }>(req, 2000)).name);
     case "POST /api/chess": return checkChess(req, env, user);

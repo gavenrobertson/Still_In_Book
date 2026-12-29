@@ -283,6 +283,39 @@ test("usernames: rules, reserved names and duplicates in any case", async () => 
   assert.equal((await b.send("PUT", "/api/me/name", { name: "dave-1" })).status, 409);
 });
 
+test("a username can be checked before it's saved", async () => {
+  const a = visitor(), b = visitor();
+  await a.signIn("checker"); await b.signIn("checked");
+  await b.send("PUT", "/api/me/name", { name: "Taken-One" });
+  const ask = async (name) => (await (await a.go(`/api/me/name?try=${encodeURIComponent(name)}`)).json()).wrong;
+  assert.equal(await ask("Free-One"), "");
+  assert.match(await ask("taken-one"), /already has that name/);
+  assert.match(await ask("a!"), /3 to 20/);
+  assert.match(await ask("Admin"), /./);
+  assert.equal((await visitor().go("/api/me/name?try=abc")).status, 401);
+  assert.equal((await a.me()).user.name, null, "asking doesn't take it");
+});
+
+test("how a page looks: kept whole, checked, public only once listed", async () => {
+  const a = visitor(), other = visitor();
+  await a.signIn("decorator");
+  const look = { set: { k: 7, n: 0 }, paint: "mixed", page: "ink", still: true }, put = async (l) => (await a.send("PUT", "/api/me/look", { look: l })).status;
+  assert.equal((await a.me()).user.look, null);
+  assert.equal(await put(look), 200);
+  assert.deepEqual((await a.me()).user.look, look);
+  for (const bad of [{}, "x", 3, [], { ...look, set: {} }, { ...look, set: { k: 7, q: 7 } }, { ...look, set: { k: 15 } }, { ...look, set: { k: 1.5 } }, { ...look, set: { k: 1, x: 2 } }, { ...look, paint: "green" }, { ...look, page: "url(x)" }, { ...look, still: "yes" }]) assert.equal(await put(bad), 400, JSON.stringify(bad));
+  assert.equal(await put({ ...look, extra: "<b>" }), 200);
+  assert.deepEqual((await a.me()).user.look, look, "nothing else is kept");
+  await a.send("PUT", "/api/me/name", { name: "Decorator" });
+  assert.equal((await other.go("/api/players/Decorator")).status, 404);
+  await a.send("PUT", "/api/me/listed", { on: true });
+  assert.deepEqual((await (await other.go("/api/players/Decorator")).json()).look, look);
+  assert.deepEqual((await (await a.go("/api/me/export")).json()).user.look, look);
+  assert.equal(await put(null), 200);
+  assert.equal((await a.me()).user.look, null);
+  assert.equal((await visitor().send("PUT", "/api/me/look", { look })).status, 401);
+});
+
 test("playing now: primary and secondary, right side only, no doubles", async () => {
   const a = visitor();
   await a.signIn("frank");
@@ -419,7 +452,7 @@ test("only people who chose to be listed are found, and nothing private is shown
   await shy.send("PUT", "/api/practice", { lines: [line()] });
   await shy.send("PUT", "/api/me/listed", { on: true });
   const seen = await (await visitor().go("/api/players/SHY_ONE")).json();
-  assert.deepEqual(Object.keys(seen).sort(), ["chess", "name", "playing", "saved", "since"]);
+  assert.deepEqual(Object.keys(seen).sort(), ["chess", "look", "name", "playing", "saved", "since"]);
   assert.match(seen.since, /^\d{4}-\d{2}$/);
   assert.deepEqual(seen.saved, [{ slug: "ruy-lopez", moves: "", opening: "Ruy Lopez" }]);
   const all = JSON.stringify([seen, await find("q=shy_one")]);

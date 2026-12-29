@@ -40,14 +40,21 @@ const nextToMove = start % 2 === 0 ? "White" : "Black";
 const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLES[s as keyof typeof STYLES]).join(", "), LEVELS[f.level], COMMON[f.common], `ECO ${f.eco}`];
 ---
 <Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
-  <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} data-jobs={f.jobs.join(" ")} aria-label={`${f.name} on the board`}>
+  <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} data-jobs={f.jobs.join(" ")} data-from={f.start.length} data-plan={f.side === "w" ? f.white : f.black} aria-label={`${f.name} on the board`}>
     <div class="head on-red fit">
       <p class="crumb"><a href={url("/openings/")}>Openings</a></p>
-      <h1 class="big">{f.name}</h1>
+      <h1 class="big" data-title aria-live="polite">{f.name}</h1>
+      <p class="now-in" data-try-variation hidden></p>
       <p class="blurb wide-only">{f.blurb}</p>
       <div class="modes" role="group" aria-label="What do you want to do?">
         <button type="button" data-mode="watch" aria-pressed="true">Watch it</button>
         <button type="button" data-mode="learn" aria-pressed="false">Learn it</button>
+        <button type="button" data-mode="reply" aria-pressed="false">Try replies</button>
+      </div>
+      <div class="does wide-only">
+        <p data-for="watch">See every move, and the reason for it.</p>
+        <p data-for="learn" hidden>Play it yourself: first with arrows, then from memory.</p>
+        <p data-for="reply" hidden>You move {SIDES[f.side === "w" ? "b" : "w"]}. The board shows how to answer.</p>
       </div>
     </div>
 
@@ -68,6 +75,11 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
             <button class="btn" type="button" data-hint>Show me</button>
             <button class="btn" type="button" data-again>Start again</button>
           </div>
+          <div class="controls" data-for="reply" hidden>
+            <button class="btn grow" type="button" data-try-back>Take it back</button>
+            <button class="btn grow" type="button" data-try-first>From move 1</button>
+            <button class="btn" type="button" data-flip aria-label="Flip the board"><Icon name="flip" /></button>
+          </div>
           <div class="note" data-note aria-live="polite"><p>{moveText(f.main)}</p></div>
           <div class="after" data-for="watch">
             <button class="btn" type="button" data-learn-now hidden>Now learn it</button>
@@ -80,23 +92,25 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
     <div class="next on-red">
       <p class="blurb phone">{f.blurb}</p>
 
-      <div class="mine" data-mine>
-        <button class="btn" type="button" data-keep aria-pressed="false">Save opening</button>
-        <button class="btn" type="button" data-claim>I play this</button>
-        <p class="soft" data-mine-note aria-live="polite" hidden></p>
-        <p class="who-plays"><a href={url(`/community/?opening=${f.slug}`)} data-who-plays>See who plays this</a></p>
-      </div>
-
-      <div class="pick">
-        <label for="line">Line</label>
-        <select id="line" data-line>
-          <option value={f.main.join("_")}>Main line</option>
-          {f.groups.map((g) => (
-            <optgroup label={g.name === "Main line" ? f.name : g.name}>
-              {g.ids.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v || f.name} ({Math.ceil(f.lines[i].moves.length / 2)})</option>)}
-            </optgroup>
-          ))}
-        </select>
+      <div class="settings">
+        <div class="pick">
+          <label for="line">Line</label>
+          <select id="line" data-line>
+            <option value={f.main.join("_")}>Main line</option>
+            {f.groups.map((g) => (
+              <optgroup label={g.name === "Main line" ? f.name : g.name}>
+                {g.ids.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v || f.name} ({Math.ceil(f.lines[i].moves.length / 2)})</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <div class="pick" data-for="learn" hidden>
+          <span id="as-label">You play</span>
+          <div class="modes small" role="group" aria-labelledby="as-label">
+            <button type="button" data-as="w" aria-pressed={f.side === "w"}>White</button>
+            <button type="button" data-as="b" aria-pressed={f.side === "b"}>Black</button>
+          </div>
+        </div>
       </div>
 
       <div data-for="watch">
@@ -105,18 +119,43 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         </ol>
       </div>
 
-      <div class="coach" data-for="learn" hidden>
-        <div class="modes small" role="group" aria-label="Which side do you want to practice?">
-          <button type="button" data-as="w" aria-pressed={f.side === "w"}>As White</button>
-          <button type="button" data-as="b" aria-pressed={f.side === "b"}>As Black</button>
+      <div class="tries" data-for="reply" data-tries hidden>
+        <p class="said-line" data-try-line></p>
+        <div data-try-next>
+          <h2 data-try-next-title>Book moves</h2>
+          <ul class="replies" data-try-moves></ul>
         </div>
-        <ol class="steps">
-          <li data-step="follow"><strong>Follow along.</strong> We show each move and why. You play it.</li>
-          <li data-step="recall"><strong>From memory.</strong> Same moves, no arrows. We play the other side.</li>
-        </ol>
+        <div data-try-other hidden>
+          <h2>You could also answer</h2>
+          <ul class="replies" data-try-others></ul>
+        </div>
+        <p><a class="link" data-try-read hidden href={url("/openings/")}>Read about it</a></p>
+      </div>
+
+      <div class="coach" data-for="learn" hidden>
+        <p class="step"><strong data-step-no>Step 1 of 2</strong> <span data-step-does></span></p>
+        <ol class="run" data-run aria-hidden="true"></ol>
         <p class="tally" data-tally></p>
       </div>
+
+      <div class="mine" data-mine>
+        <h2>Add it to your Me page</h2>
+        <button class="btn" type="button" data-keep aria-pressed="false">Save opening</button>
+        <button class="btn" type="button" data-claim>I play this</button>
+        <p class="soft" data-mine-note aria-live="polite" hidden></p>
+      </div>
+      <p class="more-on"><a href="#story">The story behind it</a> <a href={url(`/community/?opening=${f.slug}`)} data-who-plays>See who plays this</a></p>
       <p class="facts">{facts.map((x) => <span>{x}</span>)}</p>
+    </div>
+  </section>
+
+  <section class="section wrap story" id="story">
+    <div class="split">
+      <h2>The story behind&nbsp;it</h2>
+      <div class="two">
+        <div><h3>Where it comes from</h3><p>{f.history}</p></div>
+        <div><h3>What it's trying to do</h3><p>{f.intent}</p></div>
+      </div>
     </div>
   </section>
 

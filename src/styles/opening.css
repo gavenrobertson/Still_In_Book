@@ -5,21 +5,32 @@
 @media (min-width: 900px) { .opening .head { padding-block: var(--space-5) var(--space-5); } .opening .blurb { font-size: 1.1875rem; line-height: 1.5; } }
 
 .opening .next { display: grid; gap: var(--space-4); align-content: start; }
-.modes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 2px solid var(--paper); border-radius: var(--radius-control); overflow: hidden; }
-.modes button { min-height: 48px; border: 0; background: transparent; color: var(--paper); font: 700 1.125rem/1 var(--font-display); }
-.modes button + button { border-left: 2px solid var(--paper); }
-.modes button:hover { background: var(--red-deep); }
-.modes button[aria-pressed="true"] { background: var(--paper); color: var(--red-deep); }
+/* Two or three choices, one picked. The paper square glides to the one you press ("Tab pill glide" from the owner's library). */
+.modes { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 2px solid var(--paper); border-radius: var(--radius-control); overflow: hidden; }
+.modes::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(100% / 3); background: var(--paper); }
+.modes:has(> :nth-child(2)[aria-pressed="true"])::before { translate: 100%; }
+.modes:has(> :nth-child(3)[aria-pressed="true"])::before { translate: 200%; }
+.modes button { position: relative; min-height: 48px; border: 0; background: transparent; color: var(--paper); font: 700 1.125rem/1 var(--font-display); padding-inline: var(--space-1); }
+.modes button + button::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: var(--red-soft); }
+.modes [aria-pressed="true"]::after, .modes [aria-pressed="true"] + button::after { display: none; }
+.modes button:not([aria-pressed="true"], :disabled):hover { background: var(--red-deep); }
+.modes button[aria-pressed="true"] { color: var(--red-deep); }
 .modes button:focus-visible { outline-offset: -6px; }
 .modes button[aria-pressed="true"]:focus-visible { outline-color: var(--ink); }
 .modes button:disabled { opacity: 0.55; cursor: default; background: transparent; }
-.modes.small { max-width: 300px; }
-.modes.small button { min-height: var(--control); font-size: var(--text-m); }
+@media (prefers-reduced-motion: no-preference) { .modes::before { transition: translate 460ms var(--ease-settle); } .modes button { transition: color var(--dur-fast); } }
+.does { font-size: var(--text-m); color: var(--red-soft); }
 
-.pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center; font-family: var(--font-display); font-weight: 600; }
+/* What the choice above needs to know, each with its question beside it. */
+.settings { display: grid; gap: var(--space-3); }
+.pick { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--space-3); align-items: center; font-family: var(--font-display); font-weight: 600; }
+.pick[hidden] { display: none; }
+.modes.small { border-color: var(--red-soft); }
+.modes.small::before { width: 50%; }
+.modes.small button { min-height: calc(var(--control) - 4px); font-size: var(--text-m); }
 .pick select { width: 100%; min-height: var(--control); padding: 0 var(--space-3); background: var(--paper); color: var(--ink); border: 0; border-radius: var(--radius-control); font: 600 var(--text-m)/1.2 var(--font-display); text-overflow: ellipsis; }
 
-.score { border-top: 2px solid var(--paper); max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+.score { border-top: 2px solid var(--paper); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
 .score li { display: grid; grid-template-columns: 2.5rem 1fr 1fr; align-items: stretch; border-bottom: 1px solid var(--red-line); font: 600 1.125rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .score .no { padding: var(--space-3) 0; color: var(--red-soft); }
 .score .mv { display: flex; align-items: center; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
@@ -28,20 +39,39 @@
 .score button.mv:focus-visible { outline-offset: -4px; }
 @media (pointer: coarse) { .score .mv { min-height: var(--control); } }
 
+/* "Try replies": the name above follows the moves, so the line picker steps aside. */
+.opening[data-now="reply"] .pick, .opening[data-now="reply"] .head .blurb, .opening[data-now="reply"] .blurb.phone { display: none; }
+.now-in { font: 700 var(--text-l)/1.2 var(--font-display); }
+/* The board is under the name here, so both keep to one line and the board never moves. */
+@media (max-width: 899px) {
+  .opening[data-now="reply"] .head .big { font-size: min(11cqi, 100cqi / (var(--len, 10) * 0.56)); line-height: calc(11cqi * 0.96); white-space: nowrap; }
+  .now-in { min-height: 1.2em; overflow: hidden; font-size: var(--text-m); white-space: nowrap; text-overflow: ellipsis; }
+}
+.tries { display: grid; gap: var(--space-5); }
 .coach { display: grid; gap: var(--space-4); }
-.steps { counter-reset: s; border-top: 2px solid var(--paper); }
-.steps li { counter-increment: s; display: block; position: relative; padding: var(--space-3) 0 var(--space-3) 2.5rem; border-bottom: 1px solid var(--red-line); color: var(--red-soft); line-height: 1.45; }
-.steps li::before { content: counter(s); position: absolute; left: 0; top: var(--space-3); font: 900 var(--text-l)/1.1 var(--font-display); }
-.steps strong { font-family: var(--font-display); font-weight: 800; }
-.steps .on { background: var(--paper); color: var(--ink); padding-left: calc(2.5rem + var(--space-3)); padding-right: var(--space-3); }
-.steps .on::before { left: var(--space-3); color: var(--red); }
+.coach { padding-top: var(--space-4); border-top: 2px solid var(--paper); }
+.step { color: var(--red-soft); line-height: 1.45; }
+.step strong { display: block; color: var(--paper); font: 800 var(--text-l)/1.2 var(--font-display); margin-bottom: var(--space-1); }
+/* A square for each of your moves. It says where you are and can't be pressed, so it doesn't look like a button. */
+.run { display: flex; gap: var(--space-1); }
+.run li { flex: 0 1 28px; aspect-ratio: 1; box-shadow: inset 0 0 0 1px var(--red-line); }
+.run .now { box-shadow: inset 0 0 0 2px var(--paper); }
+.run .done { background: var(--paper); box-shadow: none; }
+.run .missed { background: var(--hatch), var(--paper); box-shadow: none; }
 .tally { font: 700 var(--text-l)/1.2 var(--font-display); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.mine { padding-top: var(--space-4); border-top: 1px solid var(--red-line); }
+.mine h2 { flex-basis: 100%; font: 700 var(--text-m)/1.2 var(--font-display); }
+.more-on { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: 600 var(--text-m)/1.4 var(--font-display); }
+.more-on a { display: inline-flex; align-items: center; }
+@media (pointer: coarse) { .more-on a { min-height: var(--control); } }
 .facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: 500 var(--text-s)/1.4 var(--font-display); color: var(--red-soft); }
 
 .note p + p { margin-top: var(--space-1); }
 .note .bad { font-family: var(--font-display); font-weight: 700; color: var(--red); }
 @media (min-width: 900px) { .opening .note { min-height: 4.6em; } }
 
+.story { padding-bottom: 0; }
+.story p { font-size: 1.1875rem; line-height: 1.55; }
 .two { display: grid; gap: var(--space-5); }
 .plans h2 { margin-bottom: var(--space-5); }
 .plan { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-4); align-items: start; }

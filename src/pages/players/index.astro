@@ -1,15 +1,19 @@
 ---
 import Base from "../../layouts/Base.astro";
+import Display from "../../components/Display.astro";
 import { url } from "../../lib/text";
 import "../../styles/pages.css";
 import "../../styles/community.css";
 ---
 <Base title="A player | Still in Book" description="What one player plays as White and as Black, and the openings they've saved." current="community" hidden>
-  <section class="on-red page-head">
-    <div class="wrap">
+  <section class="on-red page-head profile" data-page="red" data-profile>
+    <div class="wrap door">
+      <div>
       <p class="crumb"><a href={url("/community/")}>Community</a></p>
       <h1 data-name>One moment</h1>
       <p class="lead" data-lead>Finding this player.</p>
+      </div>
+      <Display />
     </div>
   </section>
   <div data-found hidden>

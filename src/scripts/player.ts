@@ -1,4 +1,6 @@
 import { api, dialog, file, me, onSwitch, para, signedIn, type SavedOpening } from "../lib/account";
+import { display, printPage } from "../lib/display";
+import { fresh, type Look } from "../lib/look";
 import { button, el, jobColumns, ratingText, savedLink, type Opening, type Player } from "../lib/players";
 import { askToSignIn } from "../lib/signin";
 
@@ -7,7 +9,7 @@ const asked = location.pathname.match(/\/players\/([\w-]+)\/?$/)?.[1] ?? "";
 const FIRST = 8;
 
 async function start() {
-  let p: Player & { since: string; saved: SavedOpening[] };
+  let p: Player & { since: string; saved: SavedOpening[]; look: Look | null };
   const early = asked ? file<Opening[]>("/data/openings.json").catch(() => []) : [];
   try { p = await api("GET", `/players/${asked}`); }
   catch (e) {
@@ -15,12 +17,17 @@ async function start() {
     $("name").textContent = gone ? "No one by that name" : "That didn't load";
     $("lead").textContent = gone ? "They may have changed their username, or chosen to stay private." : (e as Error).message;
     $("missing").hidden = false;
+    $("profile").classList.add("bare");
     return;
   }
   const [openings, rows] = await Promise.all([early, p.saved.some((s) => s.moves) ? file<[string, string, string][]>("/data/lines.json").catch(() => []) : []]);
   const find = (slug: string) => openings.find((o) => o.slug === slug), names = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   document.title = `${p.name} | Still in Book`;
   $("name").textContent = p.name;
+  // Anyone can play with the pieces here. Only their owner's changes are kept.
+  const look = p.look ?? fresh();
+  printPage($("profile"), look.page);
+  display($("display"), look, { owner: p.name });
   const lead = $("lead");
   lead.textContent = `Here since ${new Date(`${p.since}-15T12:00:00Z`).toLocaleDateString("en", { month: "long", year: "numeric" })}.`;
   if (p.chess) {

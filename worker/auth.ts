@@ -155,7 +155,7 @@ async function askGoogle(env: Env, code: string, flow: { state: string; verifier
 export async function userFor(req: Request, env: Env): Promise<User | null> {
   const token = cookie(req, SESSION);
   if (!token) return null;
-  return env.DB.prepare("SELECT u.id, u.name, u.listed, u.created, ? - s.expires AS age FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?")
+  return env.DB.prepare("SELECT u.id, u.name, u.listed, u.created, u.look, ? - s.expires AS age FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?")
     .bind(Math.floor(Date.now() / 1000) + DAYS * DAY, await sha256(token), Math.floor(Date.now() / 1000)).first<User>();
 }
 

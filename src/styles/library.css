@@ -34,11 +34,14 @@
 @media (pointer: coarse) { .opt span { min-height: var(--control); } }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding-bottom: var(--space-3); border-bottom: 2px solid var(--ink); }
-.view { display: flex; border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; }
-.view button { min-height: 40px; padding: 0 var(--space-3); border: 0; background: var(--paper); font: 700 var(--text-m)/1 var(--font-display); }
-.view button + button { border-left: 2px solid var(--ink); }
-.view button:hover { background: var(--red-wash); }
-.view [aria-pressed="true"], .view [aria-pressed="true"]:hover { background: var(--ink); color: var(--paper); }
+/* The ink square glides between the two ("Tab pill glide"), like the one in the menu. */
+.view { position: relative; display: flex; border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; }
+.view::before { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--ink); }
+.view:has(:last-child[aria-pressed="true"])::before { inset: 0 0 0 50%; }
+@media (prefers-reduced-motion: no-preference) { .view::before { transition: left 460ms var(--ease-settle), right 460ms var(--ease-settle); } .view button { transition: color var(--dur-fast); } }
+.view button { position: relative; flex: 1 0 8.5rem; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; font: 700 var(--text-m)/1 var(--font-display); }
+.view button:hover { color: var(--red); }
+.view [aria-pressed="true"], .view [aria-pressed="true"]:hover { color: var(--paper); }
 .view button:focus-visible { outline-offset: -5px; }
 .view [aria-pressed="true"]:focus-visible { outline-color: var(--paper); }
 .count { font: 600 var(--text-m)/1.2 var(--font-display); }
@@ -55,9 +58,10 @@
 .chips .all { text-decoration: underline; text-underline-offset: 0.2em; }
 @media (pointer: coarse) { .chips button { min-height: var(--control); } }
 
-.cards { position: relative; isolation: isolate; }
-.cards.moving { overflow-y: clip; }
-.cards .ghost { position: absolute; inset-inline: 0; z-index: -1; }
+.results { position: relative; isolation: isolate; }
+.results.moving { overflow-y: clip; }
+.results .ghost { position: absolute; inset-inline: 0; z-index: -1; margin: 0; border: 0; }
+.lines li { background: var(--paper); }
 .cards li { background: var(--paper); border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 170px; }
 .cards a { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-2) var(--space-4); padding-block: var(--space-4); text-decoration: none; }
 .cards a:hover { color: inherit; background: var(--red-wash); }

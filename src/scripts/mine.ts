@@ -23,6 +23,7 @@ const say = (text: string) => { note.textContent = text; note.hidden = !text; };
 function draw() {
   const saved = isSaved(), what = line() ? "line" : "opening";
   keep.textContent = saved ? "Saved" : `Save ${what}`;
+  if (saved) keep.insertAdjacentHTML("beforeend", `<svg class="drawn-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`);
   keep.setAttribute("aria-pressed", String(saved));
   const here = account?.playing.filter((p) => p.slug === slug) ?? [];
   claim.textContent = here.length ? "You play this" : "I play this";
@@ -120,7 +121,7 @@ if (fresh || signedIn()) {
     // So a run finished here counts on from the last one, wherever that was.
     if (a.user) adopt(a.practice);
     draw();
-    if (a.user) api<{ total: number }>("GET", `/community?opening=${slug}`).then(({ total }) => { if (total) box.querySelector("[data-who-plays]")!.textContent = `${total} ${total === 1 ? "player" : "players"} in the community ${total === 1 ? "plays" : "play"} this`; }, () => {});
+    if (a.user) api<{ total: number }>("GET", `/community?opening=${slug}`).then(({ total }) => { if (total) root.querySelector("[data-who-plays]")!.textContent = `${total} ${total === 1 ? "player" : "players"} in the community ${total === 1 ? "plays" : "play"} this`; }, () => {});
     // Finish what they pressed before signing in, unless it's already done.
     if (!fresh || !a.user || !then) return;
     if (then.do === "play") choose();

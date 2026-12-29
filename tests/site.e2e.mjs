@@ -858,3 +858,71 @@ test("no page uses an id twice, and every box has its label", async () => {
   }
   await page.close();
 });
+
+test("Try replies: you move the other side, the name follows, and the board answers", async () => {
+  const page = await open("/openings/italian-game/"), title = page.locator("[data-title]"), note = page.locator("[data-note]");
+  await page.click('[data-mode="reply"]');
+  await page.locator("[data-try-moves] button").first().waitFor();
+  assert.equal(await text(page, "[data-try-line]"), "1.e4 e5 2.Nf3 Nc6 3.Bc4");
+  await tap(page, "g8", "f6");
+  await page.locator("[data-try-variation]", { hasText: "Two Knights Defense" }).waitFor();
+  assert.equal(await title.innerText(), "Italian Game");
+  assert.match(await note.innerText(), /You answer 4\./);
+  await page.click("[data-try-first]");
+  await tap(page, "c7", "c5");
+  await title.getByText("Sicilian Defense").waitFor();
+  await page.locator("[data-try-line]", { hasText: "1.e4 c5 2.Nf3" }).waitFor();
+  assert.match(await page.locator("[data-try-read]").getAttribute("href"), /sicilian-defense/);
+  await tap(page, "h7", "h5");
+  await note.getByText("That's out of book").waitFor();
+  await page.click("[data-try-back]");
+  assert.equal(await text(page, "[data-try-line]"), "1.e4 c5 2.Nf3");
+  // Another answer, and a book move from the list.
+  await page.locator("[data-try-others] button").first().click();
+  await page.locator("[data-try-moves] button").first().click();
+  await page.locator("[data-try-line]", { hasText: "3." }).waitFor();
+  await page.click('[data-mode="watch"]');
+  assert.equal(await title.innerText(), "Italian Game");
+  assert.ok(await page.locator(".pick").first().isVisible());
+  // For a defense you move White, and it can be linked to.
+  await page.goto(page.url().replace(/italian-game.*/, "caro-kann-defense/?try"));
+  await page.locator("[data-try-moves] button").first().waitFor();
+  await page.click("[data-try-first]");
+  await tap(page, "d2", "d4");
+  await page.locator("[data-try-line]", { hasText: "1.d4 " }).waitFor();
+  assert.doesNotMatch(await title.innerText(), /Caro/);
+  assert.deepEqual(page.errors ?? [], []);
+});
+
+test("every opening tells its story", async () => {
+  const families = JSON.parse(await readFile("src/data/generated/families.json", "utf8"));
+  for (const f of families) for (const words of [f.history, f.intent]) assert.ok(words.length > 60 && words.length < 480 && /[.!?]$/.test(words), `${f.slug}: ${words}`);
+  const page = await open("/openings/london-system/");
+  assert.ok(await page.getByRole("heading", { name: "Where it comes from" }).isVisible());
+  await page.getByRole("link", { name: "The story behind it" }).click();
+  await page.waitForFunction(() => { const r = document.querySelector("#story h2").getBoundingClientRect(); return r.top > 40 && r.top < innerHeight; });
+});
+
+test("switching between openings and named lines glides, and leaves nothing behind", async () => {
+  const page = await open("/openings/", { reducedMotion: "no-preference" });
+  await page.hover('[data-view="lines"]');
+  await page.waitForTimeout(500);
+  const moving = await page.evaluate(() => { document.querySelector('[data-view="lines"]').click(); return { rows: [...document.querySelectorAll("[data-lines] li")].filter((li) => li.getAnimations().length).length, ghosts: document.querySelectorAll(".ghost").length }; });
+  assert.ok(moving.rows > 2 && moving.ghosts > 1, JSON.stringify(moving));
+  await page.waitForFunction(() => !document.querySelector(".ghost, .results.moving"));
+  await page.click('[data-view="openings"]');
+  await page.waitForFunction(() => !document.querySelector(".ghost, .results.moving"));
+  assert.ok(await page.locator(".cards li:not([hidden])").first().isVisible());
+});
+
+test("the menu's links keep their distance and stay inside the bar", async () => {
+  await Promise.all([320, 360, 390, 768, 860, 900, 960, 1440].map(async (width) => {
+    const page = await open("/", { viewport: { width, height: 800 } });
+    const { gaps, spare } = await page.evaluate(() => {
+      const links = [...document.querySelectorAll(".site-head nav ul a, .site-head nav ul button")].map((a) => a.getBoundingClientRect()).filter((r) => r.width), bar = document.querySelector(".head-bar").getBoundingClientRect();
+      return { gaps: links.slice(1).map((r, i) => r.left - links[i].right), spare: bar.right - links.at(-1).right };
+    });
+    assert.ok(spare >= -1, `${width}: ${spare} past the bar`);
+    assert.ok(Math.min(...gaps) >= (width < 360 ? -0.5 : 3.5), `${width}: ${gaps}`);
+  }));
+});

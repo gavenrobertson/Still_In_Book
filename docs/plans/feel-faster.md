@@ -18,4 +18,6 @@ View transitions, state kept in the address, forgiving search, empty states that
 Loading the fonts and the book early. On a slow phone it made the first text about 0.2s later and saved almost nothing.
 
 ## Left out
-Cursors, loaders, animated icons, shopping, photo effects, dark mode, liquid glass, 3D scenes, odometers, card tilts and staggered scroll reveals: no use here, or against DESIGN.md.
+Cursors, loaders, animated icons, shopping, photo effects, dark mode, liquid glass, odometers, card tilts and staggered scroll reveals: no use here, or against DESIGN.md.
+
+3D scenes were on this list until the owner asked for solid pieces on the Me page (`docs/plans/profile-and-replies.md`).

@@ -105,45 +105,55 @@ function update(push = true) {
   if (push) save(want);
 }
 
-// ---- cards glide to their new places when a filter or the order changes ("Filter reflow" from the owner's library)
+// ---- cards and lines glide to their new places when a filter, the order or the list itself changes ("Filter reflow" from the owner's library)
 let moving: Animation[] = [];
-const ghosts = new Set<Element>();
+const results = document.querySelector<HTMLElement>(".results")!, ghosts = new Set<Element>();
+/** What's listed now, by name. Lines are drawn afresh each time, so they're matched by their moves. */
+function listed() {
+  const all = new Map<string, HTMLElement>();
+  if (!list.hidden) for (const it of items) if (!it.el.hidden) all.set(it.name, it.el);
+  if (!$("named").hidden) for (const li of $("lines").children) all.set(li.querySelector("a")!.dataset.peek!, li as HTMLElement);
+  return all;
+}
 /** Not for typing: a list that moves on every letter is slower to read. */
 function reflow(change: () => void) {
-  if (reducedMotion() || view === "lines") return change();
-  const tall = innerHeight, y = scrollY, top = (el: HTMLElement) => el.getBoundingClientRect().top;
-  const was = new Map(items.filter((it) => !it.el.hidden).map((it) => [it.el, it.el.getBoundingClientRect()]));
+  if (reducedMotion()) return change();
+  const tall = innerHeight, y = scrollY, seen = (at: DOMRect) => at.bottom > 0 && at.top < tall;
+  const was = new Map([...listed()].map(([key, el]) => [key, { el, at: el.getBoundingClientRect(), kind: el.parentElement!.className.split(" ")[0] }]));
   moving.forEach((a) => a.cancel());
   moving = [];
   ghosts.forEach((g) => g.remove());
   ghosts.clear();
   change();
   // A much shorter list can pull the page up, and then nothing is near where it was.
-  if (list.hidden || Math.abs(scrollY - y) > 1) return;
-  const now = items.filter((it) => !it.el.hidden).map((it) => ({ el: it.el, at: it.el.getBoundingClientRect() })).filter(({ at }) => at.bottom > 0 && at.top < tall).sort((a, b) => a.at.top - b.at.top);
-  const settle = getComputedStyle(document.documentElement).getPropertyValue("--ease-settle");
-  now.forEach(({ el, at }, i) => {
-    const old = was.get(el), by = old ? Math.max(-tall, Math.min(tall, old.top - at.top)) : 0;
+  if (Math.abs(scrollY - y) > 1) return;
+  const now = listed(), settle = getComputedStyle(document.documentElement).getPropertyValue("--ease-settle");
+  const here = [...now].map(([key, el]) => ({ key, el, at: el.getBoundingClientRect() })).filter(({ at }) => seen(at)).sort((a, b) => a.at.top - b.at.top);
+  // New ones wait for whatever stood there to be nearly gone.
+  const swept = [...was].some(([key, { at }]) => !now.has(key) && seen(at)) ? 110 : 0;
+  here.forEach(({ key, el, at }, i) => {
+    const old = was.get(key), by = old ? Math.max(-tall, Math.min(tall, old.at.top - at.top)) : 0;
     if (old && !by) return;
-    moving.push(el.animate([old ? { transform: `translateY(${by}px)` } : { opacity: 0, transform: "scale(0.9)" }, {}], { duration: 460, delay: i * 22, easing: settle, fill: "backwards" }));
+    moving.push(el.animate([old ? { transform: `translateY(${by}px)` } : { opacity: 0, transform: "scale(0.9)" }, {}], { duration: 460, delay: i * 22 + (old ? 0 : swept), easing: settle, fill: "backwards" }));
   });
-  // What was on screen and doesn't fit any more shrinks away where it stood.
-  const from = top(list), end = list.getBoundingClientRect().bottom;
-  for (const [el, at] of was) {
-    if (!el.hidden || at.bottom <= 0 || at.top >= Math.min(tall, end)) continue;
-    const ghost = el.cloneNode(true) as HTMLElement;
-    ghost.hidden = false;
+  // What was on screen and isn't listed any more shrinks away where it stood.
+  const box = results.getBoundingClientRect();
+  for (const [key, { el, at, kind }] of was) {
+    if (now.has(key) || !seen(at) || at.top >= box.bottom) continue;
+    const ghost = document.createElement("ul"), li = el.cloneNode(true) as HTMLElement;
+    li.hidden = false;
+    ghost.className = `${kind} ghost`;
     ghost.inert = true;
-    ghost.className = "ghost";
-    ghost.style.top = `${at.top - from}px`;
+    ghost.style.top = `${at.top - box.top}px`;
+    ghost.append(li);
     ghosts.add(ghost);
-    list.append(ghost);
+    results.append(ghost);
     ghost.animate([{}, { opacity: 0, transform: "scale(0.9)" }], { duration: 160, easing: "ease-in", fill: "forwards" }).finished.then(() => { ghost.remove(); ghosts.delete(ghost); }, () => {});
   }
   // Nothing on its way in or out shows past the end of the list.
   const mine = moving;
-  list.classList.add("moving");
-  Promise.allSettled(mine.map((a) => a.finished)).then(() => { if (moving === mine) list.classList.remove("moving"); });
+  results.classList.add("moving");
+  Promise.allSettled(mine.map((a) => a.finished)).then(() => { if (moving === mine) results.classList.remove("moving"); });
 }
 
 // ---- "Did you mean": the closest word the book knows, for names that are hard to spell
@@ -226,12 +236,15 @@ function arrange() {
   list.append(...[...items].sort(by[sort.value] ?? by.common).map((i) => i.el));
 }
 
+/** The list was asked for before the named lines had arrived. */
+let glide = false;
 function loadRows() {
   wanted ??= fetch(url("/data/lines.json"))
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then((data: Row[]) => { rows = data; })
     .catch(() => { failed = true; })
-    .then(() => update(false));
+    // They come in the same way when someone has just asked for the list.
+    .then(() => { if (glide && view === "lines") reflow(() => update(false)); else update(false); glide = false; });
 }
 
 const retry = () => { if (failed) { failed = false; wanted = null; } };
@@ -261,7 +274,11 @@ q.addEventListener("input", () => { clearTimeout(wait); wait = window.setTimeout
 form.addEventListener("change", () => { page = 1; reflow(update); });
 form.addEventListener("submit", (e) => e.preventDefault());
 sort.addEventListener("change", () => reflow(() => { arrange(); update(); }));
-document.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.addEventListener("click", () => { view = b.dataset.view as typeof view; page = 1; retry(); update(); }));
+document.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => {
+  b.addEventListener("click", () => { if (view === b.dataset.view) return; view = b.dataset.view as typeof view; page = 1; retry(); glide = !rows; reflow(update); });
+  // The named lines start loading when the button is pointed at, so they're usually here before the press.
+  if (b.dataset.view === "lines") for (const type of ["pointerenter", "focus"]) b.addEventListener(type, () => { if (!rows && !failed) loadRows(); }, { once: true });
+});
 document.querySelectorAll<HTMLElement>("[data-try]").forEach((b) => b.addEventListener("click", () => { q.value = b.dataset.try!; page = 1; update(); }));
 $("more").addEventListener("click", () => { if (view === "lines") page++; else { view = "lines"; page = 1; lib.scrollIntoView(); } update(); });
 $("clear").addEventListener("click", () => { q.value = ""; boxes.forEach((b) => { b.checked = false; }); page = 1; reflow(update); });

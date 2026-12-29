@@ -8,14 +8,14 @@
   --sq: calc((var(--stage) - 2 * var(--edge)) / 8);
 }
 .opener .stage { max-width: var(--stage); }
-.opener > .head::before, .opener > .next, .opener::before { background: repeating-conic-gradient(var(--red-field) 0 25%, var(--red) 0 50%) 0 100% / calc(2 * var(--sq)) calc(2 * var(--sq)); }
+.opener > .head::before, .opener > .next, .opener::before { background: repeating-conic-gradient(var(--red-field) 0 25%, var(--red) 0 50%) 100% 100% / calc(2 * var(--sq)) calc(2 * var(--sq)); }
 /* The squares carry on up behind the menu. */
 .opener { margin-top: calc(-1 * var(--header)); padding-top: var(--header); }
 .opener > .head { background: none; box-shadow: none !important; }
 .opener > .head, .opener > .right { position: relative; isolation: isolate; }
 .opener > .head { --up: var(--header); }
 .opener > .right { --up: 0px; } /* It only reaches the menu when the pages are side by side. */
-.opener > .head::before, .opener > .right::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--up)) 0 0; }
+.opener > .head::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--up)) 0 0; }
 .opener > .next { position: relative; }
 .opener > .walk { grid-area: walk; }
 /* The knight on the red page (scripts/rover.ts). */
@@ -60,7 +60,6 @@
 /* Tablets: the board has a page of its own under the red one. */
 @media (min-width: 600px) {
   .opener > *, .opener::before { --edge: 2px; --above: var(--space-4); --room: max(320px, min(100cqw - 2 * var(--gutter), 100vh - var(--header) - 515px)); --stage: var(--room); }
-  .opener > .right::before { background: repeating-conic-gradient(var(--red-wash) 0 25%, var(--paper) 0 50%) calc(50% + var(--sq)) calc(var(--up) + var(--above) + var(--edge)) / calc(2 * var(--sq)) calc(2 * var(--sq)); }
   .walk { --shown: 24; }
 }
 /* Whole-pixel squares, so the pattern has no seams. */
@@ -74,8 +73,8 @@
   /* The text lines up with the logo until the headline needs more room than that leaves. */
   .opener > .head::before { display: none; }
   .opener > .head, .opener > .next { --need: 4.6; background: none; padding-inline: max(var(--gutter), min((100cqw - var(--page)) / 2 + var(--gutter), 100cqw * 5 / 12 - var(--space-4) - var(--need) * var(--sq))) var(--space-4); }
-  /* One field behind the name and the list, lined up with the board across the fold. */
-  .opener::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(100cqw * 7 / 12) 0 0; background-position: calc(100cqw * 5 / 12 + (100cqw * 7 / 12 - var(--stage)) / 2 + var(--edge)) calc(var(--header) + var(--above) + var(--edge)); }
+  /* One field behind the name and the list. Its rows line up with the board's, and it ends on whole squares at the fold. */
+  .opener::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(100cqw * 7 / 12) 0 0; background-position: 100% calc(var(--header) + var(--above) + var(--edge)); }
   .opener > .right { --up: var(--header); padding-bottom: var(--space-3); }
   /* One line of type per row. The size and the row's height are set here and inherited. */
   .opener > .head { justify-content: start; min-height: 0; padding-top: calc(var(--above) + var(--edge)); font-size: calc(var(--sq) * 1.16); line-height: var(--sq); }
