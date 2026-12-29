@@ -15,6 +15,10 @@
 
   --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M-2 16L16 -2M-9 9L9 -9M5 23L23 5' stroke='%23bf2f1f' stroke-width='4'/%3E%3C/svg%3E") 0 0 / 14px 14px;
 
+  /* Two rows of small board squares. --check is the width of one. */
+  --check: 6px;
+  --checks: repeating-conic-gradient(var(--red) 0 25%, var(--paper) 0 50%) 0 0 / calc(2 * var(--check)) calc(2 * var(--check));
+
   --font-display: "Gabarito Variable", "Arial Rounded MT Bold", sans-serif;
   --font-body: "Literata Variable", Georgia, serif;
 
@@ -37,11 +41,16 @@
   --radius-control: 6px;
   --control: 44px;
   --header: 64px;
+  --header-slim: 56px;
+  /* How much of the screen the menu covers once you've scrolled. */
+  --bar: var(--header);
   --page: 1360px;
   --gutter: clamp(16px, 4vw, 52px);
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-fall: cubic-bezier(0.33, 0, 0.67, 0.33);
   --dur-fast: 150ms;
   --dur-move: 260ms;
   --dur-reveal: 600ms;
 }
+@media (prefers-reduced-motion: no-preference) { .js { --bar: var(--header-slim); } }

@@ -1,0 +1,32 @@
+---
+// The end of the page is the end of the game: pieces fall onto a strip of board and the king tips over.
+// Decoration only. It plays once, when scripts/reveal.ts sees it.
+type Piece = { type: string; side: "w" | "r"; col: number; small?: number; nth: number };
+// `col` is the square out of 16. `small` is the square out of 8 on phones, for the pieces that fit there.
+// `nth` is the order they land in. The king is last and needs the square to his right free.
+const pieces: Piece[] = [
+  { type: "p", side: "w", col: 1, small: 1, nth: 3 },
+  { type: "n", side: "r", col: 2, small: 2, nth: 7 },
+  { type: "r", side: "w", col: 4, nth: 0 },
+  { type: "b", side: "r", col: 5, nth: 5 },
+  { type: "p", side: "r", col: 6, nth: 10 },
+  { type: "q", side: "w", col: 7, small: 4, nth: 2 },
+  { type: "p", side: "w", col: 9, nth: 8 },
+  { type: "n", side: "w", col: 10, small: 5, nth: 4 },
+  { type: "k", side: "r", col: 11, small: 7, nth: 12 },
+  { type: "p", side: "r", col: 13, nth: 1 },
+  { type: "r", side: "r", col: 14, nth: 9 },
+  { type: "b", side: "w", col: 15, nth: 6 },
+  { type: "p", side: "r", col: 16, nth: 11 },
+];
+// Two rows of squares, half the width of a piece's square.
+const squares = Array.from({ length: 32 }, (_, x) => `M${x} ${x % 2}h1v1h-1z`).join("");
+---
+<div class="fallen" aria-hidden="true">
+  <div class="drop">
+    {pieces.map((p) => (
+      <svg class:list={[p.side, { king: p.type === "k", wide: !p.small }]} viewBox="0 0 140 140" style={`--col:${p.col};--small-col:${p.small ?? 1};--nth:${p.nth}`}><use href={`#${p.type}`} width="140" height="140"></use></svg>
+    ))}
+  </div>
+  <svg class="floor" viewBox="0 0 32 2" preserveAspectRatio="none"><rect width="32" height="2"></rect><path d={squares}></path></svg>
+</div>

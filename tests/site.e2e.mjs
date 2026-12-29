@@ -312,6 +312,89 @@ test("touch: the practice list and a phone held sideways", async () => {
 });
 });
 
+test("the menu leaves with the page, drops back in slimmer, and returns to its place without moving anything", async () => {
+  for (const [path, viewport] of [["/", { width: 1280, height: 860 }], ["/", { width: 375, height: 667 }], ["/openings/", { width: 375, height: 667 }], ["/openings/italian-game/", { width: 768, height: 1024 }]]) {
+    const page = await open(path, { reducedMotion: "no-preference", viewport });
+    const head = page.locator("[data-head]"), bar = head.locator(".head-bar");
+    const start = () => page.evaluate(() => document.querySelector("main").getBoundingClientRect().top + scrollY);
+    const first = await start();
+    const top = async () => (await bar.boundingBox()).y;
+    await page.evaluate(() => scrollTo(0, 70));
+    await page.waitForTimeout(100);
+    assert.ok(await top() <= -66, "it scrolls away first");
+    await page.evaluate(() => scrollTo(0, 1500));
+    await page.locator("[data-head].pinned").waitFor();
+    await bar.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    assert.equal(await top(), 0);
+    assert.equal((await bar.boundingBox()).height, 58);
+    assert.ok(await head.locator(".head-edge").isVisible());
+    for (const a of await head.locator("nav a").all()) assert.ok((await a.boundingBox()).height >= 44);
+    await page.evaluate(() => scrollTo(0, 900));
+    await page.waitForTimeout(100);
+    assert.equal(await top(), 0, "it stays on the way up");
+    assert.equal(await start(), first, "the page below stays where it was");
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => !document.querySelector("[data-head]").classList.contains("pinned"));
+    assert.equal((await bar.boundingBox()).height, 66);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }
+});
+
+test("the red line follows the pointer and the keyboard, then goes back to the current page", async () => {
+  const page = await open("/learn/");
+  const under = (name) => page.waitForFunction((name) => {
+    const a = [...document.querySelectorAll(".site-head nav a")].find((x) => x.textContent.startsWith(name)).getBoundingClientRect(), l = document.querySelector(".site-head .head-line").getBoundingClientRect();
+    return Math.abs(a.left - l.left) < 1 && Math.abs(a.width - l.width) < 1;
+  }, name);
+  await under("Learn");
+  await page.hover(".site-head nav a >> text=Openings");
+  await under("Openings");
+  await page.mouse.move(400, 600);
+  await under("Learn");
+  await page.locator(".brand").focus();
+  await page.keyboard.press("Tab");
+  await under("Openings");
+  await page.keyboard.press("Tab");
+  await under("Explore");
+});
+
+test("pieces fall into the footer once, and the king tips over", async () => {
+  const page = await open("/learn/", { reducedMotion: "no-preference", viewport: { width: 1280, height: 600 } });
+  const king = page.locator(".fallen .king"), lying = () => king.evaluate((el) => { const b = el.querySelector("use").getBoundingClientRect(); return b.width > b.height; });
+  assert.equal(await page.locator(".fallen.played").count(), 0);
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.locator(".fallen.played").waitFor();
+  const long = await page.evaluate(async () => { const all = document.querySelector(".fallen").getAnimations({ subtree: true }); const end = Math.max(...all.map((a) => a.effect.getComputedTiming().endTime)); await Promise.all(all.map((a) => a.finished)); return end; });
+  assert.ok(long < 1500, `${long}ms`);
+  assert.ok(await lying());
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => document.querySelector(".fallen").getAnimations({ subtree: true }).length), 0);
+});
+
+test("without motion or without JavaScript the menu stays put and the pieces have already landed", async () => {
+  for (const opts of [{}, { javaScriptEnabled: false, reducedMotion: "no-preference" }]) {
+    const page = await open("/learn/", { viewport: { width: 1280, height: 600 }, ...opts });
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, 5000);
+    await page.waitForTimeout(300);
+    assert.equal((await page.locator(".site-head .head-bar").boundingBox()).y, 0);
+    const floor = await page.locator(".fallen .floor").boundingBox();
+    for (const p of await page.locator(".fallen .drop svg:not(.king)").all()) { const b = await p.boundingBox(); assert.ok(b.y + b.height > floor.y && b.y < floor.y, "standing on the board"); }
+    await page.context().close();
+  }
+});
+
+test("pointing at a menu link loads the page early, and nothing loads from the server that way", async () => {
+  const page = await open("/");
+  assert.equal(await page.locator('a[data-astro-prefetch][href*="/api/"]').count(), 0);
+  const early = page.waitForRequest((r) => r.url().endsWith("/openings/"));
+  await page.hover(".site-head nav a >> text=Openings");
+  await early;
+});
+
 test("no page uses an id twice, and every box has its label", async () => {
   const page = await (await browser.newContext()).newPage();
   for (const path of ["/", "/openings/", "/openings/italian-game/", "/explore/", "/learn/", "/community/", "/me/", "/privacy/"]) {

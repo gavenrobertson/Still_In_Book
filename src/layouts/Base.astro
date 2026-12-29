@@ -6,6 +6,7 @@ import "../styles/base.css";
 import "../styles/board.css";
 import "../styles/peek.css";
 import "../styles/account.css";
+import Fallen from "../components/Fallen.astro";
 import Sprite from "../components/Sprite.astro";
 import stats from "../data/generated/stats.json";
 import { url } from "../lib/text";
@@ -39,21 +40,23 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <Sprite />
-    <header class="site-head">
-      <div class="wrap">
+    <header class="site-head" data-head>
+      <div class="head-bar"><div class="wrap">
         <a class="brand" href={url("/")} aria-label="Still in Book, home">
           <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
           <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
         </a>
         <nav aria-label="Main">
           <ul>
-            {nav.map((n) => <li><a href={url(n.href)} aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
+            {nav.map((n) => <li><a href={url(n.href)} data-astro-prefetch aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
           </ul>
+          <span class="head-line" aria-hidden="true"></span>
         </nav>
-      </div>
+      </div><div class="head-edge" aria-hidden="true"></div></div>
     </header>
     <main id="main"><slot /></main>
     <footer class="site-foot">
+      <Fallen />
       <div class="wrap">
         <img src={url("/brand/book-logo-on-dark.svg")} alt="Still in Book" width="193" height="60" loading="lazy" />
         <ul>
@@ -69,6 +72,6 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
         </div>
       </div>
     </footer>
-    <script>import "../scripts/reveal"; import "../scripts/peek";</script>
+    <script>import "../scripts/header"; import "../scripts/reveal"; import "../scripts/peek";</script>
   </body>
 </html>

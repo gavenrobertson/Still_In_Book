@@ -1,7 +1,7 @@
 
 /* ---- the name gets longer: the board stays put while four steps go by ---- */
 .longer { padding-block: var(--space-6); }
-.grow-board { position: sticky; top: var(--header); z-index: 2; background: var(--paper); padding-block: var(--space-3); box-shadow: 0 2px var(--ink); margin-inline: calc(-1 * var(--gutter)); }
+.grow-board { position: sticky; top: var(--bar); z-index: 2; background: var(--paper); padding-block: var(--space-3); box-shadow: 0 2px var(--ink); margin-inline: calc(-1 * var(--gutter)); }
 .grow-board .board { width: min(calc(100% - 2 * var(--gutter)), 42vh); margin-inline: auto; }
 .grow-intro { padding-block: var(--space-4) var(--space-5); }
 .grow-intro p { margin-top: var(--space-3); }
@@ -13,7 +13,7 @@
   .longer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--space-7); padding-block: var(--space-7); align-items: start; }
   .grow-board { grid-column: 1; grid-row: 1 / span 2; }
   .grow-intro, .grow-steps { grid-column: 2; }
-  .grow-board { top: calc(var(--header) + max(var(--space-5), (100vh - var(--header) - 560px) / 2)); margin: 0; padding: 0; box-shadow: none; }
+  .grow-board { top: calc(var(--bar) + max(var(--space-5), (100vh - var(--bar) - 560px) / 2)); margin: 0; padding: 0; box-shadow: none; }
   .grow-board .board { width: min(100%, 560px); margin: 0; }
   .grow-intro { padding: 0; }
   .step { min-height: 52vh; padding-top: var(--space-7); }
@@ -21,19 +21,27 @@
   .step-name { font-size: var(--text-2xl); }
 }
 
-/* ---- three picks ---- */
+/* ---- three picks, set out like a board: a diagram and its words by turns ---- */
 .starters .rule, .suits .rule { margin-bottom: var(--space-5); }
 .starters { padding-bottom: var(--space-7); }
-.starters li { display: grid; gap: var(--space-4); padding-block: var(--space-5); border-bottom: 1px solid var(--line); }
-.starters li:last-child { border-bottom: 0; padding-bottom: 0; }
-.starters h3 { color: var(--red-deep); }
-.starters .pic { max-width: 240px; }
+.picks { margin-top: var(--space-5); border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; }
+.picks li { display: grid; grid-template-columns: minmax(0, 1fr); }
+.picks .pic .diagram { border: 0; border-radius: 0; }
+.picks .words { display: grid; align-content: space-between; gap: var(--space-5); padding: var(--space-5) var(--space-4); background: var(--red-wash); }
+.picks h3 { color: var(--red-deep); }
 .pick-name { font: 800 var(--text-xl)/1.05 var(--font-display); letter-spacing: -0.015em; margin-bottom: var(--space-3); }
 .pick-name a { text-decoration: none; }
 .pick-name a:hover { text-decoration: underline; }
-.starters .actions { margin-top: var(--space-4); }
-@media (min-width: 640px) { .starters li { grid-template-columns: 220px minmax(0, 1fr); } .starters h3 { grid-column: 1 / -1; } }
-@media (min-width: 1000px) { .starters li { grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 6fr); gap: var(--space-6); } .starters h3 { grid-column: auto; } .starters .pic { max-width: none; } }
+.picks .actions { margin-top: var(--space-4); }
+@media (min-width: 640px) {
+  .picks li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picks li:nth-child(even) .pic { order: 1; }
+  .picks .words { padding: var(--space-5); }
+}
+@media (min-width: 1000px) {
+  .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .picks li { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ---- the sentence ---- */
 .suits { padding-bottom: var(--space-7); }

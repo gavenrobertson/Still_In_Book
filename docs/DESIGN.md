@@ -3,11 +3,11 @@
 > Every screen follows this file. Change it on purpose, never by drift.
 
 ## Direction
-A two-colour printed opening manual from the 1970s, made playable: flat red panels, white pages, warm black ink, heavy rounded headlines, diagrams with hatched dark squares.
+A two-colour printed opening manual from the 1970s, made playable: flat red panels, white pages, warm black ink, heavy rounded headlines, boards with solid red squares, and a diagonal hatch for whatever is out of book.
 
 Screens with a board are laid out as an open book: a red page with the words, a white page with the board.
 
-**Reference:** the logo (flat red, white cut-outs, soft small corners) and two-colour chess manuals (one ink plus one red, hatched squares, ruled move lists). Take the ink limits and the hatch, not the cramped layouts.
+**Reference:** the logo (flat red, white cut-outs, soft small corners) and two-colour chess manuals (one ink plus one red, hatched squares, ruled move lists). Take the ink limits, and keep the hatch for warnings, not the boards. Don't take the cramped layouts.
 
 **Directions considered and rejected:** "Walnut and brass" (wood textures, serif display) and "dark analysis dashboard" (near-black, neon accent) are what every other chess site does. "Tournament score sheet" was the runner-up: its ruled, numbered move columns survive in the move list. The owner chose the book over the score sheet and a night board.
 
@@ -16,7 +16,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 :root {
   --red:        oklch(53.1% 0.183 30.3);  /* logo #bf2f1f: panels, primary action, current move */
   --red-deep:   oklch(41% 0.15 30);       /* red text on tints, hover on red */
-  --red-square: oklch(76% 0.105 32);      /* dark squares on the playable board */
+  --red-square: oklch(76% 0.105 32);      /* dark squares on every board */
   --red-soft:   oklch(95% 0.025 32);      /* text on red panels that isn't the headline */
   --red-line:   oklch(68% 0.135 30);      /* rules drawn on red panels */
   --red-wash:   oklch(95.5% 0.018 32);    /* selected rows, quiet panels */
@@ -28,6 +28,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   --line-strong: oklch(58% 0.03 30);      /* borders of controls, 3:1 on paper */
 
   /* --hatch: the diagonal hatch as a tile, red on whatever is behind it (see tokens.css) */
+  /* --checks: red squares on paper as a tile, each --check wide (see tokens.css) */
 
   --font-display: "Gabarito Variable", "Arial Rounded MT Bold", sans-serif;
   --font-body:    "Literata Variable", Georgia, serif;
@@ -43,7 +44,11 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   --radius-control: 6px;   /* the logo book's own corner */
   --radius-none: 0;
 
+  --header: 64px;          /* the menu at the top of a page */
+  --header-slim: 56px;     /* the menu once it follows you, checkered edge included */
+
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-fall: cubic-bezier(0.33, 0, 0.67, 0.33);  /* speeds up all the way down, then stops */
   --dur-fast: 150ms;
   --dur-move: 260ms;       /* one piece moving one square or eight */
   --dur-reveal: 600ms;
@@ -64,12 +69,14 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - Radius: `--radius-control` on controls and board corners, 0 on sections. No pills.
 - Controls are at least 44 px tall on touch screens.
 - On phones the opening's name, the board and its buttons fit one screen, 375 by 667 included.
-- Diagrams under 220 px wide use the flat square tint. Hatching turns to noise at that size.
+- Every board has solid dark squares, printed or playable. The owner asked for this. Small ones get a heavier piece outline.
+- Home page picks: six large squares, a board and its words by turns, like the board itself. One column on phones, board first.
 
 ## Color rules
 - Two inks. There is no green for "correct" and no amber for "careful": right is ink, wrong is red plus a hatched square plus words.
 - Red is for the primary action, the current move and the panels.
 - On red: white for headlines, `--red-soft` for supporting text. Never gray.
+- On ink (the footer), pieces are white and red. Black ones would disappear.
 
 ## Motion
 The rule: **if something moves, it's a chess piece or it's a line being ruled.**
@@ -78,13 +85,20 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Boards on hover: resting on a line opens a 320px board that plays its moves once. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
 - Section rules draw from left to right as they enter.
+- Footer: when it comes into view, pieces fall onto a strip of board, one per square, and the king lands last and tips over. Once per page view, under 1.5 seconds. They speed up as they fall and stop dead. Nowhere else on the site has falling pieces.
+- Menu: the red line under the current page is ruled across to the link you point at or tab to, and back again.
+- Two things move that aren't pieces or lines, on purpose:
+  - The menu. It scrolls away with the page, then a slimmer one drops in from the top in under 400ms and stays. Its checkered edge is ruled in from left to right as it lands.
+  - Groups of lines slide open, so the list below doesn't jump.
+- Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
-- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn.
+- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays at the top without dropping in, and the footer's pieces are already standing.
 
 ## Signature
 - **The one idea:** book is the part of the game that's already written.
 - **Signature feature:** the naming board. The headline is replaced by the opening's name, live.
-- **Repeated motif:** the diagonal hatch of printed dark squares. It is used in static diagrams, on the "out of book" state, on missed squares, and as the band between sections.
+- **Repeated motif:** the board. Solid red squares on every board, and a checkered edge on the menu and the footer that means "the edge of the board".
+- **Warning mark:** the diagonal hatch. It means "out of book", a missed square or "watch out", and nothing else.
 - **Pieces:** our own flat set, drawn to match the pawn in the logo.
 - **Logo:** an open book in flat colour with a black pawn, drawn by `scripts/build-logo.mjs`. Below about 50px high use the `-small` files, which leave out the printed lines. The tab icon is simpler again.
 - **Imagery:** diagrams only. No photos.
@@ -101,6 +115,8 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 ### Chosen on purpose
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
+- Falling pieces and a menu that drops in: the owner asked for both. Each is one short movement, once, and the pieces stay in the footer.
+- A hard-edged CSS gradient draws the checks. It has no blending: every edge is a square's edge.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
 - Google's "G" in its own four colours on the sign-in button: Google requires its mark unaltered. The colours live only inside that mark.
 

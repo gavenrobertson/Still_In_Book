@@ -85,7 +85,7 @@
 @media (min-width: 640px) { .cards a { grid-template-columns: 132px minmax(0, 1fr); } .empty { grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-5); } }
 @media (min-width: 1000px) {
   .lib { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: var(--space-6); padding-top: var(--space-5); }
-  .rail { position: sticky; top: var(--header); align-self: start; margin-bottom: 0; max-height: calc(100vh - var(--header)); overflow-y: auto; overscroll-behavior: contain; margin-top: calc(-1 * var(--space-5)); padding-block: var(--space-4); padding-inline: 3px var(--space-3); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .rail { position: sticky; top: var(--bar); align-self: start; margin-bottom: 0; max-height: calc(100vh - var(--bar)); overflow-y: auto; overscroll-behavior: contain; margin-top: calc(-1 * var(--space-5)); padding-block: var(--space-4); padding-inline: 3px var(--space-3); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .filters summary { display: none; }
   .filters form { padding-block: 0; }
 }
@@ -102,8 +102,8 @@
 .apply { position: sticky; bottom: 0; padding-block: var(--space-3); background: var(--paper); }
 .apply .btn { width: 100%; }
 @media (max-width: 999px) {
-  .rail { scroll-margin-top: var(--header); }
-  .rail:has(.filters:not([open])) { position: sticky; top: var(--header); z-index: 3; margin-inline: calc(-1 * var(--gutter)); padding: var(--space-2) var(--gutter); background: var(--paper); }
+  .rail { scroll-margin-top: var(--bar); }
+  .rail:has(.filters:not([open])) { position: sticky; top: var(--bar); z-index: 3; margin-inline: calc(-1 * var(--gutter)); padding: var(--space-2) var(--gutter); background: var(--paper); }
 }
 @media (min-width: 1000px) { .apply { display: none; } }
 @media (max-width: 639px) { .empty .diagram { display: none; } .empty { padding-block: var(--space-5); } }

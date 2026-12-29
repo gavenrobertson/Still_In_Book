@@ -1,6 +1,6 @@
 # Plan: the board's edge (menu, footer and a checkered home page)
 
-Status: **waiting for the owner's approval.** Nothing in `src/` or `docs/DESIGN.md` has changed yet.
+Status: approved by the owner, with one change: every chess board keeps solid squares, not the stripes in the mockup.
 
 Asked for by the owner: use tricks from their Frontend Sugar library where they make sense, a menu that follows you and drops in from the top with a nice animation, more of the checkered look, the same colours, and chess pieces falling somewhere like the footer.
 
@@ -10,8 +10,8 @@ Make the site feel more like a chess set without slowing down the one action: pl
 ## What changes
 
 ### 1. The menu drops in (from "Sticky header shrink")
-- At the top of a page it looks as it does now. It scrolls away with the page, then a slimmer version (52px, was 64px) slides down from the top and stays with you in both directions.
-- Its lower edge is two rows of small red and white squares, which fill in from left to right as it lands. The whole thing takes about 300ms.
+- At the top of a page it looks as it does now. It scrolls away with the page, then a slimmer version (56px, was 64px) slides down from the top and stays with you in both directions.
+- Its lower edge is two rows of small red and white squares, which fill in from left to right as it lands. The whole thing takes under 400ms.
 - Back at the top, it returns to its place without a jump. The space it takes in the page is always kept.
 - Boards and filters that stick below the menu use its new height.
 
@@ -26,7 +26,7 @@ Make the site feel more like a chess set without slowing down the one action: pl
 
 ### 4. "Three openings" becomes a chessboard
 - Six large squares, alternating a board and its words. It replaces three rows that leave the right half of the page empty. On phones each board sits above its words.
-- Same copy, same links.
+- Same copy, same links. The boards have solid red squares, like the one you play on.
 
 ### 5. Small things you feel more than see
 - **Accordion glide:** groups of named lines on an opening page slide open instead of jumping.
@@ -45,8 +45,8 @@ Make the site feel more like a chess set without slowing down the one action: pl
 
 ## Changes to DESIGN.md (made first, if approved)
 - **Motion:** two named exceptions to "a chess piece or a line being ruled": the menu dropping in, and groups sliding open. Falling pieces are pieces, but the footer gets a line of its own: once, under 1.5s, no bounce.
-- **Motif:** a checkered edge joins the hatch. The hatch still means "out of book" and "missed"; the checks mean "the edge of the board", used only on the menu and the footer.
-- **Tokens:** `--header-slim: 52px`, one easing for falling, and the size of a check.
+- **Motif:** boards are solid everywhere. The hatch now only means "out of book", "missed" and "watch out"; the checks mean "the edge of the board", used only on the menu and the footer.
+- **Tokens:** `--header-slim: 56px`, one easing for falling, and the size of a check.
 - **Pieces:** white and red on the dark footer, since black ones would disappear.
 - **Chosen on purpose:** the hard-edged CSS gradient that draws the checks has no colour blending.
 

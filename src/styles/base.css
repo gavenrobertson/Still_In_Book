@@ -1,6 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* The footer's colour carries on below it on short pages. */
-html { background: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding-top: var(--header); }
+html { background: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar); }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: 400 var(--text-m)/1.6 var(--font-body);
@@ -35,18 +35,22 @@ img, svg { display: block; }
 .san { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---- header and footer ---- */
-.site-head { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 2px solid var(--ink); }
+.site-head { position: sticky; top: 0; z-index: 10; height: calc(var(--header) + 2px); }
+.site-head .head-bar { background: var(--paper); border-bottom: 2px solid var(--ink); }
+.site-head .head-edge { display: none; height: calc(2 * var(--check)); background: var(--checks); }
 .site-head .wrap { display: flex; align-items: center; gap: var(--space-4); height: var(--header); }
 .site-head .brand { display: flex; align-items: center; height: var(--control); margin-right: auto; }
 .brand .full { display: none; height: 34px; width: auto; }
 .brand .mark { height: 34px; width: auto; }
+.site-head nav { position: relative; }
 .site-head nav ul { display: flex; gap: var(--space-1); }
 .site-head nav a { display: flex; align-items: center; height: var(--control); padding-inline: var(--space-3); font: 600 var(--text-m)/1 var(--font-display); text-decoration: none; border-radius: var(--radius-control); }
-.site-head nav a[aria-current] { box-shadow: inset 0 -3px var(--red); border-radius: 0; }
+.site-head nav:not(.lined) a[aria-current] { box-shadow: inset 0 -3px var(--red); border-radius: 0; }
+.site-head .head-line { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; background: var(--red); pointer-events: none; }
 @media (min-width: 640px) { .brand .full { display: block; } .brand .mark { display: none; } .site-head nav ul { gap: var(--space-2); } }
 
-.site-foot { background: var(--ink); color: var(--paper); padding-block: var(--space-6) var(--space-5); }
-.site-foot .wrap { display: grid; gap: var(--space-5); }
+.site-foot { background: var(--ink); color: var(--paper); padding-bottom: var(--space-5); }
+.site-foot .wrap { display: grid; gap: var(--space-5); padding-top: var(--space-6); }
 .site-foot img { height: 60px; width: auto; }
 .site-foot a:hover { color: var(--red-square); }
 .site-foot :focus-visible { outline-color: var(--paper); }
@@ -54,6 +58,57 @@ img, svg { display: block; }
 .site-foot li a { display: inline-flex; align-items: center; min-height: var(--control); }
 .site-foot .credit { font-size: var(--text-s); color: var(--line); }
 @media (min-width: 800px) { .site-foot .wrap { grid-template-columns: 4fr 3fr 5fr; } .site-foot li a { min-height: 34px; } }
+
+/* The menu scrolls away with the page, then a slimmer one drops in and stays (scripts/header.ts).
+   The header keeps its height, so nothing below it moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .site-head { position: relative; }
+  .site-head:not(.pinned) .brand img { transition: height var(--dur-fast) var(--ease-out); }
+  .site-head.pinned .head-bar { position: fixed; inset: 0 0 auto; animation: drop-in 260ms var(--ease-out); }
+  .site-head.pinned .wrap { height: calc(var(--header-slim) - 2 * var(--check)); }
+  .site-head.pinned .brand img { height: 28px; }
+  .site-head.pinned .head-line { bottom: var(--space-1); }
+  .site-head.pinned .head-edge { display: block; animation: rule-in 300ms steps(40) 80ms backwards; }
+  .site-head.pinned.still .head-bar, .site-head.pinned.still .head-edge { animation: none; }
+}
+@keyframes drop-in { from { transform: translateY(-100%); } }
+@keyframes rule-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* ---- the footer's strip of board, and the pieces that fall onto it ---- */
+.fallen { --cols: 16; --square: calc(100vw / var(--cols)); overflow: clip; }
+.fallen .drop { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); align-items: end; height: calc(var(--square) * 2.3); }
+/* Every piece in the set stands 12.5 units above the bottom of its 140-unit square. */
+.fallen .drop svg { grid-row: 1; grid-column: var(--col); width: 100%; height: auto; margin-bottom: -8.93%; overflow: visible; --p-w: 1; }
+.fallen .w { --p-line: var(--paper); }
+.fallen .r { --p-fill: var(--red); --p-line: var(--red); --p-mark: var(--paper); }
+/* The king tips over the corner of his base and comes to rest on the rim of his crown. */
+.fallen .king { transform-origin: 78.6% 91.1%; transform: rotate(86.7deg); }
+.fallen .floor { width: 100%; border-top: 2px solid var(--ink); height: var(--square); shape-rendering: crispEdges; }
+.fallen .floor rect { fill: var(--paper); }
+.fallen .floor path { fill: var(--red); }
+@media (max-width: 699px) {
+  .fallen { --cols: 8; }
+  .fallen .drop svg { grid-column: var(--small-col); }
+  .fallen .drop .wide { display: none; }
+  .fallen .floor { width: 200%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js .fallen:not(.played) .drop svg { transform: translateY(calc(var(--square) * -2.6)); }
+  .fallen.played .drop svg { animation: fall 360ms var(--ease-fall) calc(var(--nth) * 65ms) backwards; }
+  .fallen.played .drop .king { animation: fall-and-topple 660ms calc(var(--nth) * 65ms) backwards; }
+}
+@keyframes fall { from { transform: translateY(calc(var(--square) * -2.6)); } }
+@keyframes fall-and-topple {
+  from { transform: translateY(calc(var(--square) * -2.6)); animation-timing-function: var(--ease-fall); }
+  55% { transform: none; animation-timing-function: var(--ease-fall); }
+}
+
+/* ---- moving between pages: the menu holds still while the page changes ---- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .site-head .head-bar { view-transition-name: site-head; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-fast); }
+}
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
 .split { display: grid; gap: var(--space-5); }
@@ -82,10 +137,8 @@ img, svg { display: block; }
 .on-red a:hover, .on-red .link:hover { color: var(--red-soft); }
 .on-red .soft { color: var(--red-soft); }
 
-/* ---- rules and hatching ---- */
+/* ---- rules ---- */
 .rule { height: 2px; background: var(--ink); border: 0; margin: 0; transform-origin: left; }
-.hatch-line { fill: var(--red); }
-.hatch-band { display: block; width: 100%; height: 20px; }
 
 /* ---- pieces ---- */
 .pb { fill: var(--p-fill); stroke: var(--p-line); stroke-width: var(--p-w, 5.5); stroke-linejoin: round; }
@@ -99,7 +152,7 @@ img, svg { display: block; }
 .diagram-paper { fill: var(--paper); }
 .diagram-arrow { fill: var(--ink); stroke: var(--paper); stroke-width: 6; stroke-linejoin: round; }
 .diagram .gone { opacity: 0; }
-/* Hatching turns to noise at thumbnail size, so small diagrams use the flat tint and a heavier outline. */
+/* Small diagrams need a heavier outline on their pieces. */
 .diagram.thumb { --p-w: 8; }
 @media (prefers-reduced-motion: no-preference) {
   .js .diagram[data-plays]:not(.played) .ran { transform: translate(var(--dx), var(--dy)); }

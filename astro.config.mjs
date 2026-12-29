@@ -4,5 +4,7 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
   site: process.env.SITE || "https://still-in-book.gaven-robertson.workers.dev",
   trailingSlash: "always",
+  // Only links marked data-astro-prefetch load early, when pointed at. Never /api/ links.
+  prefetch: true,
   build: { format: "directory", assets: "assets" },
 });

@@ -317,6 +317,7 @@ const find = document.querySelector<HTMLInputElement>("[data-find]");
 find?.addEventListener("input", () => {
   const q = find.value.trim().toLowerCase().replace(/\s+/g, " ");
   let hits = 0;
+  document.querySelector("[data-groups]")!.classList.toggle("finding", !!q);
   document.querySelectorAll<HTMLElement>("[data-groups] > *").forEach((g) => {
     const title = g.querySelector("summary span")?.textContent?.toLowerCase() ?? "";
     let any = false;
