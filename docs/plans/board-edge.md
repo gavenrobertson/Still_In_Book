@@ -1,11 +1,11 @@
 # Plan: the board's edge (menu, footer and a checkered home page)
 
-Status: approved by the owner, with one change: every chess board keeps solid squares, not the stripes in the mockup.
+Status: steps 1 to 5 approved by the owner and built, step 6 waiting. One change from the owner: every chess board keeps solid squares, not the stripes in the mockup.
 
 Asked for by the owner: use tricks from their Frontend Sugar library where they make sense, a menu that follows you and drops in from the top with a nice animation, more of the checkered look, the same colours, and chess pieces falling somewhere like the footer.
 
 ## Goal
-Make the site feel more like a chess set without slowing down the one action: play a move and be told the opening. The first screen doesn't change.
+Make the site feel more like a chess set without slowing down the one action: play a move and be told the opening. The first screen gets its own step (6), approved separately.
 
 ## What changes
 
@@ -32,6 +32,19 @@ Make the site feel more like a chess set without slowing down the one action: pl
 - **Accordion glide:** groups of named lines on an opening page slide open instead of jumping.
 - **No white flash:** moving between pages keeps the menu still while the page behind it changes.
 - **Prefetch on hover:** a page starts loading when you point at its link.
+
+### 6. The first screen (added by the owner: "make it a better, more memorable landing page")
+Status: **mocked up, waiting for approval.** Not built.
+
+- **The page is the board.** The board's squares carry on past its edge to fill the whole first screen: two reds on the left page, white and pale red on the right. The board you play on is unchanged.
+- **The headline sits on the board's rows.** One line of type per row, about 1.5 times the size it is now. The opening's name takes the same place and size once you play. Long names step down in size to fit.
+- **A pawn walks the book.** A strip of 36 squares runs along the bottom of the first screen, because the longest line in the book is 18 moves for each side. Each move you play fills a square and the pawn steps onto it. Leave the book and the square turns to hatch and the pawn falls over: "You stayed in book for 5 moves." It answers the headline, and it's the same fall as the king in the footer.
+- Taking back, starting over and "Play it for me" move the pawn too. Changes are announced to screen readers by the existing live text only, not twice.
+- On phones the strip sits under the board's buttons and shows 12 squares at a time, with its label on a line of its own above it. The name, board and buttons still fit 375 by 667.
+- The list of first moves shows three before "Show more" on computers, so the strip stays on screen at 1440 by 900.
+- Explore keeps its layout and gets the strip only if it fits without shrinking its list.
+- Needs one new token, `--red-field`, for the darker red squares. White and `--red-soft` text must both pass AA on it.
+- Copy to add to `docs/copy.md`: "The longest line in the book is 18 moves", "Move 5 of 18, still in book", "You stayed in book for 5 moves". The 18 comes from the data at build time.
 
 ## Left out on purpose
 | Trick | Why not |
