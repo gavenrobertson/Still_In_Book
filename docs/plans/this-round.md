@@ -13,4 +13,4 @@ Goes live only when every box is ticked.
 - [x] The library's Forms tricks on the username form
 - [x] Named lines: most popular first, a soft edge with "Show more", loading on hover, an instant response, and Back returns to the same place
 - [x] All of it checked at phone size
-- [ ] Merged to `main` and checked on the live site
+- [x] Merged to `main` and checked on the live site
