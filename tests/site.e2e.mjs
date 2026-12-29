@@ -968,3 +968,20 @@ test("Try replies on a phone: a move picked from the list brings the board and i
   await tap(page, "h2", "h4");
   assert.match(await text(page, "[data-note]"), /Your move: play Black's answer yourself/);
 });
+
+test("the marked link and the red button stand clear of the bar's edges", async () => {
+  await Promise.all([375, 768, 1280].map(async (width) => {
+    const page = await open("/explore/", { reducedMotion: "no-preference", viewport: { width, height: 800 } });
+    for (const y of [0, 400]) {
+      await page.evaluate((to) => scrollTo(0, to), y);
+      await page.waitForTimeout(700);
+      const { over, under } = await page.evaluate(() => {
+        const bar = document.querySelector(".head-bar").getBoundingClientRect(), edge = document.querySelector(".head-edge").getBoundingClientRect(), m = document.querySelector(".site-head .marker"), b = m.getBoundingClientRect(), cut = parseFloat(getComputedStyle(m).clipPath.match(/inset\(([\d.]+)px/)[1]);
+        const j = document.querySelector(".head-join"), k = j.getBoundingClientRect(), air = getComputedStyle(j).backgroundClip === "padding-box" ? j.clientTop : 0;
+        return { over: Math.min(b.top + cut, k.top + air) - bar.top - 2, under: edge.top - Math.max(b.bottom - cut, k.bottom - air) };
+      });
+      assert.ok(over >= 7 && under >= 7, `${width} at ${y}: ${over} over, ${under} under`);
+    }
+    await page.context().close();
+  }));
+});

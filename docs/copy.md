@@ -50,6 +50,6 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Try replies: "You answer 4.Ng5" then why. Lists are "Book moves for Black" and "You could also answer". Out of book: "That's out of book." and, when it's your turn, "Your move: play White's answer yourself." No book yet: "The book didn't load. We'll keep trying." A game that ends: "That's checkmate. Black wins."
 - History: the section is "Where it comes from", linked as "The story behind it". Plain facts, dated where known. When a story is doubtful, say so or leave it out.
 - Forms: a box is checked when you leave it, never while you type, and each message says how to fix it. "Did you mean someone@gmail.com?" "3 more characters to go."
-- Me page: "Make it yours" opens the choices, "Saved." once the account confirms, "Start over" puts it all back.
+- Me page: "Make it yours" opens the choices, "Saved." once the account confirms, "Start over" puts it all back. With one piece left: "The board needs at least one."
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.

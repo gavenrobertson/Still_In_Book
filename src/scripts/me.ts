@@ -1,6 +1,6 @@
 import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedIn, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
 import { display, printPage } from "../lib/display";
-import { fresh, KINDS, room, type Kind, type Look } from "../lib/look";
+import { fresh, inkOf, KINDS, room, type Kind, type Look } from "../lib/look";
 import { recentGames, type Recent } from "../lib/games";
 import { offer } from "../lib/offer";
 import { keyFor } from "../lib/password";
@@ -117,15 +117,30 @@ function counts() {
     return d;
   }));
 }
+/** The new page color spreads out from what was pressed. Browsers that can't do that just change it. */
+function wipe(from: Element, change: () => void) {
+  if (reducedMotion() || !document.startViewTransition) return change();
+  const at = from.getBoundingClientRect(), page = document.documentElement;
+  page.style.setProperty("--wipe-x", `${at.left + at.width / 2}px`);
+  page.style.setProperty("--wipe-y", `${at.top + at.height / 2}px`);
+  page.classList.add("wiping");
+  const mine = document.startViewTransition(change);
+  wiping = mine;
+  mine.ready.catch(() => {}); // Another color was picked before this one had spread.
+  mine.finished.finally(() => { if (wiping === mine) page.classList.remove("wiping"); });
+}
+let wiping: ViewTransition | null = null;
 /** The board of pieces and the panel that changes it. A change shows at once and is saved a moment later. */
 function dress() {
   const head = $("profile"), panel = $<HTMLFormElement>("look"), note = $("look-note");
   let kept = account.user!.look, timer = 0, sending = false, want: Look | null | undefined;
   const board = display($("display"), kept ?? fresh(), { onChange: (l) => changed(l) });
-  const tick = (l: Look) => {
-    for (const k of KINDS) { const box = panel.querySelector<HTMLInputElement>(`[value="${k}"]`)!; box.checked = l.set[k] !== undefined; box.disabled = box.checked && Object.keys(l.set).length === 1; }
+  const few = (l: Look) => Object.keys(l.set).length === 1;
+  const tick = (l: Look, from?: Element) => {
+    for (const k of KINDS) { const box = panel.querySelector<HTMLInputElement>(`[value="${k}"]`)!; box.checked = l.set[k] !== undefined; box.toggleAttribute("aria-disabled", false); if (box.checked && few(l)) box.setAttribute("aria-disabled", "true"); box.nextElementSibling!.setAttribute("class", `man in-${inkOf(k, l.paint)}`); }
+    $("last").hidden = !few(l);
     for (const name of ["paint", "page"] as const) panel.querySelector<HTMLInputElement>(`[name="${name}"][value="${l[name]}"]`)!.checked = true;
-    printPage(head, l.page);
+    if (l.page !== head.dataset.page && from) wipe(from, () => printPage(head, board.look.page)); else printPage(head, l.page);
   };
   const send = async (l: Look | null) => {
     clearTimeout(timer);
@@ -143,19 +158,25 @@ function dress() {
     sending = false;
     if (timer) return; // Something newer is about to be saved, and that will say how it went.
     note.textContent = wrong ? wrong.message : "Saved.";
+    if (!wrong) note.insertAdjacentHTML("beforeend", `<svg class="drawn-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`);
     if (wrong) { board.wear(kept ?? fresh()); tick(board.look); $<HTMLDetailsElement>("yours").open = true; }
   };
-  function changed(l: Look, wait = 700) { tick(l); note.textContent = ""; clearTimeout(timer); timer = window.setTimeout(() => send(l), wait); }
-  const wear = (l: Look) => { board.wear(l); changed(l); };
+  function changed(l: Look, from?: Element) { tick(l, from); note.textContent = ""; clearTimeout(timer); timer = window.setTimeout(() => send(l), 700); }
   panel.addEventListener("change", (e) => {
-    const { name, value, checked } = e.target as HTMLInputElement, l = structuredClone(board.look);
-    if (name === "piece") { if (checked) l.set[value as Kind] = room(l); else delete l.set[value as Kind]; }
+    const box = e.target as HTMLInputElement, { name, value, checked } = box, l = structuredClone(board.look), label = box.closest("label")!;
+    if (name === "piece") {
+      if (!checked && few(l)) { box.checked = true; note.textContent = "The board needs at least one piece."; return; }
+      label.classList.toggle("landing", checked);
+      if (checked) l.set[value as Kind] = room(l); else delete l.set[value as Kind];
+    }
     else if (name === "paint") l.paint = value as Look["paint"];
     else l.page = value as Look["page"];
-    wear(l);
+    board.wear(l);
+    changed(l, label);
+    if (name === "paint") board.parade();
   });
   panel.addEventListener("submit", (e) => e.preventDefault());
-  $("undress").addEventListener("click", () => { const l = fresh(); board.wear(l); tick(l); note.textContent = ""; send(null); });
+  $("undress").addEventListener("click", () => { const l = fresh(); board.wear(l); tick(l, $("undress")); note.textContent = ""; send(null); });
   // Leaving straight after a change still saves it.
   document.addEventListener("visibilitychange", () => { if (document.hidden && timer) send(board.look); });
   tick(board.look);

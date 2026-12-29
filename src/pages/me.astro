@@ -19,14 +19,14 @@ import "../styles/pages.css";
       <details class="yours" data-yours>
         <summary>Make it yours</summary>
         <form data-look>
-          <fieldset><legend>Your pieces</legend><div class="choices">
-            {KINDS.map((k) => <label class="choice"><input type="checkbox" name="piece" value={k} /><svg viewBox="0 0 140 140" aria-hidden="true"><use href={`#${k}`}></use></svg><span>{NAMES[k]}</span></label>)}
+          <fieldset><legend>Your pieces <span class="least" data-last hidden>The board needs at least one.</span></legend><div class="tiles">
+            {KINDS.map((k) => <label class="tile"><input type="checkbox" name="piece" value={k} /><svg class="man" viewBox="0 0 140 140" aria-hidden="true"><use href={`#${k}`}></use></svg><span>{NAMES[k]}</span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"></path></svg></label>)}
           </div></fieldset>
-          <fieldset><legend>Their color</legend><div class="choices">
-            {[["white", "White"], ["black", "Black"], ["red", "Red"], ["mixed", "Mixed"]].map(([v, t]) => <label class="choice"><input type="radio" name="paint" value={v} /><span>{t}</span></label>)}
+          <fieldset><legend>Their color</legend><div class="slide" style="--n: 4">
+            {[["white", "White"], ["black", "Black"], ["red", "Red"], ["mixed", "Mixed"]].map(([v, t]) => <label><input type="radio" name="paint" value={v} /><i class={`dab ${v}`}></i><span>{t}</span></label>)}
           </div></fieldset>
-          <fieldset><legend>The page</legend><div class="choices">
-            {[["red", "Red"], ["ink", "Black"], ["paper", "White"]].map(([v, t]) => <label class="choice"><input type="radio" name="page" value={v} /><span>{t}</span></label>)}
+          <fieldset><legend>The page</legend><div class="slide" style="--n: 3">
+            {[["red", "Red"], ["ink", "Black"], ["paper", "White"]].map(([v, t]) => <label><input type="radio" name="page" value={v} /><i class={`dab ${v}`}></i><span>{t}</span></label>)}
           </div></fieldset>
           <p class="actions"><button class="link" type="button" data-undress>Start over</button><span role="status" data-look-note></span></p>
         </form>

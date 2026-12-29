@@ -38,9 +38,10 @@ img, svg { display: block; }
 .san { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---- the menu: an island, clear of the edges, with the page running up behind it ---- */
-.site-head { position: sticky; top: 0; z-index: 10; height: var(--header); padding-top: var(--shore); pointer-events: none; }
+/* --air: the space over and under the square that marks a link, and the red button. */
+.site-head { --air: var(--space-2); position: sticky; top: 0; z-index: 10; height: var(--header); padding-top: var(--shore); pointer-events: none; }
 .head-bar { position: relative; width: calc(100% - 2 * var(--space-2)); max-width: calc(100% - 2 * var(--shore)); margin-inline: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: clip; pointer-events: auto; }
-.head-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); height: var(--control); padding-left: var(--space-2); }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); height: var(--control); padding-inline: var(--space-2) var(--space-1); }
 .head-edge { height: 0; background: var(--checks); }
 .brand { display: flex; align-items: center; height: var(--control); }
 .brand img { height: 28px; width: auto; }
@@ -50,17 +51,19 @@ img, svg { display: block; }
 .site-head nav ul, .site-head .marker { display: flex; align-items: center; gap: var(--space-2); }
 .site-head nav a, .site-head .marker span { display: flex; align-items: center; justify-content: center; height: var(--control); padding-inline: var(--space-2); font: 600 var(--text-s)/1 var(--font-display); text-decoration: none; white-space: nowrap; }
 .site-head nav a:not(.btn) { color: var(--ink); }
-.site-head nav:not(.marked) a[aria-current] { background: var(--ink); color: var(--paper); }
+.site-head nav:not(.marked) a[aria-current] { background: linear-gradient(var(--ink) 0 0) center / 100% calc(100% - 2 * var(--air)) no-repeat; color: var(--paper); }
 .site-head nav a:focus-visible { outline-offset: -4px; }
 /* The marker covers that ring, so there's a white one on top of it. */
 .site-head nav a:not(.btn) { position: relative; }
-.site-head nav.marked a:not(.btn):focus-visible::after { content: ""; position: absolute; inset: var(--space-1); z-index: 1; border: 2px solid var(--paper); border-radius: var(--space-1); }
-.site-head .head-join { min-height: 0; border: 0; border-radius: 0; font-weight: 700; }
+.site-head nav.marked a:not(.btn):focus-visible { outline-color: transparent; }
+.site-head nav.marked a:not(.btn):focus-visible::after { content: ""; position: absolute; inset: calc(var(--air) + 3px) 3px; z-index: 1; border: 2px solid var(--paper); border-radius: var(--space-1); }
+/* Clear borders over and under it keep the red as tall as the ink square, while the whole height still takes a press. */
+.site-head nav a.btn.head-join { min-height: 0; border: solid transparent; border-width: var(--air) 0; background-clip: padding-box; border-radius: var(--space-1) / calc(var(--space-1) + var(--air)); font-weight: 700; }
 /* How far in from each end of the row the marker stands. Registered so each can move at its own pace. */
 @property --l { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .site-head nav .marker { display: none; }
-.site-head nav.marked .marker { display: flex; position: absolute; inset: 0 auto 0 0; background: var(--ink); color: var(--paper); clip-path: inset(0 var(--r) 0 var(--l) round var(--space-1)); pointer-events: none; }
+.site-head nav.marked .marker { display: flex; position: absolute; inset: 0 auto 0 0; background: var(--ink); color: var(--paper); clip-path: inset(var(--air) var(--r) var(--air) var(--l) round var(--space-1)); pointer-events: none; }
 .site-head nav .marker:not(.on) { visibility: hidden; }
 .site-head .marker span::before { content: attr(data-short); }
 .signed-in .site-head .guest, html:not(.signed-in) .site-head .member { display: none; }

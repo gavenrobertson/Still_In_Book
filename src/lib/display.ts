@@ -127,7 +127,9 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
   };
   if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
   draw();
-  return { get look() { return look; }, wear(next: Look) { look = next; draw(); } };
+  return { get look() { return look; }, wear(next: Look) { look = next; draw(); },
+    /** Every piece turns round once, one after another. */
+    parade() { if (!reducedMotion() && !look.still) KINDS.filter((k) => look.set[k] !== undefined).forEach((k, i) => setTimeout(() => { if (look.set[k] !== undefined) scene?.twirl(k); }, i * 70)); } };
 }
 
 /** Prints the top of a profile in the ink its owner chose. */

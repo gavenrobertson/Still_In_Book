@@ -753,6 +753,35 @@ test("a profile: move a piece, change the look, and others see it", async () => 
   assert.deepEqual([...page.errors, ...other.errors], []);
 });
 
+test("Make it yours: opens smoothly, the last piece stays, and a new page color spreads from its choice", async () => {
+  const page = await visitor("/me/", { reducedMotion: "no-preference" });
+  await signIn(page, "decorates");
+  await page.locator(".display.ready").waitFor();
+  const panel = page.locator("[data-yours]"), tall = () => panel.evaluate((el) => el.getBoundingClientRect().height);
+  const shut = await tall();
+  await page.getByText("Make it yours").click();
+  const part = await page.evaluate(() => new Promise((go) => setTimeout(() => go(document.querySelector("[data-yours]").getBoundingClientRect().height), 60)));
+  await page.waitForTimeout(700);
+  assert.ok(part > shut && part < await tall(), `${shut} ${part}`);
+  await page.locator("[name=paint][value=mixed]").check();
+  assert.match(await page.locator('.tile:has([value="q"]) .man').getAttribute("class"), /in-black/);
+  await page.evaluate(() => document.querySelector("[name=page][value=ink]").click());
+  await page.waitForFunction(() => document.getAnimations().some((a) => a.animationName === "wipe"));
+  // Another one before the first has finished: the last choice is what stays.
+  await page.evaluate(() => document.querySelector("[name=page][value=paper]").click());
+  await page.waitForFunction(() => !document.documentElement.classList.contains("wiping"));
+  assert.equal(await page.locator("[data-profile]").getAttribute("data-page"), "paper");
+  const boxes = page.locator("[name=piece]:checked"), from = () => page.evaluate(() => document.querySelector(".tiles").getBoundingClientRect().top - document.querySelector("[data-yours]").getBoundingClientRect().top), before = await from();
+  while (await boxes.count() > 1) await boxes.first().uncheck();
+  await page.locator("[data-last]").waitFor();
+  assert.equal(await from(), before, "the note doesn't push the squares down");
+  await boxes.first().focus();
+  await page.keyboard.press("Space");
+  assert.equal(await boxes.count(), 1);
+  await page.waitForFunction(() => /at least one piece|Saved/.test(document.querySelector("[data-look-note]").textContent));
+  assert.deepEqual(page.errors, []);
+});
+
 test("a browser that can't draw solids gets the flat pieces", async () => {
   const page = await visitor("/me/");
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, { apply: (f, el, a) => (/webgl/.test(a[0]) ? null : Reflect.apply(f, el, a)) }); });

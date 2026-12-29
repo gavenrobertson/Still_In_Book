@@ -154,10 +154,10 @@
 /* The header has room for a shorter word on phones. */
 
 /* ---- a profile: the name, the board of pieces, and the colors its owner chose ---- */
-.profile { --on: var(--paper); --off: var(--red-deep); --page-ink: var(--red); }
+.profile { --on: var(--paper); --off: var(--red-deep); --page-ink: var(--red); --hover: var(--red-deep); }
 .page-head.profile { background: var(--page-ink); }
-.profile[data-page="ink"] { --off: var(--ink); --page-ink: var(--ink); }
-.profile[data-page="paper"] { --on: var(--ink); --off: var(--paper); --page-ink: var(--paper); color: var(--ink); border-bottom: 2px solid var(--ink); }
+.profile[data-page="ink"] { --off: var(--ink); --page-ink: var(--ink); --hover: var(--ink-square); }
+.profile[data-page="paper"] { --on: var(--ink); --off: var(--paper); --page-ink: var(--paper); --hover: var(--red-wash); color: var(--ink); border-bottom: 2px solid var(--ink); }
 .page-head.profile[data-page="paper"] .lead { color: var(--ink-soft); }
 main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--page-ink); }
 .display, .counts, .yours { display: none; }
@@ -184,19 +184,59 @@ main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--pag
 .counts dt { font: 600 var(--text-m)/1.3 var(--font-display); }
 .yours summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--control); font: 700 var(--text-m)/1.2 var(--font-display); cursor: pointer; list-style: none; border-bottom: 2px solid var(--on); }
 .yours summary::-webkit-details-marker { display: none; }
-.yours summary::after { content: "+"; font-weight: 900; font-size: var(--text-l); }
-.yours[open] summary::after { content: "–"; }
+/* Two bars make a plus. Both turn, one folds flat, and a minus is left ("Accordion glide" from the owner's library). */
+.yours summary::after { content: ""; width: 16px; height: 16px; background: linear-gradient(currentColor 0 0) center / 100% 3px no-repeat, linear-gradient(currentColor 0 0) center / 3px 100% no-repeat; }
+.yours[open] summary::after { rotate: 180deg; background-size: 100% 3px, 3px 0; }
 .yours form { display: grid; gap: var(--space-4); padding-top: var(--space-4); }
 .yours fieldset { margin: 0; padding: 0; border: 0; }
 .yours legend { padding: 0 0 var(--space-2); font: 700 var(--text-m)/1.2 var(--font-display); }
-.choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.choice { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control); padding: var(--space-1) var(--space-3); border: 2px solid var(--on); border-radius: var(--radius-control); font: 700 var(--text-m)/1.1 var(--font-display); cursor: pointer; }
-.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.choice svg { width: 28px; height: 28px; --p-fill: none; --p-line: currentColor; --p-mark: currentColor; }
-.choice:has(:checked) { background: var(--on); color: var(--off); }
-.choice:has(:checked)::before { content: ""; width: 14px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 0 3px 3px; rotate: -45deg; }
-.choice:has(:focus-visible) { outline: 3px solid var(--on); outline-offset: 3px; }
-.choice:has(:disabled) { cursor: default; }
+[data-look-note] .drawn-tick { margin-left: var(--space-1); vertical-align: middle; }
+.yours .least { margin-left: var(--space-2); white-space: nowrap; font: 500 var(--text-s)/1 var(--font-display); }
+.tile, .slide label { position: relative; cursor: pointer; font: 700 var(--text-m)/1.1 var(--font-display); }
+.yours input:is([type="checkbox"], [type="radio"]) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+/* A square for each piece. On the board, it stands there in its ink; off it, there's only the outline. */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.tile { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1); border: 2px solid var(--on); border-radius: var(--radius-control); }
+.tile .man { width: 48px; height: 48px; overflow: visible; --p-fill: none; --p-line: currentColor; --p-mark: currentColor; }
+.tile .check { position: absolute; top: var(--space-2); right: var(--space-2); width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-dasharray: 26; stroke-dashoffset: 26; }
+.tile:has(:checked) { background: var(--on); color: var(--off); }
+.tile:has(:checked) .check { stroke-dashoffset: 0; }
+.tile:has(:checked) .man { --p-fill: var(--paper); --p-line: var(--ink); --p-mark: var(--ink); }
+.tile:has(:checked) .in-black { --p-fill: var(--ink); --p-mark: var(--paper); }
+.profile[data-page="paper"] .tile:has(:checked) .in-black { --p-line: var(--paper); }
+.tile:has(:checked) .in-red { --p-fill: var(--red); --p-mark: var(--paper); }
+.tile:has([aria-disabled="true"]) { cursor: default; }
+/* One of a few, with a dab of each color. The filled square glides to the one you press ("Tab pill glide" from the owner's library). */
+.slide { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border: 2px solid var(--on); border-radius: var(--radius-control); overflow: hidden; }
+.slide::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(100% / var(--n) + 1px); background: var(--on); translate: calc((100% - 1px) * var(--at, 0)); }
+.slide:has(> :nth-child(2) :checked) { --at: 1; }
+.slide:has(> :nth-child(3) :checked) { --at: 2; }
+.slide:has(> :nth-child(4) :checked) { --at: 3; }
+.slide label { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control); padding-inline: var(--space-1); }
+.slide label:has(:checked) { color: var(--off); }
+.dab { flex: none; width: 16px; height: 16px; border: 2px solid currentColor; background: var(--paper); }
+.dab:is(.black, .ink) { background: var(--ink); }
+.dab.red { background: var(--red); }
+.dab.mixed { background: linear-gradient(90deg, var(--paper) 0 33%, var(--ink) 33% 67%, var(--red) 67%); }
+@media (hover: hover) { .tile:not(:has(:checked)):hover, .slide label:not(:has(:checked)):hover { background: var(--hover); } }
+.tile:has(:focus-visible), .slide:has(:focus-visible) { outline: 3px solid var(--on); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .yours { interpolate-size: allow-keywords; }
+  .yours::details-content { block-size: 0; overflow: clip; overflow-clip-margin: var(--space-2); transition: block-size 420ms var(--ease-out), content-visibility 420ms allow-discrete; }
+  .yours[open]::details-content { block-size: auto; }
+  .yours summary::after { transition: rotate 420ms var(--ease-out), background-size 420ms var(--ease-out); }
+  .slide::before { transition: translate 460ms var(--ease-settle); }
+  .slide label { transition: color var(--dur-fast); }
+  .tile .check { transition: stroke-dashoffset var(--dur-move) var(--ease-out); }
+  .tile.landing .man { animation: tile-land 260ms var(--ease-fall); }
+}
+@keyframes tile-land { from { translate: 0 -60%; } }
+/* A new page color spreads from the choice you pressed ("Dark-mode wipe" from the owner's library). The menu holds still above it. */
+.wiping .slide label { transition: none; }
+.wiping::view-transition { pointer-events: none; }
+.wiping::view-transition-old(root) { animation: none; }
+.wiping::view-transition-new(root) { animation: wipe 600ms ease-in-out; mix-blend-mode: normal; }
+@keyframes wipe { from { clip-path: circle(0 at var(--wipe-x) var(--wipe-y)); } to { clip-path: circle(120vmax at var(--wipe-x) var(--wipe-y)); } }
 .signed-in .profile:not(.bare) h1 { font-size: min(var(--text-3xl, 6rem), 100cqi / (var(--len, 8) * 0.62)); }
 .signed-in .profile:not(.bare) .door > div:first-child { container-type: inline-size; min-width: 0; }
 .profile .door { gap: var(--space-5) var(--space-6); }

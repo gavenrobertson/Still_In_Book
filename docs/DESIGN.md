@@ -76,10 +76,10 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - Every board has solid dark squares, printed or playable. The owner asked for this. Small ones get a heavier piece outline.
 - Home page, first screen: the page is the board. The red page is a field of squares in two reds, the size of the board's and level with its rows, ending on whole squares at the fold and at the pawn's strip. The far left edge can cut a square, as the edge of any page does. The board itself stands on plain white, with no squares around it: the owner found squares running into the board looked bad. The headline, and then the opening's name, sets one line of type per row. A name with a long word steps down in size but keeps to the rows. The moves played sit above the first row. On phones the pawn's walk runs along the top of the board, so every move shows it.
 - The menu is an island: a white bar with an ink border, clear of the edges, with the page's own red or squares running up behind it. The current page sits on an ink square. "Sign up" is the one red button in it ("Join" on phones), and people who are signed in see "Me" instead.
-- Links in the menu keep 8px between them on phones and 20px on wide screens. Only below 360px do they touch.
+- Links in the menu keep 8px between them on phones and 20px on wide screens. Only below 360px do they touch. The ink square and the red button stand 8px clear of the top of the bar and of its checkered edge.
 - Opening pages: the choices are set out in the order you make them. First what to do (Watch it, Learn it, Try replies), with one line saying what that does, then the settings it needs, each with its name beside it, then its moves. Adding it to your Me page is a group of its own, underneath.
 - Opening pages: "Where it comes from" gives the history and the idea behind the opening, for every opening in the book.
-- Me and player pages: the page's top is a stage for your own pieces, on a small solid board. It can be red, black or white.
+- Me and player pages: the page's top is a stage for your own pieces, on a small solid board. It can be red, black or white. "Make it yours" has a square for each piece, which stands there in its ink when it's on the board and is only an outline when it isn't. Colors have a dab of the color beside their name.
 - Home page picks: six large squares, a board and its words by turns, like the board itself. From 768px each board sits beside its words, and from 1240px all six squares show. Narrower than that, one column, board first.
 
 ## Color rules
@@ -107,9 +107,10 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - A tick draws itself once, when something you asked for is saved or a username is free.
 - Me page: a removed opening folds away in 240ms, so a second press can't land on the next one.
 - Menu: the ink square under the current page glides to the link you point at or tab to, and back again. Its front edge leads and its back edge catches up.
-- Two things move that aren't pieces or lines, on purpose:
+- Three things move that aren't pieces or lines, on purpose:
+  - The Me page's color. Pick another and it spreads out from the choice you pressed, in 600ms, while the menu holds still. Pieces turn round once when their color changes, and a piece added in "Make it yours" lands on its square.
   - The menu. Scroll, and the island draws in from full width to a small one in the middle while its checkered edge slides out, in 460ms. It opens again at the top. For someone arriving from elsewhere it first drops in from the top. On phones held sideways it stays at the top of the page, so the board gets the full height.
-  - Groups of lines slide open, so the list below doesn't jump.
+  - Groups of lines and "Make it yours" slide open, so the list below doesn't jump.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
 - With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding.
@@ -136,7 +137,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
 - Falling pieces, loose pieces and an island menu: the owner asked for all three. The island's corners are the same 6px as every control, so it isn't a pill.
-- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide" and "Filter reflow"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.
+- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide", "Filter reflow", "Accordion glide" and "Dark-mode wipe"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.
 - Solid pieces on the Me page: the owner asked for 3D pieces that hover, turn and can be moved. They are the only 3D on the site.
 - A hard-edged CSS gradient draws the checks. It has no blending: every edge is a square's edge.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
