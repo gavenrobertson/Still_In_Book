@@ -83,6 +83,20 @@ export async function checkChess(req: Request, env: Env, user: User) {
   if (r) await env.DB.prepare("UPDATE chess SET rating = ?, pace = ?, checked = ? WHERE user_id = ? AND player = ? AND linked = 1").bind(r.rating, r.pace, now(), user.id, row.player).run();
   return json({ chess: chessView(await chessRow(env, user.id).first<Row>()) });
 }
+/** The linked player's games, handed straight on to their own page: which months there are, or one month's games. We never read or keep them.
+ *  Chess.com's answers are reused for ten minutes, so reloading the page doesn't ask it again. */
+export async function chessGames(env: Env, user: User, month: string | null) {
+  const row = await chessRow(env, user.id).first<Row>();
+  if (!row?.linked) throw new Problem(400, "Link your Chess.com account first.");
+  if (month !== null && !/^20\d\d\/(0[1-9]|1[0-2])$/.test(month)) throw new Problem(400, "We can't read that month.");
+  if (!(await env.WRITES.limit({ key: `games ${user.id}` })).success || !(await env.SIGNINS.limit({ key: "chess games" })).success) throw new Problem(429, "That's a lot of checks. Wait a minute, then try again.");
+  const res = await fetch(`${env.CHESS_API ?? "https://api.chess.com/pub"}/player/${row.name.toLowerCase()}/games/${month ?? "archives"}`, {
+    headers: { "User-Agent": "still-in-book/1.0 (website)", Accept: "application/json" }, signal: AbortSignal.timeout(20_000), cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 600 } },
+  }).catch(() => null);
+  if (res?.status === 404) { await res.body?.cancel(); return json(month ? { games: [] } : { archives: [] }); }
+  if (!res?.ok || !res.headers.get("Content-Type")?.startsWith("application/json")) { console.error("chess.com games", res?.status); await res?.body?.cancel(); throw new Problem(502, AWAY); }
+  return new Response(res.body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
 export async function dropChess(env: Env, user: User) {
   await env.DB.prepare("DELETE FROM chess WHERE user_id = ?").bind(user.id).run();
   return json({ chess: null });

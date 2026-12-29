@@ -476,15 +476,6 @@ test("if the account server is down, the page says so and the rest works", async
 });
 
 const GAME = (moves, white, black, result, extra = {}) => ({ rules: "chess", end_time: 1000 + moves.length, pgn: `[Event "Live"]\n[Result "*"]\n\n${moves.split(" ").map((m, i) => `${Math.floor(i / 2) + 1}${i % 2 ? "..." : "."} ${m} {[%clk 0:09:5${i % 10}]}`).join(" ")} 1-0\n`, white: { username: white, result: result[0] }, black: { username: black, result: result[1] }, ...extra });
-async function pretendChess(page, name, games) {
-  await page.context().route("https://api.chess.com/**", (route) => {
-    const u = route.request().url();
-    page.asked = [...(page.asked ?? []), u];
-    if (u.endsWith("/games/archives")) return route.fulfill({ json: { archives: [`https://api.chess.com/pub/player/${name}/games/2026/11`, `https://api.chess.com/pub/player/${name}/games/2026/12`] }, headers: { "Access-Control-Allow-Origin": "*" } });
-    return route.fulfill({ json: { games: u.endsWith("/12") ? games : [] }, headers: { "Access-Control-Allow-Origin": "*" } });
-  });
-}
-
 test("joining the community, being found, and leaving it", async () => {
   const page = await visitor("/me/"), other = await visitor("/community/");
   await signIn(page, "joiner");
@@ -556,15 +547,14 @@ test("reporting a username", async () => {
 
 test("linking Chess.com shows what recent games opened with", async () => {
   const page = await visitor("/me/", { permissions: ["clipboard-read", "clipboard-write"] });
-  s.chess.knightly = { name: "Knightly", id: 9001, location: "", stats: { chess_rapid: { last: { rating: 912 } } } };
-  await pretendChess(page, "knightly", [
+  s.chess.knightly = { name: "Knightly", id: 9001, location: "", stats: { chess_rapid: { last: { rating: 912 } } }, months: { "2026/11": [], "2026/12": [
     GAME("e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6", "Knightly", "x", ["win", "resigned"]),
     GAME("e4 e5 Nf3 Nc6 Bc4 Nf6 h4 h5", "Knightly", "x", ["agreed", "agreed"]),
     GAME("e4 c5 Nf3 d6 d4 cxd4", "Knightly", "x", ["checkmated", "win"]),
     GAME("e4 c6 d4 d5", "x", "knightly", ["timeout", "win"]),
     GAME("d4 Nf6 c4 g6 Nc3 Bg7", "x", "knightly", ["win", "resigned"]),
     GAME("e4 e5", "Knightly", "x", ["win", "resigned"], { rules: "chess960" }),
-  ]);
+  ] } };
   await signIn(page, "linkme");
   await page.getByLabel("Chess.com username").fill("no-such");
   await page.getByRole("button", { name: "Link it" }).click();
@@ -576,7 +566,7 @@ test("linking Chess.com shows what recent games opened with", async () => {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.getByText("It isn't there yet.").waitFor();
-  assert.equal(page.asked, undefined, "nothing is asked of Chess.com by the browser before linking");
+  assert.ok(!page.calls.some((u) => u.includes("/chess/games")), "no games are fetched before linking");
   s.chess.knightly.location = code;
   await page.reload();
   await page.getByRole("button", { name: "Check", exact: true }).click();
@@ -588,6 +578,12 @@ test("linking Chess.com shows what recent games opened with", async () => {
   await page.getByRole("button", { name: "Make the Italian Game your primary opening as White" }).click();
   await page.getByText("You chose the Italian Game. It came up in 2 of your 3 games.").waitFor();
   await page.locator('[data-slot="white1"] .slot-name', { hasText: "Italian Game" }).waitFor();
+  s.chess.down = true;
+  await page.reload();
+  await page.getByText("Chess.com isn't answering right now.").waitFor();
+  s.chess.down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByText("Your last 5 games as Knightly").waitFor();
   await page.getByRole("button", { name: "Unlink Knightly" }).click();
   await page.getByLabel("Chess.com username").waitFor();
   assert.ok(await page.locator("[data-games]").isHidden());
