@@ -277,7 +277,7 @@ export class Solid {
     };
     return { to, drop: () => { p.toLift = LIFT; this.aim.visible = false; this.wake(); } };
   }
-  twirl(kind: Kind) { const p = this.pieces.get(kind); if (!p) return; p.spin = Math.PI * 4; p.lift = Math.max(p.lift, LIFT + 26); this.wake(); }
+  twirl(kind: Kind) { const p = this.pieces.get(kind); if (!p) return; p.spin = (p.spin % (Math.PI * 2)) + Math.PI * 4; p.lift = Math.max(p.lift, LIFT + 26); this.wake(); }
   turnBy(by: number, at_once = false) { this.toYaw += by; if (at_once) { this.yaw = this.toYaw; this.onPlace(); } this.wake(); }
   /** A step on the page as a step on the board, whichever way it's turned. */
   step(right: number, down: number): [number, number] {

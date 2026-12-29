@@ -108,9 +108,9 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Me page: a removed opening folds away in 240ms, so a second press can't land on the next one.
 - Menu: the ink square under the current page glides to the link you point at or tab to, and back again. Its front edge leads and its back edge catches up.
 - Three things move that aren't pieces or lines, on purpose:
-  - The Me page's color. Pick another and it spreads out from the choice you pressed, in 600ms, while the menu holds still. Pieces turn round once when their color changes, and a piece added in "Make it yours" lands on its square.
+  - The Me page's color. Pick another and it spreads out from the choice you pressed, in 600ms, while the menu holds still. Pieces spin when their color changes, and a piece added in "Make it yours" lands on its square.
   - The menu. Scroll, and the island draws in from full width to a small one in the middle while its checkered edge slides out, in 460ms. It opens again at the top. For someone arriving from elsewhere it first drops in from the top. On phones held sideways it stays at the top of the page, so the board gets the full height.
-  - Groups of lines and "Make it yours" slide open, so the list below doesn't jump.
+  - Groups of lines and "Make it yours" slide open, so the list below doesn't jump. On phones the Me page's board shrinks at the same pace.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
 - With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding.

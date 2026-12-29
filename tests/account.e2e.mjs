@@ -778,8 +778,52 @@ test("Make it yours: opens smoothly, the last piece stays, and a new page color 
   await boxes.first().focus();
   await page.keyboard.press("Space");
   assert.equal(await boxes.count(), 1);
-  await page.waitForFunction(() => /at least one piece|Saved/.test(document.querySelector("[data-look-note]").textContent));
+  await page.waitForFunction(() => /at least one|Saved/.test(document.querySelector("[data-look-note]").textContent));
   assert.deepEqual(page.errors, []);
+});
+
+test("a press while the page color is still spreading isn't lost", async () => {
+  const page = await visitor("/me/", { reducedMotion: "no-preference" });
+  await signIn(page, "quickhands");
+  await page.locator(".display.ready").waitFor();
+  await page.getByText("Make it yours").click();
+  await page.waitForTimeout(700);
+  await page.locator("[data-undress]").scrollIntoViewIfNeeded();
+  const press = async (what) => { const b = await page.locator(what).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  await press("[name=page][value=ink]");
+  await page.waitForFunction(() => document.getAnimations().some((a) => a.animationName === "wipe"));
+  await press("[name=page][value=paper]");
+  await page.waitForTimeout(150);
+  await press("[name=paint][value=red]");
+  await page.waitForFunction(() => !document.documentElement.classList.contains("wiping"));
+  assert.equal(await page.locator("[data-profile]").getAttribute("data-page"), "paper");
+  assert.ok(await page.locator("[name=page][value=paper]").isChecked());
+  assert.ok(await page.locator("[name=paint][value=red]").isChecked());
+  assert.deepEqual(page.errors, []);
+});
+
+test("on phones and tablets, opening Make it yours moves nothing in one leap and nothing ends up behind the board", async () => {
+  for (const [name, viewport] of [["smallone", { width: 375, height: 667 }], ["middleone", { width: 768, height: 1024 }]]) {
+    const page = await visitor("/me/", { reducedMotion: "no-preference", viewport });
+    await signIn(page, name);
+    await page.locator(".display.ready").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const leap = await page.evaluate(() => new Promise((go) => {
+      const s = document.querySelector("[data-yours] summary"), top = () => s.getBoundingClientRect().top, first = performance.now();
+      let last = top(), lastAt = first, fastest = 0;
+      s.click();
+      requestAnimationFrame(function look(now) { const y = top(); fastest = Math.max(fastest, Math.abs(y - last) / Math.max(1, (now - lastAt) / 16.7)); last = y; lastAt = now; if (now - first < 380) requestAnimationFrame(look); else go(fastest); });
+    }));
+    assert.ok(leap < 90, `${viewport.width}: ${leap}px in a frame`);
+    await page.waitForTimeout(900);
+    const board = () => page.evaluate(() => document.querySelector(".display").getBoundingClientRect().bottom);
+    const clear = async (what) => { const y = await page.evaluate((s) => (s ? document.querySelector(s) : document.activeElement).getBoundingClientRect().top, what); assert.ok(y >= await board() - 1, `${viewport.width}: ${what ?? "focus"} at ${y}`); };
+    await clear("[data-yours] summary");
+    await page.locator("[data-undress]").focus();
+    for (let i = 0; i < 7; i++) { await page.keyboard.press("Shift+Tab"); await clear(); }
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }
 });
 
 test("a browser that can't draw solids gets the flat pieces", async () => {

@@ -54,11 +54,13 @@ img, svg { display: block; }
 .site-head nav:not(.marked) a[aria-current] { background: linear-gradient(var(--ink) 0 0) center / 100% calc(100% - 2 * var(--air)) no-repeat; color: var(--paper); }
 .site-head nav a:focus-visible { outline-offset: -4px; }
 /* The marker covers that ring, so there's a white one on top of it. */
-.site-head nav a:not(.btn) { position: relative; }
-.site-head nav.marked a:not(.btn):focus-visible { outline-color: transparent; }
-.site-head nav.marked a:not(.btn):focus-visible::after { content: ""; position: absolute; inset: calc(var(--air) + 3px) 3px; z-index: 1; border: 2px solid var(--paper); border-radius: var(--space-1); }
+.site-head nav a { position: relative; }
+.site-head nav.marked a.has-square:focus-visible, .site-head .head-join:focus-visible { outline-color: transparent; }
+.site-head nav.marked a.has-square:focus-visible::after, .site-head .head-join:focus-visible::after { content: ""; position: absolute; inset: calc(var(--air) + 3px) 3px; z-index: 1; border: 2px solid var(--paper); border-radius: var(--space-1); }
 /* Clear borders over and under it keep the red as tall as the ink square, while the whole height still takes a press. */
 .site-head nav a.btn.head-join { min-height: 0; border: solid transparent; border-width: var(--air) 0; background-clip: padding-box; border-radius: var(--space-1) / calc(var(--space-1) + var(--air)); font-weight: 700; }
+/* Its ring goes inside the red. The clear borders are already outside this box. */
+.site-head .head-join:focus-visible::after { inset: 3px; }
 /* How far in from each end of the row the marker stands. Registered so each can move at its own pace. */
 @property --l { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -72,7 +74,7 @@ img, svg { display: block; }
 /* Phones: "Join" stands in for both ways in. The page it opens has the other. */
 @media (max-width: 719px) { .site-head .guest:not(:has(.head-join)) { display: none; } }
 @media (max-width: 399px) { .site-head nav a, .site-head .marker span { padding-inline: 6px; font-size: var(--text-xs); } .brand img { height: 24px; } }
-@media (max-width: 359px) { .site-head nav ul, .site-head .marker { gap: 0; } .site-head nav a, .site-head .marker span { padding-inline: var(--space-1); } .head-row { padding-left: var(--space-1); } }
+@media (max-width: 359px) { .site-head nav ul, .site-head .marker { gap: 0; } .site-head nav a, .site-head .marker span { padding-inline: var(--space-1); } .head-row { padding-left: var(--space-1); } .site-head nav.marked a.has-square:focus-visible::after { inset-inline: 0; } .site-head .head-join:focus-visible::after { inset-inline: 1px; } }
 @media (min-width: 720px) {
   .head-bar { width: min(100% - 2 * var(--gutter), var(--page) - 2 * var(--gutter)); }
   .head-row { height: 52px; padding: 0 var(--space-1) 0 var(--space-3); gap: var(--space-5); }

@@ -190,7 +190,7 @@ main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--pag
 .yours form { display: grid; gap: var(--space-4); padding-top: var(--space-4); }
 .yours fieldset { margin: 0; padding: 0; border: 0; }
 .yours legend { padding: 0 0 var(--space-2); font: 700 var(--text-m)/1.2 var(--font-display); }
-[data-look-note] .drawn-tick { margin-left: var(--space-1); vertical-align: middle; }
+[data-look-note] .drawn-tick { display: inline-block; height: 1em; margin-left: var(--space-1); vertical-align: middle; }
 .yours .least { margin-left: var(--space-2); white-space: nowrap; font: 500 var(--text-s)/1 var(--font-display); }
 .tile, .slide label { position: relative; cursor: pointer; font: 700 var(--text-m)/1.1 var(--font-display); }
 .yours input:is([type="checkbox"], [type="radio"]) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
@@ -259,6 +259,15 @@ main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--pag
   .profile .door { display: flex; flex-direction: column; align-items: stretch; }
   .profile:has(.yours[open]) .display { position: sticky; top: var(--bar); z-index: 1; background: var(--page-ink); }
   .profile:has(.yours[open]) .plinth { height: 220px; }
-  .profile:has(.yours[open]) .handy { display: none; }
+  .profile:has(.yours[open]) .handy { height: 0; visibility: hidden; }
+  /* Whatever you tab to or open stops below the board. */
+  .yours :is(summary, input, button, .least) { scroll-margin-top: calc(220px + var(--space-3)); }
   .handy span { flex-basis: 100%; }
 }
+/* The board makes room as slowly as the choices open, so nothing jumps under your finger. */
+@media (max-width: 999px) and (prefers-reduced-motion: no-preference) {
+  .display { interpolate-size: allow-keywords; }
+  .display.ready .plinth { transition: height 420ms var(--ease-out); }
+  .handy { overflow: clip; transition: height 420ms var(--ease-out), visibility 420ms; }
+}
+@media (max-width: 359px) { .slide label { gap: var(--space-1); } .yours .least { font-size: var(--text-xs); } }

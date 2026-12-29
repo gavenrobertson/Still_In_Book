@@ -130,6 +130,12 @@ function wipe(from: Element, change: () => void) {
   mine.finished.finally(() => { if (wiping === mine) page.classList.remove("wiping"); });
 }
 let wiping: ViewTransition | null = null;
+// While it spreads, the browser hands every press to the page as a whole. So finish at once and press what's there.
+addEventListener("click", (e) => {
+  if (!wiping || e.target !== document.documentElement || !document.documentElement.classList.contains("wiping")) return;
+  wiping.skipTransition();
+  wiping.finished.finally(() => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("a, button, input, summary, label")?.click());
+});
 /** The board of pieces and the panel that changes it. A change shows at once and is saved a moment later. */
 function dress() {
   const head = $("profile"), panel = $<HTMLFormElement>("look"), note = $("look-note");
@@ -137,10 +143,14 @@ function dress() {
   const board = display($("display"), kept ?? fresh(), { onChange: (l) => changed(l) });
   const few = (l: Look) => Object.keys(l.set).length === 1;
   const tick = (l: Look, from?: Element) => {
-    for (const k of KINDS) { const box = panel.querySelector<HTMLInputElement>(`[value="${k}"]`)!; box.checked = l.set[k] !== undefined; box.toggleAttribute("aria-disabled", false); if (box.checked && few(l)) box.setAttribute("aria-disabled", "true"); box.nextElementSibling!.setAttribute("class", `man in-${inkOf(k, l.paint)}`); }
+    for (const k of KINDS) { const box = panel.querySelector<HTMLInputElement>(`[value="${k}"]`)!; box.checked = l.set[k] !== undefined; const last = box.checked && few(l); for (const [a, v] of [["aria-disabled", "true"], ["aria-describedby", "last-piece"]]) if (last) box.setAttribute(a, v); else box.removeAttribute(a); box.nextElementSibling!.setAttribute("class", `man in-${inkOf(k, l.paint)}`); }
     $("last").hidden = !few(l);
-    for (const name of ["paint", "page"] as const) panel.querySelector<HTMLInputElement>(`[name="${name}"][value="${l[name]}"]`)!.checked = true;
-    if (l.page !== head.dataset.page && from) wipe(from, () => printPage(head, board.look.page)); else printPage(head, l.page);
+    const pick = (name: "paint" | "page", value: string) => { panel.querySelector<HTMLInputElement>(`[name="${name}"][value="${value}"]`)!.checked = true; };
+    pick("paint", l.paint);
+    const page = () => { pick("page", board.look.page); printPage(head, board.look.page); };
+    if (l.page === head.dataset.page || !from) return page();
+    pick("page", head.dataset.page!); // The old picture keeps the old choice until the new one reaches it.
+    wipe(from, page);
   };
   const send = async (l: Look | null) => {
     clearTimeout(timer);
@@ -165,7 +175,7 @@ function dress() {
   panel.addEventListener("change", (e) => {
     const box = e.target as HTMLInputElement, { name, value, checked } = box, l = structuredClone(board.look), label = box.closest("label")!;
     if (name === "piece") {
-      if (!checked && few(l)) { box.checked = true; note.textContent = "The board needs at least one piece."; return; }
+      if (!checked && few(l)) { box.checked = true; note.textContent = $("last").textContent; $("last").scrollIntoView({ block: "nearest" }); return; }
       label.classList.toggle("landing", checked);
       if (checked) l.set[value as Kind] = room(l); else delete l.set[value as Kind];
     }
@@ -175,6 +185,9 @@ function dress() {
     changed(l, label);
     if (name === "paint") board.parade();
   });
+  // On phones the board stays at the top while this is open, so "Make it yours" can't end up behind it.
+  const yours = $<HTMLDetailsElement>("yours"), title = yours.querySelector("summary")!;
+  yours.addEventListener("toggle", () => { if (yours.open) setTimeout(() => title.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }), reducedMotion() ? 0 : 440); });
   panel.addEventListener("submit", (e) => e.preventDefault());
   $("undress").addEventListener("click", () => { const l = fresh(); board.wear(l); tick(l, $("undress")); note.textContent = ""; send(null); });
   // Leaving straight after a change still saves it.

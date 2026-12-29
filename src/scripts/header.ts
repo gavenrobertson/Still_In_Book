@@ -37,6 +37,8 @@ const nav = head.querySelector("nav")!;
 const marker = nav.querySelector<HTMLElement>(".marker")!;
 const home = nav.querySelector<HTMLElement>("[aria-current]");
 let under: HTMLElement | null = null;
+/** Where the square rests: on the link the keyboard is on, or else on the current page. */
+const rest = () => nav.querySelector<HTMLElement>("a:not(.head-join):focus-visible") ?? home;
 
 /** Shows the square under a link. With nowhere to be, it closes up where it stands. */
 function mark(a: HTMLElement | null, slide = true) {
@@ -45,6 +47,7 @@ function mark(a: HTMLElement | null, slide = true) {
   const shut = (el: HTMLElement) => show(left(el) + el.offsetWidth / 2, 0);
   marker.classList.toggle("slides", slide);
   marker.classList.toggle("on", !!a?.offsetWidth);
+  nav.querySelectorAll("a").forEach((x) => x.classList.toggle("has-square", x === a));
   if (a && a.offsetWidth) {
     if (!under) { marker.classList.remove("slides"); shut(a); void marker.offsetWidth; marker.classList.toggle("slides", slide); }
     else marker.classList.toggle("back", left(a) < left(under));
@@ -56,12 +59,12 @@ function mark(a: HTMLElement | null, slide = true) {
   }
 }
 nav.querySelectorAll<HTMLElement>("a").forEach((a) => {
-  const to = a.classList.contains("head-join") ? home : a; // The red button is already a square of its own.
-  a.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") mark(to); });
-  a.addEventListener("focus", () => { if (a.matches(":focus-visible")) mark(to); });
+  const to = () => (a.classList.contains("head-join") ? rest() : a); // The red button is already a square of its own.
+  a.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") mark(to()); });
+  a.addEventListener("focus", () => { if (a.matches(":focus-visible")) mark(to()); });
   a.addEventListener("blur", () => mark(home));
 });
-nav.addEventListener("pointerleave", () => mark(home));
+nav.addEventListener("pointerleave", () => mark(rest()));
 nav.classList.add("marked");
 // Its width changes with the screen, the fonts and signing in.
 new ResizeObserver(() => { mark(under ?? home, false); if (root.classList.contains("follows")) measure(); }).observe(nav);

@@ -19,7 +19,7 @@ import "../styles/pages.css";
       <details class="yours" data-yours>
         <summary>Make it yours</summary>
         <form data-look>
-          <fieldset><legend>Your pieces <span class="least" data-last hidden>The board needs at least one.</span></legend><div class="tiles">
+          <fieldset><legend>Your pieces <span class="least" id="last-piece" data-last hidden>The board needs at least one.</span></legend><div class="tiles">
             {KINDS.map((k) => <label class="tile"><input type="checkbox" name="piece" value={k} /><svg class="man" viewBox="0 0 140 140" aria-hidden="true"><use href={`#${k}`}></use></svg><span>{NAMES[k]}</span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"></path></svg></label>)}
           </div></fieldset>
           <fieldset><legend>Their color</legend><div class="slide" style="--n: 4">

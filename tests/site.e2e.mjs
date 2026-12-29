@@ -381,6 +381,15 @@ test("the marker glides to the link you point or tab to, then goes back to the c
   await under("Openings");
   await page.keyboard.press("Tab");
   await under("Explore");
+  // The mouse can borrow the square, but the link the keyboard is on always shows a ring.
+  const ring = () => page.evaluate(() => { const a = document.activeElement; return getComputedStyle(a, "::after").content !== "none" ? "white" : getComputedStyle(a).outlineColor; });
+  assert.equal(await ring(), "white");
+  await page.hover(".site-head nav a >> text=Community");
+  await under("Community");
+  assert.doesNotMatch(await ring(), /white|, 0\)$|transparent/);
+  await page.mouse.move(400, 600);
+  await under("Explore");
+  assert.equal(await ring(), "white");
   const none = await open("/privacy/");
   assert.equal(await none.locator(".marker").evaluate((el) => getComputedStyle(el).visibility), "hidden");
   // The white copy of the words sits exactly over the real ones.
