@@ -1,8 +1,8 @@
 // The account API. Pages are static files; only /api/* reaches this code.
 import openings from "../src/data/generated/slugs.json";
-import { backTo, begin, beginLink, finish, forgetCookies, googleReady, noteWho, signOut, unlink, userFor } from "./auth";
-import { change, enter, forgot, join, reset, resetsReady, type Entry } from "./password";
-import { json, Problem, type Env, type User } from "./env";
+import { backTo, begin, finish, forgetCookies, googleReady, noteWho, signOut, unlink, userFor } from "./auth";
+import { addGoogle, change, enter, forgot, join, removePassword, reset, resetsReady, type Entry } from "./password";
+import { json, Problem, visitorKey, type Env, type User } from "./env";
 
 const BOOK = openings as unknown as Record<string, [side: "w" | "b", name: string]>;
 /** Adds the opening's name, and drops any that have since left the book. */
@@ -35,12 +35,12 @@ async function rows(user: User, env: Env) {
     q("SELECT slug, moves, created FROM saved WHERE user_id = ? ORDER BY created DESC"),
     q("SELECT slug, side, moves, name, box, due, misses, at FROM practice WHERE user_id = ? ORDER BY due"),
   ]);
-  return { user, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results };
+  return { user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created }, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results };
 }
 async function everything(user: User, env: Env) {
   const all = await rows(user, env);
   return {
-    user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created, email: all.email, google: !!all.google },
+    user: { ...all.user, email: all.email, google: !!all.google, fresh: user.fresh },
     playing: named(all.playing), saved: named(all.saved), practice: all.practice,
   };
 }
@@ -134,7 +134,7 @@ async function dropPractice(req: Request, env: Env, user: User) {
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url), path = url.pathname.replace(/\/$/, ""), at = `${req.method} ${path}`;
 
-  const visitor = () => env.SIGNINS.limit({ key: req.headers.get("CF-Connecting-IP") ?? "local" });
+  const visitor = () => env.SIGNINS.limit({ key: visitorKey(req) });
   if (at === "GET /api/auth/google" || at === "GET /api/auth/google/callback") {
     // These are pages a person lands on, so problems go to the Me page, which explains them.
     try {
@@ -172,8 +172,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     case "PUT /api/practice": return json(await putPractice(req, env, user));
     case "DELETE /api/practice": return json(await dropPractice(req, env, user));
     case "PUT /api/auth/password": return change(req, env, user, await body<Entry>(req, 2000));
-    case "DELETE /api/auth/password": return unlink(req, env, user, "email");
-    case "POST /api/auth/link": return beginLink(req, env, user);
+    case "DELETE /api/auth/password": return removePassword(req, env, user, await body<Entry>(req, 2000));
+    case "POST /api/auth/link": return addGoogle(req, env, user, await body<Entry>(req, 2000));
     case "DELETE /api/auth/link": return unlink(req, env, user, "google");
     case "DELETE /api/me":
       // Everything else belongs to the user row and goes with it.

@@ -6,8 +6,13 @@ CREATE TABLE passwords (
   hash      TEXT NOT NULL,                     -- of what the browser made from the password; we never receive the password
   confirmed INTEGER NOT NULL DEFAULT 0         -- 1 once a link sent to the address has been used
 );
+-- Belongs to the address, not the account, so nothing done to an account can cancel someone else's link or the limits on sending.
 CREATE TABLE resets (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  hash    TEXT NOT NULL UNIQUE,                -- SHA-256 of the emailed code
-  created INTEGER NOT NULL
+  hash    TEXT PRIMARY KEY,                    -- SHA-256 of the emailed code
+  about   TEXT NOT NULL,                       -- SHA-256 of the address
+  created INTEGER NOT NULL,
+  used    INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX resets_about ON resets(about, created);
+-- Set when this session has proved it may add Google, to the state of that one attempt.
+ALTER TABLE sessions ADD COLUMN linking TEXT;

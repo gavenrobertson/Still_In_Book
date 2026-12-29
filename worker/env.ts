@@ -2,7 +2,7 @@ export interface Env {
   DB: D1Database;
   WRITES: RateLimit;
   SIGNINS: RateLimit;
-  /** Guesses at one account's password. */
+  /** Guesses at a password, and asking for emails. */
   TRIES: RateLimit;
   EMAIL?: SendEmail;
   /** The address reset emails come from. Resets are off until it's set. */
@@ -14,7 +14,7 @@ export interface Env {
   GOOGLE_AUTH_URL?: string;
   GOOGLE_TOKEN_URL?: string;
 }
-export interface User { id: string; name: string | null; listed: number; created: number }
+export interface User { id: string; name: string | null; listed: number; created: number; /** Signed in on this device in the last 15 minutes. */ fresh: boolean }
 
 export class Problem extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -28,6 +28,13 @@ export function cookie(req: Request, name: string) {
     if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return null;
+}
+/** Who's asking, for rate limits. A home or phone has a whole block of IPv6 addresses, so the block counts as one. */
+export function visitorKey(req: Request) {
+  const ip = req.headers.get("CF-Connecting-IP") ?? "local";
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::").map((part) => part.split(":").filter(Boolean));
+  return [...head, ...Array<string>(Math.max(0, 8 - head.length - (tail?.length ?? 0))).fill("0"), ...(tail ?? [])].slice(0, 4).join(":");
 }
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 export const random = (bytes = 32) => b64(crypto.getRandomValues(new Uint8Array(bytes)));

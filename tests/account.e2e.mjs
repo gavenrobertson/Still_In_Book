@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 import { startServer } from "./server.mjs";
 
 let s, browser;
-before(async () => { [s, browser] = await Promise.all([startServer(8830), chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {})]); });
+before(async () => { [s, browser] = await Promise.all([startServer(Number(process.env.TEST_PORT) || 8830), chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {})]); });
 after(async () => { await browser?.close(); s?.stop(); });
 
 async function visitor(path, opts = {}) {
@@ -338,6 +338,12 @@ test("username, second sign-in, sign out, and delete", async () => {
   await page.locator("[data-lead]", { hasText: "Signed in as Rook_Lift." }).waitFor();
   s.people.next = "owner-g";
   await page.getByRole("button", { name: "Add Google" }).click();
+  await page.getByLabel("Current password", { exact: true }).fill("not this one");
+  await page.getByRole("button", { name: "Go to Google" }).click();
+  await page.getByText("That isn't your current password.").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "prove-now");
+  await page.getByLabel("Current password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Go to Google" }).click();
   await page.getByRole("button", { name: "Remove Google as a way to sign in" }).waitFor();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download it" }).click()]);
   assert.equal(file.suggestedFilename(), "still-in-book.json");
@@ -363,6 +369,8 @@ test("the form explains mistakes, and works from the keyboard", async () => {
   await send();
   await bad.getByText("Check the email address").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.id), "enter-email");
+  assert.equal(await email.getAttribute("aria-invalid"), "true");
+  assert.ok((await email.getAttribute("aria-describedby")).includes("enter-wrong"));
   await email.fill("typist@example.com");
   for (const [text, says] of [["short", "10 characters or more"], ["password123", "easy to guess"], ["1234567890", "easy to guess"], ["Typist@example.com", "easy to guess"]]) { await pass.fill(text); await send(); await bad.getByText(says).waitFor(); }
   await page.getByRole("button", { name: "Show password" }).click();
@@ -381,7 +389,7 @@ test("the form explains mistakes, and works from the keyboard", async () => {
   await again.getByText("That email already has an account").waitFor();
   await again.getByRole("button", { name: "Sign in", exact: true }).click();
   assert.equal(await again.getByLabel("Email", { exact: true }).inputValue(), "typist@example.com", "what you typed is kept");
-  await again.getByLabel("Password", { exact: true }).fill("something else entirely");
+  assert.equal(await again.getByRole("heading", { name: "Sign in" }).count(), 1);
   await again.getByRole("button", { name: "Sign in", exact: true }).click();
   await again.getByText("don't match an account here").waitFor();
   assert.deepEqual([...page.errors, ...again.errors], []);
@@ -421,7 +429,22 @@ test("a forgotten password is replaced from the email, and changed again from th
   await last.getByLabel("New password", { exact: true }).fill("used the link again");
   await last.getByRole("button", { name: "Save and sign in" }).click();
   await last.getByText("That link has expired or been used").waitFor();
+  await last.getByRole("button", { name: "Email me a new one" }).click();
+  await last.getByRole("heading", { name: "Forgot your password?" }).waitFor();
+  assert.equal(await last.getByLabel("Email", { exact: true }).inputValue(), "forgetter@example.com");
   assert.deepEqual([...page.errors, ...phone.errors, ...fresh.errors, ...last.errors], []);
+});
+
+test("a problem with Google is on screen on a phone, and pop-ups fit the narrowest ones", async () => {
+  const page = await visitor("/me/?problem=failed", { viewport: { width: 320, height: 568 } });
+  const seen = await page.locator("[data-problem]").evaluate((n) => { const b = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; });
+  assert.ok(seen);
+  await page.goto(`${s.site}/openings/italian-game/`, { waitUntil: "networkidle" });
+  await page.click("[data-keep]");
+  await page.getByRole("heading", { name: "Create your account" }).waitFor();
+  assert.equal(await page.locator(".ask").evaluate((d) => d.scrollWidth - d.clientWidth), 0);
+  await signIn(page, "narrow");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
 
 test("a Google account can add an email and password", async () => {

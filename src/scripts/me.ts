@@ -2,7 +2,7 @@ import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, s
 import { drawDiagram } from "../lib/draw";
 import { offer } from "../lib/offer";
 import { keyFor } from "../lib/password";
-import { addGoogle, box, checkEmail, checkNew, form, resetForm, signInForm } from "../lib/signin";
+import { addGoogle, box, checkEmail, checkNew, checkThere, form, googleLink, resetForm, signInForm } from "../lib/signin";
 import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
 import { moveText, movesParam, url } from "../lib/text";
 import type { Side } from "../lib/types";
@@ -142,35 +142,44 @@ function who() {
     return li;
   };
   const both = !!user!.email && user!.google;
-  const drop = (path: string, then: () => void) => attempt(async () => { await api("DELETE", path); then(); who(); $("add").querySelector("button")?.focus(); });
+  const dropped = () => { who(); $("add").querySelector("button")?.focus(); };
   const ways = [
-    ...(user!.email ? [way("Email and password", user!.email, ["Change", "Change your email or password", password], ...(both ? [["Remove", "Remove email and password as a way to sign in", () => drop("/auth/password", () => { user!.email = null; })] as [string, string, () => void]] : []))] : []),
-    ...(user!.google ? [way("Google", "", ...(both ? [["Remove", "Remove Google as a way to sign in", () => drop("/auth/link", () => { user!.google = false; })] as [string, string, () => void]] : []))] : []),
+    ...(user!.email ? [way("Email and password", user!.email, ["Change", "Change your email or password", password], ...(both ? [["Remove", "Remove email and password as a way to sign in", () => prove("Remove email and password?", "You'll sign in with Google from now on. Your other devices will be signed out.", "Remove it", async (current) => { await api("DELETE", "/auth/password", { current }); user!.email = null; dropped(); })] as [string, string, () => void]] : []))] : []),
+    ...(user!.google ? [way("Google", "", ...(both ? [["Remove", "Remove Google as a way to sign in", () => attempt(async () => { await api("DELETE", "/auth/link"); user!.google = false; dropped(); })] as [string, string, () => void]] : []))] : []),
   ];
   $("logins").replaceChildren(...ways);
   const more: HTMLElement[] = [];
   if (!user!.email) { const b = el("button", "btn", "Add email and password"); b.type = "button"; b.addEventListener("click", password); more.push(b); }
-  if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => attempt(async () => { location.href = (await api<{ to: string }>("POST", "/auth/link")).to; })); more.push(b); }
+  if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => prove("Add Google", "Then you'll pick your Google account.", "Go to Google", async (current) => { location.href = (await api<{ to: string }>("POST", "/auth/link", { current })).to; })); more.push(b); }
   const row = el("p", "actions");
   row.append(...more);
   $("add").replaceChildren(...(more.length ? [para("Add another way in, so you're not stuck if you lose this one."), row] : []));
 }
+/** Asks for the password first, so someone borrowing this device can't change how the account is opened. */
+function prove(title: string, text: string, go: string, work: (current: string) => Promise<void>) {
+  const now = box("prove-now", "Current password", { type: "password", autocomplete: "current-password" });
+  const d = dialog(title, para(text), form([now.wrap], el("button", "btn primary", go), async () => {
+    await work(await keyFor(account.user!.email!, checkThere(now.input, "Enter your current password.")));
+    d.close();
+  }, (m) => (m.includes("current password") ? now.input : null)));
+}
 function password() {
   const had = account.user!.email;
+  if (!had && !account.user!.fresh) return void dialog("Add email and password", para("To keep your account safe, sign in with Google again first. Then come back here."), googleLink("/me/"));
   const email = box("change-email", "Email", { type: "email", autocomplete: "username", inputMode: "email", maxLength: 254, value: had ?? "" });
   const now = box("change-now", "Current password", { type: "password", autocomplete: "current-password" });
   const next = box("change-next", "New password", { type: "password", autocomplete: "new-password" }, had ? "10 characters or more. Leave it empty to keep the one you have." : "10 characters or more.");
   const send = el("button", "btn primary", "Save");
   const d = dialog(had ? "Change your email or password" : "Add email and password", ...(had ? [para("Your other devices will be signed out.")] : []), form([email.wrap, ...(had ? [now.wrap] : []), next.wrap], send, async () => {
     const to = checkEmail(email.input);
-    if (had && !now.input.value) { now.input.focus(); throw new Error("Enter your current password."); }
+    if (had) checkThere(now.input, "Enter your current password.");
     const fresh = had && !next.input.value ? now.input.value : checkNew(next.input, to);
     const [key, current] = await Promise.all([keyFor(to, fresh), had ? keyFor(had, now.input.value) : undefined]);
     account.user!.email = (await api<{ email: string }>("PUT", "/auth/password", { email: to, key, current })).email;
     who();
     d.close();
     $("ways-note").textContent = had ? "Saved. Your other devices have been signed out." : "Saved. You can now sign in with your email too.";
-  }));
+  }, (m) => (m.includes("current password") ? now.input : /email/i.test(m) ? email.input : null)));
   d.addEventListener("close", () => $("logins").querySelector("button")?.focus({ preventScroll: true }));
 }
 
@@ -187,19 +196,26 @@ async function start() {
     try { email = decodeURIComponent(sent[2]); } catch { /* a broken link, which the server refuses */ }
     document.querySelector("h1")!.textContent = "Choose a new password";
     $("lead").textContent = "Then you're signed in, and everything you saved is still here.";
-    return $("enter").replaceChildren(resetForm(sent[1], email));
+    return $("enter").replaceChildren(resetForm(sent[1], email, () => attempt(async () => {
+      account = await me();
+      const f = signInForm(account, "/me/", { mode: account.resets ? "forgot" : "in", email });
+      $("enter").replaceChildren(f);
+      f.querySelector("input")!.focus();
+    })));
   }
-  if (said) { problem(PROBLEMS[said] ?? PROBLEMS.failed); history.replaceState(null, "", location.pathname); }
+  if (said) history.replaceState(null, "", location.pathname);
+  const tell = () => { if (said) problem(PROBLEMS[said] ?? PROBLEMS.failed); };
   try { account = await me(); }
   catch (e) { $("out").hidden = false; return problem((e as Error).message); }
   if (!account.user) {
-    $("enter").replaceChildren(signInForm(account, "/me/", true));
+    $("enter").replaceChildren(signInForm(account, "/me/"));
     $("out").hidden = false;
-    return;
+    return tell();
   }
   try { openings = await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
   who(); jobs(); practice();
   $("in").hidden = false;
+  tell();
   await saved();
   await sync().catch((e) => problem(e.message));
   practice();

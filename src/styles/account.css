@@ -1,17 +1,23 @@
 /* ---- signing in ---- */
 .sign-in { max-width: 420px; margin-top: var(--space-4); }
 .door .sign-in { margin-top: var(--space-5); }
-.enter { display: grid; gap: var(--space-3); }
+.enter { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .enter p, .ask .enter p { margin: 0; }
 .ask .enter { margin-top: var(--space-4); }
-.sign-in h2 { margin-bottom: var(--space-4); font-size: var(--text-l); }
+.sign-in h2, .sign-in h3 { margin-bottom: var(--space-4); font-size: var(--text-l); }
 .enter > .btn { justify-self: start; }
+.door .enter > .btn { justify-self: stretch; }
+.btn[aria-disabled], .btn[aria-disabled]:hover, .on-red .btn[aria-disabled], .on-red .btn[aria-disabled]:hover { background: var(--red-wash); color: var(--ink-soft); border-color: var(--line-strong); cursor: default; }
 .enter > .btn, .google { min-height: 48px; }
 .box label { display: block; margin: 0; font: 700 var(--text-m)/1.2 var(--font-display); }
 .box .field { position: relative; margin-top: var(--space-2); max-width: none; }
 .box .field input { min-height: 48px; background: var(--paper); color: var(--ink); }
 .box .field input:read-only { background: var(--red-wash); }
 .box .field input:has(+ .link) { padding-right: calc(var(--space-6) + var(--space-3)); }
+.ask .sign-in > h3 + p { margin: 0 0 var(--space-4); }
+.ask .sign-in .enter { margin-top: 0; }
+.box .bad, .ask .enter .box .bad { margin-top: var(--space-2); }
+[data-add]:not(:empty) { margin-top: var(--space-3); }
 .box .field .link { position: absolute; right: var(--space-3); top: 50%; translate: 0 -50%; font-size: var(--text-s); color: var(--ink); }
 .box .field .link:hover { color: var(--red); }
 .box .small, .ask .enter .box .small { margin-top: var(--space-2); }
@@ -21,6 +27,7 @@
 .swap .link + .link { flex-basis: 100%; }
 .sign-in .google { margin-top: var(--space-2); }
 .sign-in > .soft { margin-top: var(--space-3); }
+.sign-in > .soft, .ask .sign-in > .soft { font-size: var(--text-s); }
 .on-red .google { background: var(--paper); color: var(--ink); }
 .on-red .google:hover { background: var(--red-soft); color: var(--ink); }
 .problem { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--paper); color: var(--red-deep); font: 700 var(--text-m)/1.4 var(--font-display); border-radius: var(--radius-control); }
@@ -84,7 +91,7 @@
   .kept .has-peek { display: flex; flex-wrap: wrap; }
   .kept .has-peek > a { flex-basis: 100%; padding-bottom: 0; }
 }
-.account { display: grid; gap: var(--space-5); }
+.account { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 .account label, .account h3 { font: 700 var(--text-l)/1.2 var(--font-display); }
 .field { display: flex; gap: var(--space-2); margin-top: var(--space-2); max-width: 460px; }
 .field input { flex: 1; min-width: 0; min-height: var(--control); padding: 0 var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-control); font: 600 var(--text-m)/1 var(--font-display); }

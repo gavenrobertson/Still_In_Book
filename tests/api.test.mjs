@@ -16,7 +16,7 @@ const codeIn = (mail) => mail.match(/#reset=([\w-]+)\./)[1];
 /** A tiny browser: keeps cookies and follows the sign-in redirects. */
 let visitors = 0;
 function visitor() {
-  const jar = new Map(), ip = `10.0.0.${++visitors}`;
+  const jar = new Map(), ip = `10.0.${++visitors >> 8}.${visitors & 255}`;
   const go = async (url, opts = {}) => {
     const res = await fetch(new URL(url, s.site), { redirect: "manual", ...opts, headers: { "CF-Connecting-IP": ip, Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "), ...opts.headers } });
     for (const c of res.headers.getSetCookie()) { const [pair] = c.split(";"), i = pair.indexOf("="); if (/Max-Age=0/.test(c)) jar.delete(pair.slice(0, i)); else jar.set(pair.slice(0, i), pair.slice(i + 1)); }
@@ -41,13 +41,15 @@ function visitor() {
       self.id = (await me()).user?.id ?? "";
       return res.status;
     },
+    /** A link from the email that was sent. */
+    async reset(email, code, password) { const r = await send("POST", "/api/auth/reset", { email, code, key: key(password) }); self.id = (await me()).user?.id ?? ""; return [r.status, await r.json()]; },
     async google(who, next = "/me/") {
       s.people.next = who;
       return follow((await go(`/api/auth/google?next=${encodeURIComponent(next)}`)).headers.get("location"));
     },
-    async addGoogle(who) {
+    async addGoogle(who, password = "correct horse") {
       s.people.next = who;
-      const res = await send("POST", "/api/auth/link");
+      const res = await send("POST", "/api/auth/link", { current: key(password) });
       return res.ok ? follow((await res.json()).to) : res.status;
     },
   });
@@ -83,7 +85,11 @@ test("wrong details, bad details, taken addresses and too many guesses", async (
   for (const path of ["join", "enter", "forgot", "reset"]) assert.equal((await says(path, { email: "walt@example.com", key: key("correct horse") }, { Origin: "https://evil.example" }))[0], 403, path);
   assert.equal((await b.me()).user, null);
   const guesses = await Promise.all(Array.from({ length: 30 }, (_, i) => visitor().send("POST", "/api/auth/enter", { email: "walt@example.com", key: key(`guess ${i}`) }).then((r) => r.status)));
-  assert.ok(guesses.includes(429), "guessing at one account is slowed down, from any number of addresses");
+  assert.equal(guesses.filter((g) => g === 429).length, 0, "strangers can't quickly lock the owner out");
+  const one = visitor(), fast = await Promise.all(Array.from({ length: 30 }, (_, i) => one.send("POST", "/api/auth/enter", { email: "walt@example.com", key: key(`guess ${i}`) }).then((r) => r.status)));
+  assert.ok(fast.includes(429), "one visitor guessing is slowed down");
+  const block = await Promise.all(Array.from({ length: 30 }, (_, i) => visitor().send("POST", "/api/auth/enter", { email: "walt@example.com", key: key(`guess ${i}`) }, { "CF-Connecting-IP": `2001:db8::${i + 1}` }).then((r) => r.status)));
+  assert.ok(block.includes(429), "a block of IPv6 addresses counts as one visitor");
   assert.equal(await visitor().signIn("someone-else"), 200, "nobody else is held up");
 });
 
@@ -124,27 +130,66 @@ test("a reset link works once, for the right address, and signs every device out
   assert.equal(s.mail("unknown@example.com").length, 0);
 });
 
-test("changing the password cancels a reset link that's still out", async () => {
-  const a = visitor();
-  await a.signIn("canceller");
-  await a.send("POST", "/api/auth/forgot", { email: "canceller@example.com" });
-  const code = codeIn((await mailTo("canceller@example.com"))[0]);
-  await a.send("PUT", "/api/auth/password", { email: "canceller@example.com", key: key("changed by me"), current: key("correct horse") });
-  assert.equal((await visitor().send("POST", "/api/auth/reset", { email: "canceller@example.com", key: key("x"), code })).status, 400);
-});
-
-test("someone who joined with your address first is locked out when you prove it's yours", async () => {
-  const squatter = visitor(), owner = visitor();
+test("someone who joined with your address first can't block your reset, and is locked out by it", async () => {
+  const squatter = visitor(), owner = visitor(), back = visitor(), email = "victim@example.com";
   await squatter.signIn("victim");
   await squatter.addGoogle("squatter-g");
-  await owner.send("POST", "/api/auth/forgot", { email: "victim@example.com" });
-  const code = codeIn((await mailTo("victim@example.com"))[0]);
-  const res = await owner.send("POST", "/api/auth/reset", { email: "victim@example.com", key: key("really mine"), code });
-  assert.deepEqual(await res.json(), { ok: true, dropped: true });
+  await owner.send("POST", "/api/auth/forgot", { email });
+  const code = codeIn((await mailTo(email))[0]);
+  assert.equal((await squatter.send("PUT", "/api/auth/password", { email, key: key("correct horse"), current: key("correct horse") })).status, 200);
+  assert.deepEqual(await owner.reset(email, code, "really mine"), [200, { ok: true, dropped: true }]);
+  assert.equal(owner.id, squatter.id);
   assert.equal((await squatter.me()).user, null);
-  const back = visitor();
   await back.google("squatter-g");
-  assert.notEqual(back.id, squatter.id, "their Google sign-in no longer opens it");
+  assert.notEqual(back.id, owner.id, "their Google sign-in no longer opens it");
+});
+
+test("a reset link survives the squatter deleting and rejoining", async () => {
+  const squatter = visitor(), owner = visitor(), email = "rejoin@example.com";
+  await squatter.signIn("rejoin");
+  await owner.send("POST", "/api/auth/forgot", { email });
+  const code = codeIn((await mailTo(email))[0]);
+  await squatter.send("DELETE", "/api/me");
+  assert.equal((await owner.reset(email, code, "really mine"))[0], 400, "no account, nothing to open");
+  await squatter.signIn("rejoin");
+  assert.equal((await owner.reset(email, code, "really mine"))[0], 200);
+  assert.equal(owner.id, squatter.id);
+  // Now the address is proved, so its owner can call off a later link.
+  assert.equal((await squatter.me()).user, null);
+});
+
+test("one address gets one email every five minutes, whatever is done to the account", async () => {
+  const a = visitor(), email = "flooded@example.com";
+  await a.signIn("flooded");
+  const ask = () => visitor().send("POST", "/api/auth/forgot", { email });
+  await ask();
+  await a.send("PUT", "/api/auth/password", { email, key: key("correct horse"), current: key("correct horse") });
+  await ask();
+  await a.send("DELETE", "/api/me");
+  await a.signIn("flooded");
+  await ask();
+  await new Promise((r) => setTimeout(r, 800));
+  assert.equal((await mailTo(email)).length, 1);
+});
+
+test("a borrowed device can't change how the account is opened", async () => {
+  const a = visitor(), g = visitor();
+  await a.signIn("lender");
+  s.people.next = "borrower";
+  for (const current of [undefined, key("guess")]) {
+    assert.equal((await a.send("POST", "/api/auth/link", { current })).status, 400);
+    assert.equal((await a.send("DELETE", "/api/auth/password", { current })).status, 400);
+    assert.equal((await a.send("PUT", "/api/auth/password", { email: "borrower@example.com", key: key("mine now"), current })).status, 400);
+  }
+  // Skipping the server's check by writing the cookie by hand.
+  const start = await visitor().go("/api/auth/google"), q = new URL(start.headers.get("location"));
+  const flow = JSON.parse(atob(decodeURIComponent(start.headers.getSetCookie()[0].match(/flow=([^;]+)/)[1])));
+  a.jar.set("__Host-sib-flow", encodeURIComponent(btoa(JSON.stringify({ ...flow, link: a.id }))));
+  const back = await fetch(q, { redirect: "manual" });
+  assert.equal((await a.go(back.headers.get("location"))).headers.get("location"), "/me/?problem=expired");
+  assert.equal((await a.me()).user.google, false);
+  await g.google("only-google");
+  assert.equal((await g.me()).user.fresh, true, "a Google account can add a password soon after signing in");
 });
 
 test("a Google sign-in can't be forged, replayed or sent to another site", async () => {
@@ -168,7 +213,7 @@ test("a Google sign-in can't be forged, replayed or sent to another site", async
 test("two ways in reach one account, and nobody can take another's", async () => {
   const a = visitor(), b = visitor(), elsewhere = visitor(), c = visitor();
   await a.signIn("bob");
-  assert.equal((await a.send("DELETE", "/api/auth/password")).status, 400, "the only way in stays");
+  assert.equal((await a.send("DELETE", "/api/auth/password", { current: key("correct horse") })).status, 400, "the only way in stays");
   assert.equal(await a.addGoogle("bob@g"), "/me/");
   assert.equal((await a.me()).user.google, true);
   assert.equal(await a.addGoogle("other"), 409, "one of each");
@@ -177,7 +222,7 @@ test("two ways in reach one account, and nobody can take another's", async () =>
   assert.equal((await b.me()).user.google, false);
   await elsewhere.google("bob@g");
   assert.equal(elsewhere.id, a.id);
-  assert.equal((await a.send("DELETE", "/api/auth/password")).status, 200);
+  assert.equal((await a.send("DELETE", "/api/auth/password", { current: key("correct horse") })).status, 200);
   assert.equal((await elsewhere.me()).user, null, "a device that may have used it is signed out");
   assert.equal((await a.me()).user.email, null);
   assert.equal((await a.send("DELETE", "/api/auth/link")).status, 400, "the last way in stays");
@@ -201,7 +246,7 @@ test("signing in while someone else is signed in switches account and never join
   // Asked for by one account, finished after another has signed in.
   await a.signIn("first");
   s.people.next = "joiner";
-  const { to } = await (await a.send("POST", "/api/auth/link")).json();
+  const { to } = await (await a.send("POST", "/api/auth/link", { current: key("correct horse") })).json();
   const flow = a.jar.get("__Host-sib-flow");
   await a.signIn("third");
   a.jar.set("__Host-sib-flow", flow);

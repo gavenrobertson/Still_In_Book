@@ -42,38 +42,41 @@ async function plan(req: Request, env: Env, next: string, link?: string) {
     // "openid" alone gives an id number: no email address and no real name.
     scope: "openid", nonce: state, prompt: "select_account",
   });
-  return { to: `${env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth"}?${q}`, cookie: set(FLOW, encodeURIComponent(flow), 600) };
+  return { state, to: `${env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth"}?${q}`, cookie: set(FLOW, encodeURIComponent(flow), 600) };
 }
 export async function begin(req: Request, env: Env) {
   const here = new URL(req.url), { to, cookie } = await plan(req, env, safeNext(here.searchParams.get("next"), here.origin));
   return new Response(null, { status: 302, headers: { Location: to, "Set-Cookie": cookie, "Cache-Control": "no-store" } });
 }
-/** Adding Google is asked for from the Me page. Signing in never does it by itself. */
+/** Adding Google is asked for from the Me page, once the password has been checked. Signing in never does it by itself. */
 export async function beginLink(req: Request, env: Env, user: User) {
   if (await env.DB.prepare("SELECT 1 FROM identities WHERE user_id = ?").bind(user.id).first()) throw new Problem(409, "Google is already one of your ways to sign in.");
-  const { to, cookie } = await plan(req, env, "/me/", user.id);
+  const { to, cookie, state } = await plan(req, env, "/me/", user.id);
+  // Kept on our side too: the cookie alone could be made up.
+  await env.DB.prepare("UPDATE sessions SET linking = ? WHERE hash = ?").bind(await sha256(state), await sessionHash(req)).run();
   return json({ to }, 200, { "Set-Cookie": cookie });
 }
 /** One way in always has to stay. Other devices are signed out, since they may have used the one being removed. */
 export async function unlink(req: Request, env: Env, user: User, way: "google" | "email") {
   const [from, other] = way === "google" ? ["identities", "passwords"] : ["passwords", "identities"];
-  const { meta } = await env.DB.prepare(`DELETE FROM ${from} WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM ${other} WHERE user_id = ?1)`).bind(user.id).run();
-  if (!meta.changes) throw new Problem(400, "That's your only way to sign in, so it has to stay.");
-  await env.DB.batch([endOthers(env, user.id, await sessionHash(req)), env.DB.prepare("DELETE FROM resets WHERE user_id = ?").bind(user.id)]);
+  const [gone] = await env.DB.batch([
+    env.DB.prepare(`DELETE FROM ${from} WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM ${other} WHERE user_id = ?1)`).bind(user.id),
+    env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?1 AND hash <> ?2 AND NOT EXISTS (SELECT 1 FROM ${from} WHERE user_id = ?1)`).bind(user.id, await sessionHash(req)),
+  ]);
+  if (!gone.meta.changes) throw new Problem(400, "That's your only way to sign in, so it has to stay.");
   return json({ ok: true });
 }
 
 export const sessionHash = async (req: Request) => sha256(cookie(req, SESSION) ?? "");
-/** Signs out every device but the one whose session is named. */
-export const endOthers = (env: Env, id: string, but = "") => env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND hash <> ?").bind(id, but);
-/** Signs this browser in, and whoever was signed in here before out. Returns the cookies to set. */
-export async function startSession(req: Request, env: Env, id: string) {
+/** Signs this browser in, and whoever was signed in here before out. Returns the cookies to set. `by` is what was just checked: if it has changed since, nobody is signed in. */
+export async function startSession(req: Request, env: Env, id: string, by: { password: string } | { google: string }) {
   const token = random(), now = Math.floor(Date.now() / 1000);
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(await sessionHash(req)),
-    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires < ?").bind(id, now),
-    env.DB.prepare("INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)").bind(await sha256(token), id, now + DAYS * DAY),
+  const [still, proof] = "password" in by ? ["passwords WHERE user_id = ?2 AND hash = ?4", by.password] : ["identities WHERE user_id = ?2 AND subject = ?4", by.google];
+  const [made] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO sessions (hash, user_id, expires) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM ${still})`).bind(await sha256(token), id, now + DAYS * DAY, proof),
+    env.DB.prepare("DELETE FROM sessions WHERE hash = ? OR (user_id = ? AND expires < ?)").bind(await sessionHash(req), id, now),
   ]);
+  if (!made.meta.changes) throw new Problem(409, "Your sign-in details changed just now. Try again.");
   return [set(SESSION, token, DAYS * DAY), who(id)];
 }
 
@@ -101,7 +104,11 @@ export async function finish(req: Request, env: Env) {
   if (flow.link) {
     if (current?.id !== flow.link) return leave("/me/?problem=expired");
     if (known && known.user_id !== current.id) return leave("/me/?problem=taken");
-    if (!known) await env.DB.prepare("INSERT INTO identities (provider, subject, user_id) SELECT 'google', ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM identities WHERE user_id = ?2 OR subject = ?1)").bind(subject, current.id).run();
+    // Only the session that proved itself, and only for this attempt.
+    const { meta } = await env.DB.prepare(`INSERT INTO identities (provider, subject, user_id) SELECT 'google', ?1, ?2
+      WHERE EXISTS (SELECT 1 FROM sessions WHERE hash = ?3 AND user_id = ?2 AND linking = ?4) AND NOT EXISTS (SELECT 1 FROM identities WHERE user_id = ?2 OR subject = ?1)`)
+      .bind(subject, current.id, await sessionHash(req), await sha256(flow.state)).run();
+    if (!meta.changes && !known) return leave("/me/?problem=expired");
     return leave("/me/");
   }
   let id = known?.user_id;
@@ -121,7 +128,7 @@ export async function finish(req: Request, env: Env) {
   }
   const to = new URL(here.origin + safeNext(flow.next, here.origin));
   to.searchParams.set("welcome", "");
-  return leave(to.pathname + to.search, await startSession(req, env, id));
+  return leave(to.pathname + to.search, await startSession(req, env, id, { google: subject }));
 }
 
 async function askGoogle(env: Env, code: string, flow: { state: string; verifier: string }, redirect: string) {
@@ -140,8 +147,8 @@ async function askGoogle(env: Env, code: string, flow: { state: string; verifier
 export async function userFor(req: Request, env: Env): Promise<User | null> {
   const token = cookie(req, SESSION);
   if (!token) return null;
-  return env.DB.prepare("SELECT u.id, u.name, u.listed, u.created FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?")
-    .bind(await sha256(token), Math.floor(Date.now() / 1000)).first<User>();
+  return env.DB.prepare("SELECT u.id, u.name, u.listed, u.created, s.expires - ? AS age FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?")
+    .bind(DAYS * DAY, await sha256(token), Math.floor(Date.now() / 1000)).first<User & { age: number }>().then((u) => u && { ...u, fresh: Date.now() / 1000 - u.age < 900 });
 }
 
 export async function signOut(req: Request, env: Env) {

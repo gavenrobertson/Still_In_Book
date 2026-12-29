@@ -9,7 +9,7 @@ export interface PracticeLine { slug: string; side: Side; moves: string; name: s
 export interface Account {
   /** Which ways in are switched on besides email and password. */
   google: boolean; resets: boolean;
-  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean } | null;
+  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean; /** Signed in here within the last few minutes. */ fresh: boolean } | null;
   playing: Playing[]; saved: SavedOpening[]; practice: PracticeLine[];
 }
 

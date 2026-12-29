@@ -17,42 +17,69 @@ export function box(id: string, label: string, attrs: Partial<HTMLInputElement>,
   field.append(input);
   if (attrs.type === "password") {
     const show = button("Show", "link");
-    show.setAttribute("aria-label", `Show ${label.toLowerCase()}`);
-    show.setAttribute("aria-pressed", "false");
-    show.addEventListener("click", () => { const on = input.type === "password"; input.type = on ? "text" : "password"; show.textContent = on ? "Hide" : "Show"; show.setAttribute("aria-pressed", String(on)); });
+    const name = () => { show.textContent = input.type === "password" ? "Show" : "Hide"; show.setAttribute("aria-label", `${show.textContent} ${label.toLowerCase()}`); };
+    name();
+    show.addEventListener("click", () => { input.type = input.type === "password" ? "text" : "password"; name(); });
     field.append(show);
   }
   wrap.append(l, field);
   if (help) { const p = para(help, "soft small"); p.id = `${id}-help`; input.setAttribute("aria-describedby", p.id); wrap.append(p); }
   return { wrap, input };
 }
-/** A form that says what went wrong, and can't be sent twice. */
-export function form(fields: Node[], send: HTMLButtonElement, work: () => Promise<void>) {
+/** Something typed that needs putting right, and where. */
+class Wrong extends Error { constructor(public input: HTMLInputElement, message: string) { super(message); } }
+/** A form that says what went wrong beside the field it's about, and can't be sent twice. `blame` finds the field for a message from the server. */
+export function form(fields: Node[], send: HTMLButtonElement, work: () => Promise<void>, blame: (message: string) => HTMLInputElement | null = () => null) {
   const f = document.createElement("form"), bad = para("", "bad"), text = send.textContent!;
+  let busy = false, marked: HTMLInputElement | null = null, described: string | null = null;
   f.noValidate = true;
   f.className = "enter";
   bad.setAttribute("role", "alert");
+  bad.id = "enter-wrong";
   send.type = "submit";
   f.append(...fields, bad, send);
+  const clear = () => {
+    bad.textContent = "";
+    marked?.removeAttribute("aria-invalid");
+    if (described) marked?.setAttribute("aria-describedby", described); else marked?.removeAttribute("aria-describedby");
+    marked = null;
+  };
+  // Not `disabled`, which would throw the keyboard back to the top of the page.
+  const wait = (on: boolean) => { busy = on; send.textContent = on ? "One moment" : text; if (on) send.setAttribute("aria-disabled", "true"); else send.removeAttribute("aria-disabled"); };
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (send.disabled) return;
-    bad.textContent = "";
-    send.disabled = true;
-    send.textContent = "One moment";
-    try { await work(); } catch (err) { bad.textContent = (err as Error).message; }
-    send.disabled = false;
-    send.textContent = text;
+    if (busy) return;
+    clear();
+    wait(true);
+    try { await work(); }
+    catch (err) {
+      const { message } = err as Error;
+      marked = err instanceof Wrong ? err.input : blame(message);
+      const beside = marked?.closest(".box");
+      if (beside) beside.append(bad); else send.before(bad);
+      bad.textContent = message;
+      if (marked) {
+        described = marked.getAttribute("aria-describedby");
+        marked.setAttribute("aria-invalid", "true");
+        marked.setAttribute("aria-describedby", [described, bad.id].filter(Boolean).join(" "));
+        marked.focus();
+      }
+    }
+    wait(false);
   });
   return f;
 }
 export function checkEmail(input: HTMLInputElement) {
-  if (!input.value.trim() || input.validity.typeMismatch) { input.focus(); throw new Error("Check the email address. It should look like name@example.com."); }
+  if (!input.value.trim() || input.validity.typeMismatch) throw new Wrong(input, "Check the email address. It should look like name@example.com.");
   return tidy(input.value);
 }
 export function checkNew(input: HTMLInputElement, email: string) {
   const wrong = weak(input.value, email);
-  if (wrong) { input.focus(); throw new Error(wrong); }
+  if (wrong) throw new Wrong(input, wrong);
+  return input.value;
+}
+export function checkThere(input: HTMLInputElement, message: string) {
+  if (!input.value) throw new Wrong(input, message);
   return input.value;
 }
 
@@ -66,16 +93,17 @@ function arriveAt(next: string) {
 }
 
 type Mode = "new" | "in" | "forgot";
-/** `titled` is for pages; a dialog has its own title. */
-export function signInForm(account: Account, next: string, titled = false) {
+/** `intro` is shown above the form that makes an account. In a dialog, which has its own title, the form's is one level down. */
+export function signInForm(account: Account, next: string, { mode: first = lapsed ? "in" : "new", email: typed = "", intro = "", level = "h2" }: { mode?: Mode; email?: string; intro?: string; level?: "h2" | "h3" } = {}) {
   const root = document.createElement("div");
   root.className = "sign-in";
-  let typed = "";
+  let secret = "";
   const draw = (mode: Mode, focus = true) => {
     const email = box("enter-email", "Email", { type: "email", autocomplete: "username", inputMode: "email", maxLength: 254, value: typed });
-    const pass = box("enter-password", "Password", { type: "password", autocomplete: mode === "new" ? "new-password" : "current-password" }, mode === "new" ? `10 characters or more.${account.resets ? "" : " Keep it somewhere safe: we can't reset it for you yet."}` : "");
-    const swap = (to: Mode, text: string) => { const b = button(text, "link"); b.addEventListener("click", () => { typed = email.input.value; draw(to); }); return b; };
-    const foot = document.createElement("p"), title = document.createElement("h2");
+    const pass = box("enter-password", "Password", { type: "password", autocomplete: mode === "new" ? "new-password" : "current-password", value: secret }, mode === "new" ? `10 characters or more.${account.resets ? "" : " Keep it somewhere safe: we can't reset it for you yet."}` : "");
+    const swap = (to: Mode, text: string) => { const b = button(text, "link"); b.addEventListener("click", () => { typed = email.input.value; secret = pass.input.value; draw(to); }); return b; };
+    const foot = document.createElement("p"), title = document.createElement(level);
+    title.id = "enter-title";
     title.textContent = { new: "Create your account", in: "Sign in", forgot: "Forgot your password?" }[mode];
     foot.className = "swap";
     if (mode === "forgot") {
@@ -85,7 +113,8 @@ export function signInForm(account: Account, next: string, titled = false) {
         const done = para(`If ${to} has an account with a password, a link is on its way. It works for 30 minutes. Nothing after five minutes? Look in your spam folder, then ask again.`);
         done.tabIndex = -1;
         foot.replaceChildren(swap("in", "Back to sign in"));
-        root.replaceChildren(done, foot);
+        title.textContent = "Check your email";
+        root.replaceChildren(title, done, foot);
         done.focus();
       });
       foot.append(swap("in", "Back to sign in"));
@@ -94,21 +123,23 @@ export function signInForm(account: Account, next: string, titled = false) {
       const f = form([email.wrap, pass.wrap], button(mode === "new" ? "Create account" : "Sign in", "btn primary"), async () => {
         const who = checkEmail(email.input);
         if (mode === "new") checkNew(pass.input, who);
-        else if (!pass.input.value) { pass.input.focus(); throw new Error("Enter your password."); }
+        else checkThere(pass.input, "Enter your password.");
         await api("POST", mode === "new" ? "/auth/join" : "/auth/enter", { email: who, key: await keyFor(who, pass.input.value) });
         await arriveAt(next);
-      });
+      }, (m) => (m.includes("don't match") ? pass.input : /email/i.test(m) ? email.input : null));
       if (mode === "new") foot.append("Already have an account? ", swap("in", "Sign in"));
       else foot.append("New here? ", swap("new", "Create an account"), ...(account.resets ? [swap("forgot", "Forgot your password?")] : []));
       root.replaceChildren(f, foot, ...(account.google ? [googleLink(next)] : []), para(`Your email is only for signing in. Other players never see it.${account.google ? " Google gives us an account number, not your email." : ""}`, "soft small"));
     }
-    if (titled) root.prepend(title);
-    if (focus) email.input.focus();
+    root.prepend(title, ...(intro && mode === "new" ? [para(intro)] : []));
+    const f = root.querySelector("form")!;
+    f.setAttribute("aria-labelledby", title.id);
+    if (focus) { email.input.focus({ preventScroll: true }); title.scrollIntoView({ block: "nearest" }); }
   };
-  draw(lapsed ? "in" : "new", false);
+  draw(first, false);
   return root;
 }
-function googleLink(next: string) {
+export function googleLink(next: string) {
   const a = document.createElement("a");
   a.className = "btn google";
   a.href = url(`/api/auth/google?next=${encodeURIComponent(next)}`);
@@ -125,7 +156,7 @@ export function addGoogle() {
 }
 
 /** Shown to someone who followed the link in a reset email. */
-export function resetForm(code: string, email: string) {
+export function resetForm(code: string, email: string, again: () => void) {
   const name = box("reset-email", "Email", { type: "email", autocomplete: "username", readOnly: true, value: email });
   const pass = box("reset-password", "New password", { type: "password", autocomplete: "new-password" }, "10 characters or more. Your other devices will be signed out.");
   const root = document.createElement("div");
@@ -135,12 +166,17 @@ export function resetForm(code: string, email: string) {
     const { dropped } = await api<{ dropped: boolean }>("POST", "/auth/reset", { code, email, key });
     await arriveAt(dropped ? "/me/?problem=dropped" : "/me/");
   }));
+  const foot = document.createElement("p"), b = button("Email me a new one", "link");
+  foot.className = "swap";
+  b.addEventListener("click", again);
+  foot.append("Link not working? ", b);
+  root.append(foot);
   return root;
 }
 
 export async function askToSignIn(title: string, next = location.pathname + location.search) {
   try {
     const account = await me(true);
-    dialog(title, para("Make a free account and it's kept for you on every device."), signInForm(account, next));
+    dialog(title, signInForm(account, next, { intro: "It's free, and it's kept for you on every device.", level: "h3" }));
   } catch { dialog("Accounts aren't available right now", para("Try again in a minute. Everything else still works.")).querySelector(":scope > .link")!.textContent = "Close"; }
 }
