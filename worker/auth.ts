@@ -78,6 +78,7 @@ export async function startSession(req: Request, env: Env, id: string, by: { pas
     env.DB.prepare(`INSERT INTO sessions (hash, user_id, expires) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM ${still})`).bind(await sha256(token), id, now + DAYS * DAY, proof),
     env.DB.prepare("DELETE FROM sessions WHERE hash = ? OR (user_id = ? AND expires < ?)").bind(await sessionHash(req), id, now),
     env.DB.prepare("DELETE FROM resets WHERE created < ?").bind(now - DAY),
+    env.DB.prepare("UPDATE reports SET network = NULL WHERE created < ? AND network IS NOT NULL").bind(now - 30 * DAY),
   ]);
   if (!made.meta.changes) throw new Problem(409, "Your sign-in details changed just now. Try again.");
   return [set(SESSION, token, DAYS * DAY), who(id)];

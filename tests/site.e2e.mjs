@@ -311,3 +311,16 @@ test("touch: the practice list and a phone held sideways", async () => {
   assert.ok((await page.getByRole("button", { name: "Close" }).boundingBox()).y < 375 - 44);
 });
 });
+
+test("no page uses an id twice, and every box has its label", async () => {
+  const page = await (await browser.newContext()).newPage();
+  for (const path of ["/", "/openings/", "/openings/italian-game/", "/explore/", "/learn/", "/community/", "/me/", "/privacy/"]) {
+    await page.goto(SITE + path, { waitUntil: "domcontentloaded" });
+    const wrong = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+      return [...ids.filter((id, i) => ids.indexOf(id) !== i), ...[...document.querySelectorAll("main input, main select")].filter((e) => !e.labels.length && !e.ariaLabel).map((e) => e.outerHTML)];
+    });
+    assert.deepEqual(wrong, [], path);
+  }
+  await page.close();
+});

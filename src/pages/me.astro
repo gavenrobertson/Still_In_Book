@@ -36,6 +36,12 @@ import "../styles/pages.css";
       <div class="jobs" data-jobs></div>
     </section>
 
+    <section class="wrap section part" aria-labelledby="games-title" data-games hidden>
+      <h2 id="games-title" tabindex="-1">What you've been playing</h2>
+      <p class="soft" role="status" data-games-note></p>
+      <div class="jobs" data-games-list></div>
+    </section>
+
     <section class="wrap section part" aria-labelledby="practice-title">
       <div class="split">
         <h2 id="practice-title" tabindex="-1">Practice</h2>
@@ -50,15 +56,30 @@ import "../styles/pages.css";
       </div>
     </section>
 
-    <section class="wrap section part" aria-labelledby="account-title">
+    <section class="wrap section part" id="community" aria-labelledby="community-title">
       <div class="split">
-        <h2 id="account-title">Account</h2>
+        <h2 id="community-title">You in the community</h2>
         <div class="account">
           <form data-name-form>
             <label for="name">Username</label>
             <div class="field"><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-describedby="name-help" /><button class="btn" type="submit">Save name</button></div>
-            <p class="soft small" id="name-help" aria-live="polite" data-name-help>3 to 20 letters, numbers, - or _. It's private for now.</p>
+            <p class="soft small" id="name-help" aria-live="polite" data-name-help>3 to 20 letters, numbers, - or _.</p>
           </form>
+          <div>
+            <label class="tick"><input type="checkbox" aria-describedby="listed-help" data-listed /><span>Show me in the community</span></label>
+            <p class="soft" id="listed-help">Anyone can then see your username, the month you joined, the openings you play and save, and your Chess.com name and rating if you've linked them. Never your email. For players aged 13 and over.</p>
+            <p class="small" role="status" data-listed-note></p>
+            <p class="actions"><a class="link" href={url("/community/")}>Find other players</a><a class="link" data-view hidden>See your page</a></p>
+          </div>
+          <div><h3>Chess.com</h3><div data-chess></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section part" aria-labelledby="account-title">
+      <div class="split">
+        <h2 id="account-title">Account</h2>
+        <div class="account">
           <div><h3>Ways to sign in</h3><ul class="logins" data-logins></ul><p class="soft small" role="status" data-ways-note></p><div data-add></div><p class="actions"><button class="btn" type="button" data-signout>Sign out</button></p></div>
           <div>
             <h3>Your data</h3>

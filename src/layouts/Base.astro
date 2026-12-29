@@ -10,12 +10,13 @@ import Sprite from "../components/Sprite.astro";
 import stats from "../data/generated/stats.json";
 import { url } from "../lib/text";
 
-interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "me" }
-const { title, description, current } = Astro.props;
+interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "community" | "me"; /** Keeps the page out of search engines. */ hidden?: boolean }
+const { title, description, current, hidden } = Astro.props;
 const nav = [
   { id: "openings", label: "Openings", href: "/openings/" },
   { id: "explore", label: "Explore", href: "/explore/" },
   { id: "learn", label: "Learn", href: "/learn/" },
+  { id: "community", label: "Community", short: "Players", href: "/community/" },
   { id: "me", label: "Me", href: "/me/" },
 ];
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
@@ -30,7 +31,8 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <meta name="theme-color" content="#bf2f1f" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    {canonical && <link rel="canonical" href={canonical} />}
+    {hidden && <meta name="robots" content="noindex" />}
+    {canonical && !hidden && <link rel="canonical" href={canonical} />}
     <link rel="icon" type="image/svg+xml" href={url("/favicon.svg?v=2")} />
     <script is:inline>document.documentElement.classList.add("js")</script>
   </head>
@@ -45,7 +47,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
         </a>
         <nav aria-label="Main">
           <ul>
-            {nav.map((n) => <li><a href={url(n.href)} aria-current={current === n.id ? "page" : undefined}>{n.label}</a></li>)}
+            {nav.map((n) => <li><a href={url(n.href)} aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
           </ul>
         </nav>
       </div>
@@ -59,6 +61,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
           <li><a href={url("/openings/?view=lines")}>All {stats.lines.toLocaleString("en")} named lines</a></li>
           <li><a href={url("/explore/")}>Explore the book</a></li>
           <li><a href={url("/learn/")}>Your practice</a></li>
+          <li><a href={url("/community/")}>Other players</a></li>
           <li><a href={url("/privacy/")}>Privacy</a></li>
         </ul>
         <div class="credit">

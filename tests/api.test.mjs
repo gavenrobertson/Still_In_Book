@@ -393,3 +393,177 @@ test("pages are still served as files, and too many changes are slowed down", as
   const tries = await Promise.all(Array.from({ length: 130 }, () => a.go("/api/auth/google").then((r) => r.headers.get("location"))));
   assert.ok(tries.includes("/me/?problem=busy") && tries.some((t) => t.includes("/google?")));
 });
+
+const find = async (search = "", who = visitor()) => (await who.go(`/api/community?${search}`)).json();
+/** A player who's in the community. */
+async function listed(name, { white, e4 } = {}) {
+  const a = visitor();
+  await a.signIn(name);
+  assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 200);
+  if (white) await a.send("PUT", "/api/playing", { job: "white", rank: 1, slug: white });
+  if (e4) await a.send("PUT", "/api/playing", { job: "e4", rank: 2, slug: e4 });
+  assert.equal((await a.send("PUT", "/api/me/listed", { on: true })).status, 200);
+  return a;
+}
+
+test("only people who chose to be listed are found, and nothing private is shown", async () => {
+  const shy = visitor();
+  await shy.signIn("shy");
+  assert.equal((await shy.send("PUT", "/api/me/listed", { on: true })).status, 400, "a username comes first");
+  await shy.send("PUT", "/api/me/name", { name: "shy_one" });
+  await shy.send("PUT", "/api/playing", { job: "white", rank: 1, slug: "vienna-game" });
+  assert.equal((await find("q=shy_one")).total, 0);
+  assert.equal((await find("opening=vienna-game")).total, 0);
+  assert.equal((await visitor().go("/api/players/shy_one")).status, 404);
+  await shy.send("PUT", "/api/saved", { slug: "ruy-lopez", moves: "", on: true });
+  await shy.send("PUT", "/api/practice", { lines: [line()] });
+  await shy.send("PUT", "/api/me/listed", { on: true });
+  const seen = await (await visitor().go("/api/players/SHY_ONE")).json();
+  assert.deepEqual(Object.keys(seen).sort(), ["chess", "name", "playing", "saved", "since"]);
+  assert.match(seen.since, /^\d{4}-\d{2}$/);
+  assert.deepEqual(seen.saved, [{ slug: "ruy-lopez", moves: "", opening: "Ruy Lopez" }]);
+  const all = JSON.stringify([seen, await find("q=shy_one")]);
+  for (const secret of [shy.id, "example.com", "listed", "Nf3"]) assert.ok(!all.includes(secret), secret);
+  await shy.send("PUT", "/api/me/listed", { on: false });
+  assert.equal((await visitor().go("/api/players/shy_one")).status, 404);
+  assert.equal((await find("q=shy_one")).total, 0);
+});
+
+test("searching by username and by opening", async () => {
+  await listed("search_ann", { white: "london-system", e4: "caro-kann-defense" });
+  await listed("searchxbob", { white: "london-system" });
+  assert.deepEqual((await find("q=search_")).players.map((p) => p.name), ["search_ann"], "_ and % are ordinary characters");
+  assert.equal((await find("q=%25")).total, 0);
+  assert.deepEqual((await find("q=LONDON")).players.map((p) => p.name).sort(), ["search_ann", "searchxbob"]);
+  assert.deepEqual((await find("q=search&opening=caro-kann-defense")).players.map((p) => p.name), ["search_ann"]);
+  assert.deepEqual((await find("q=search_ann")).players[0].playing.map((p) => [p.job, p.rank, p.opening]), [["white", 1, "London System"], ["e4", 2, "Caro-Kann Defense"]]);
+  assert.equal((await visitor().go("/api/community?opening=nope")).status, 400);
+  assert.equal((await find("q=search_ann&rating=1200-1599")).total, 0, "no rating, no match");
+  assert.equal((await find("q=' OR 1=1 --")).total, 0);
+  for (const q of ["caro kann", "Caro–Kann defence", "CARO"]) assert.ok((await find(`q=${encodeURIComponent(q)}`)).players.some((p) => p.name === "search_ann"), q);
+  for (const q of ["a".repeat(60), "_".repeat(40), "é".repeat(60)]) assert.equal((await visitor().go(`/api/community?q=${encodeURIComponent(q)}`)).status, 200);
+});
+
+test("a long list comes a page at a time, each player once", async () => {
+  await Promise.all(Array.from({ length: 23 }, (_, i) => listed(`crowded${i}`)));
+  const one = await find("q=crowded"), two = await find("q=crowded&from=20");
+  assert.deepEqual([one.total, one.players.length, one.more, two.players.length, two.more], [23, 20, true, 3, false]);
+  assert.equal(new Set([...one.players, ...two.players].map((p) => p.name)).size, 23);
+  assert.deepEqual((await find("q=crowded&from=-5")).players.length, 20);
+});
+
+test("usernames other people would mind are refused, ordinary ones aren't", async () => {
+  const a = visitor();
+  await a.signIn("namer2");
+  for (const name of ["Admin", "still_in_book", "f_u_c_k", "sh1tposter", "Big_Dick", "dick99", "a55", "s1ut", "assho1e", "h1t1er", "nlgger", "chinks", "cocksucker", "BIGDICK", "adm1n", "m0derator", "chesscom_support", "fuuuuck"]) assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 400, name);
+  for (const name of ["Dickens", "peacock", "classy", "skyscraper", "chess_therapist", "Essex_king", "Titania", "grass-hopper", "Harshit", "Akshita", "Ishita", "Ignazio", "push_it", "badminton", "Will1234", "modern_benoni", "Billy"]) assert.equal((await a.send("PUT", "/api/me/name", { name })).status, 200, name);
+});
+
+test("a username several people report is hidden until it's changed", async () => {
+  const bad = await listed("reported_one"), names = ["rep_a", "rep_b", "rep_c", "rep_new", "rep_d", "rep_e"], reporters = names.map(() => visitor());
+  await Promise.all(reporters.map((r, i) => r.signIn(names[i])));
+  const report = (r, reason = "rude") => r.send("POST", "/api/reports", { name: "Reported_One", reason }).then((x) => x.status);
+  assert.equal((await visitor().send("POST", "/api/reports", { name: "reported_one", reason: "rude" })).status, 401);
+  assert.equal(await report(bad), 400);
+  assert.equal(await report(reporters[0], "nonsense"), 400);
+  s.sql(`UPDATE users SET created = created - 90000 WHERE id IN ('${reporters.filter((_, i) => i !== 3).map((r) => r.id).join("','")}')`);
+  for (const r of [0, 0, 0, 3, 1, 2, 4]) assert.equal(await report(reporters[r]), 200);
+  assert.equal((await find("q=reported_one")).total, 1, "four older accounts and a new one aren't enough");
+  assert.equal(await report(reporters[5]), 200);
+  assert.equal((await find("q=reported_one")).total, 0);
+  assert.equal((await visitor().go("/api/players/reported_one")).status, 404);
+  assert.equal((await bad.me()).user.barred, true);
+  assert.equal((await visitor().signIn("copycat")), 200);
+  assert.equal((await bad.send("PUT", "/api/me/name", { name: "REPORTED_ONE" })).status, 400);
+  await bad.send("PUT", "/api/me/name", { name: "better_name" });
+  assert.equal((await bad.me()).user.barred, false);
+  assert.equal((await find("q=better_name")).total, 1);
+  // A name taken over from someone else starts with a clean slate.
+  s.sql("DELETE FROM barred");
+  const next = await listed("new_holder");
+  assert.equal((await next.send("PUT", "/api/me/name", { name: "reported_one" })).status, 200);
+  assert.equal(await report(reporters[5]), 200);
+  assert.equal((await next.me()).user.barred, false);
+  // Names from before these rules can't be shown either.
+  s.sql(`UPDATE users SET name = 'fuck_you', listed = 0 WHERE id = '${next.id}'`);
+  assert.equal((await next.send("PUT", "/api/me/listed", { on: true })).status, 409);
+});
+
+test("linking Chess.com takes proof, and the newest proof wins", async () => {
+  const a = await listed("linker"), b = await listed("linker2");
+  s.chess.magnus99 = { name: "Magnus99", id: 7001, location: "Oslo", stats: { chess_blitz: { last: { rating: 1500 } }, chess_rapid: { last: { rating: 1310 } } } };
+  assert.equal((await a.send("PUT", "/api/chess", { name: "nobody-here" })).status, 400);
+  assert.equal((await a.send("PUT", "/api/chess", { name: "../stats" })).status, 400);
+  assert.equal((await a.send("POST", "/api/chess")).status, 400, "nothing to check yet");
+  const { chess } = await (await a.send("PUT", "/api/chess", { name: "MAGNUS99" })).json();
+  assert.match(chess.code, /^book-[a-z0-9]{8}$/);
+  assert.equal((await (await a.send("PUT", "/api/chess", { name: "magnus99" })).json()).chess.code, chess.code, "asking again keeps the code");
+  assert.equal((await (await a.send("POST", "/api/chess")).json()).chess.linked, false);
+  assert.equal((await find("q=magnus99")).total, 0, "not shown until it's proved");
+  s.chess.magnus99.location = `Oslo ${chess.code}`;
+  const done = (await (await a.send("POST", "/api/chess")).json()).chess;
+  assert.deepEqual([done.name, done.linked, done.code, done.rating, done.pace], ["Magnus99", true, null, 1310, "rapid"]);
+  assert.deepEqual((await find("q=magnus99")).players[0].chess, { name: "Magnus99", rating: 1310, pace: "rapid" });
+  assert.equal((await find("q=magnus99&rating=1200-1599")).total, 1);
+  assert.equal((await find("q=magnus99&rating=1600-")).total, 0);
+  assert.equal((await a.send("PUT", "/api/chess", { name: "magnus99" })).status, 409);
+  // Someone else can't use the code that's still sitting there, but can link with their own.
+  const other = (await (await b.send("PUT", "/api/chess", { name: "magnus99" })).json()).chess;
+  assert.equal((await (await b.send("POST", "/api/chess")).json()).chess.linked, false);
+  assert.equal((await a.me()).chess.linked, true);
+  s.chess.magnus99.location = other.code;
+  assert.equal((await (await b.send("POST", "/api/chess")).json()).chess.linked, true);
+  assert.equal((await a.me()).chess, null);
+  const before = s.chess.agents.length;
+  await b.send("POST", "/api/chess");
+  assert.equal(s.chess.agents.length, before, "a rating is looked up once an hour at most");
+  s.sql(`UPDATE chess SET checked = 0 WHERE user_id = '${b.id}'`);
+  s.chess.down = true;
+  assert.equal((await b.send("POST", "/api/chess")).status, 200, "a linked account survives Chess.com being down");
+  assert.equal((await a.send("PUT", "/api/chess", { name: "magnus99" })).status, 502);
+  s.chess.down = false;
+  const greedy = visitor();
+  await greedy.signIn("greedy");
+  const asks = await Promise.all(Array.from({ length: 25 }, () => greedy.send("PUT", "/api/chess", { name: "magnus99" }).then((r) => r.status)));
+  assert.ok(asks.includes(429), "one network can't make us flood Chess.com");
+  assert.ok(s.chess.agents.every((x) => x === "still-in-book/1.0 (website)"));
+  // The name passes to another player on Chess.com.
+  s.chess.magnus99.id = 7999;
+  assert.equal((await (await b.send("POST", "/api/chess")).json()).chess, null);
+  await b.send("DELETE", "/api/chess");
+  assert.equal((await b.me()).chess, null);
+});
+
+test("a code runs out after a day", async () => {
+  const a = visitor();
+  await a.signIn("slowlink");
+  s.chess.slowpoke = { name: "slowpoke", id: 7002 };
+  const { chess } = await (await a.send("PUT", "/api/chess", { name: "slowpoke" })).json();
+  s.chess.slowpoke.location = chess.code;
+  s.sql(`UPDATE chess SET begun = begun - 90000 WHERE user_id = '${a.id}'`);
+  assert.equal((await a.me()).chess, null);
+  assert.equal((await a.send("POST", "/api/chess")).status, 400);
+  assert.notEqual((await (await a.send("PUT", "/api/chess", { name: "slowpoke" })).json()).chess.code, chess.code);
+});
+
+test("the file and deletion cover the community and Chess.com", async () => {
+  const a = await listed("leaver2"), b = await listed("stayer2");
+  s.chess.leaver = { name: "Leaver", id: 7003 };
+  await a.send("PUT", "/api/chess", { name: "leaver" });
+  await a.send("POST", "/api/reports", { name: "stayer2", reason: "pretend" });
+  const file = await (await a.go("/api/me/export")).json();
+  assert.equal(file.chess.name, "Leaver");
+  assert.deepEqual([file.reports[0].name, file.reports[0].reason], ["stayer2", "pretend"]);
+  await a.send("DELETE", "/api/me");
+  assert.equal((await visitor().go("/api/players/leaver2")).status, 404);
+  assert.equal((await b.me()).user.name, "stayer2");
+});
+
+test("players' addresses open the same page, and odd ones don't", async () => {
+  const v = visitor();
+  assert.equal((await v.go("/players/anyone/")).status, 200);
+  assert.match(await (await v.go("/players/anyone/")).text(), /name="robots" content="noindex"/);
+  const bare = await v.go("/players/anyone");
+  assert.deepEqual([bare.status, new URL(bare.headers.get("location")).pathname], [308, "/players/anyone/"]);
+  assert.equal((await v.go("/players/a/b/")).status, 404);
+});

@@ -84,6 +84,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         <button class="btn" type="button" data-keep aria-pressed="false">Save opening</button>
         <button class="btn" type="button" data-claim>I play this</button>
         <p class="soft" data-mine-note aria-live="polite" hidden></p>
+        <p class="who-plays"><a href={url(`/community/?opening=${f.slug}`)} data-who-plays>See who plays this</a></p>
       </div>
 
       <div class="pick">

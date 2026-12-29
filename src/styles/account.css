@@ -71,7 +71,7 @@
 .slot-name a { text-decoration: none; }
 .slot-name a:hover { text-decoration: underline; }
 .slot .link + .link { margin-left: var(--space-4); }
-.ask label:not(.box label) { display: block; margin-block: var(--space-4) var(--space-1); font: 700 var(--text-m)/1.2 var(--font-display); }
+.ask label:not(.box label, .tick) { display: block; margin-block: var(--space-4) var(--space-1); font: 700 var(--text-m)/1.2 var(--font-display); }
 .ask select { width: 100%; min-height: var(--control); padding: 0 var(--space-3); background: var(--paper); color: inherit; border: 2px solid var(--ink); border-radius: var(--radius-control); font: 600 1rem/1.2 var(--font-display); }
 /* Each part is ruled off across the full column, with its content level with its heading. */
 .part { padding-top: 0; }
@@ -111,12 +111,42 @@
 }
 @media (min-width: 700px) { .keeps > div { grid-template-columns: 14rem minmax(0, 1fr); } }
 @media (min-width: 1000px) { .jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* Four links and the mark have to share a phone's width. */
-@media (max-width: 420px) {
-  .site-head .wrap { gap: var(--space-3); }
-  .site-head nav a { padding-inline: var(--space-2); min-width: var(--control); justify-content: center; }
+/* Five links and the mark have to share a phone's width. */
+@media (max-width: 459px) {
+  .site-head .wrap { gap: var(--space-2); }
+  .site-head nav ul { gap: var(--space-1); }
+  .site-head nav a { padding-inline: var(--space-1); font-size: var(--text-s); justify-content: center; }
 }
 @media (max-width: 359px) {
-  .site-head .wrap { gap: var(--space-2); }
-  .site-head nav a { padding-inline: var(--space-1); font-size: var(--text-s); }
+  .site-head nav ul { gap: 0; }
+  .site-head nav a { font-size: var(--text-xs); }
 }
+
+/* ---- the community part of the Me page, and Chess.com ---- */
+.tick { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control); cursor: pointer; }
+.account .tick, .ask .why .tick { margin: 0; font: 700 var(--text-m)/1.3 var(--font-display); }
+.tick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--red); cursor: inherit; }
+.tick:has(:disabled) { color: var(--ink-soft); cursor: default; }
+.why { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.account .small:empty, .account [data-listed-note]:empty { display: none; }
+.linked { display: flex; align-items: center; gap: var(--space-4); padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
+.linked .way { margin: 0; max-width: none; }
+.account [data-chess] { margin-top: var(--space-2); }
+.account [data-chess] .enter { max-width: 420px; margin-top: var(--space-4); }
+.account [data-chess] .enter .box label { font-size: var(--text-m); }
+.todo { margin-top: var(--space-2); padding-left: var(--space-4); list-style: decimal; }
+.todo li { padding-block: var(--space-1); }
+.todo .link { min-height: 0; }
+@media (pointer: coarse) { .todo .link { min-height: var(--control); } }
+.todo .link { margin-left: var(--space-2); }
+.code { padding: var(--space-1) var(--space-2); background: var(--red-wash); font: 700 var(--text-m)/1.2 var(--font-display); border-radius: var(--radius-control); user-select: all; }
+.job .said { margin-block: var(--space-2) var(--space-3); font: 600 var(--text-m)/1.4 var(--font-display); }
+.tallies li { padding-bottom: var(--space-2); border-top: 1px solid var(--line); }
+.tallies a, .who-plays a { display: inline-flex; align-items: center; min-height: var(--control); }
+.tallies a { font: 700 var(--text-m)/1.3 var(--font-display); }
+.tallies .small { display: block; margin: 0; }
+.job h3 + .slot, .job h3 + .tallies { margin-top: var(--space-3); }
+.mine .who-plays { flex-basis: 100%; }
+/* The header has room for a shorter word on phones. */
+.site-head .short { display: none; }
+@media (max-width: 639px) { .site-head .long { display: none; } .site-head .short { display: inline; } }

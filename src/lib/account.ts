@@ -6,10 +6,13 @@ export type Job = "white" | "e4" | "d4";
 export interface Playing { job: Job; rank: 1 | 2; slug: string; opening: string }
 export interface SavedOpening { slug: string; moves: string; created: number; opening: string }
 export interface PracticeLine { slug: string; side: Side; moves: string; name: string; box: number; due: number; misses: number; at: number }
+/** A Chess.com account: linked, or waiting for its code to show up. */
+export interface Linked { name: string; linked: boolean; code: string | null; rating: number | null; pace: string | null; checked: number | null }
 export interface Account {
   /** Which ways in are switched on besides email and password. */
   google: boolean; resets: boolean;
-  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean; /** Signed in here within the last few minutes. */ fresh: boolean } | null;
+  user: { id: string; name: string | null; listed: boolean; created: number; email: string | null; google: boolean; /** The username was reported, so nobody else sees it. */ barred: boolean; /** Signed in here within the last few minutes. */ fresh: boolean } | null;
+  chess: Linked | null;
   playing: Playing[]; saved: SavedOpening[]; practice: PracticeLine[];
 }
 

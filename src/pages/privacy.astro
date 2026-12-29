@@ -12,13 +12,17 @@ import "../styles/pages.css";
     <ul>
       <li>Your email address and a scrambled form of your password, if you sign up with those. The scrambling happens in your browser, so your real password never reaches us. We use the address only to sign you in and to send a new-password link when someone asks for one. No newsletters.</li>
       <li>If you use Google instead, the account number Google gives us. We don't ask Google for your email address or your real name.</li>
-      <li>A username, if you choose one.</li>
+      <li>A username, if you choose one, and whether you've asked to be shown in the community.</li>
+      <li>If you link a Chess.com account: its username, player number and rating, which anyone can already see there. We never ask for your Chess.com password. Your Me page reads your recent games straight from Chess.com into your browser, so the games themselves never reach us, but Chess.com can see that your browser asked.</li>
+      <li>If you report a username: which one, why, and for 30 days, a scrambled note of the network you sent it from, so one person can't report a name many times over. We never tell anyone who sent a report.</li>
       <li>The openings you say you play, the ones you save, and your practice results. Your browser keeps a copy of the practice until you sign out.</li>
       <li>Two cookies that keep you signed in for up to 180 days, and one that lasts 10 minutes while you're signing in. There are no advertising or tracking cookies.</li>
     </ul>
     <h2>Who can see it</h2>
-    <p>Only you. There are no public profiles yet, and your email address won't be shown on one. The site and its database run on Cloudflare, which handles every request, including your IP address, to deliver the pages and slow down abuse. It also sends the new-password emails.</p>
+    <p>Only you, unless you tick “Show me in the community” on your Me page. Then anyone can see your username, the month you joined, the openings you play and save, and your Chess.com name and rating if you've linked them. Your email address and your practice are never shown. Untick it and your page is gone straight away. We ask search engines not to list players' pages.</p>
+    <p>Being listed is for players aged 13 and over.</p>
+    <p>The site and its database run on Cloudflare, which handles every request, including your IP address, to deliver the pages and slow down abuse. It also sends the new-password emails.</p>
     <h2>Taking it with you, or deleting it</h2>
-    <p>Your <a href={url("/me/")}>Me page</a> has a button to download everything as a file and one to delete your account. Deleting removes it from our database straight away. Cloudflare's own backups of the database last up to 30 days. If we've emailed you a new-password link, a scrambled note of your address and of the network that asked stays for a day or so, so the site can't be used to flood anyone's inbox.</p>
+    <p>Your <a href={url("/me/")}>Me page</a> has a button to download everything as a file and one to delete your account. Deleting removes it from our database straight away, along with any reports about you. The one thing that can stay is a username that was hidden after reports: we keep the name itself, with nothing about whose it was, so nobody else can take it. Cloudflare's own backups of the database last up to 30 days. If we've emailed you a new-password link, a scrambled note of your address and of the network that asked stays for a day or so, so the site can't be used to flood anyone's inbox.</p>
   </section>
 </Base>

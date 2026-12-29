@@ -1,6 +1,6 @@
 # Plan: accounts, your openings and the community
 
-Status: stage 1 is live with Lichess sign-in. The owner has asked for ordinary accounts just for this website instead: email and password, or Google. The owner approved the new sign-in section below, with Cloudflare sending the reset emails, on 29 December 2026.
+Status: stage 1 is live, with accounts just for this website (email and password, or Google). On 29 December 2026 the owner asked for the rest to be built and published without further approvals.
 
 ## Goal
 A player signs in, keeps the openings they've saved, says which ones they're playing now, and finds other players by name or by opening. Everything that works today keeps working without an account.
@@ -38,7 +38,7 @@ The first time a reset link is used, the email is proved to belong to that perso
 | Path | What it does |
 |---|---|
 | `/me/` | **Playing now:** a primary and a secondary opening for each job: as White, against 1.e4, against 1.d4. **Saved:** everything bookmarked. **Practice:** today's Learn list, on every device. |
-| `/community/` | Search by username or by opening; filter by side and rating. Shows people who chose to be listed. |
+| `/community/` | One box searches usernames, Chess.com names and openings; a second filter picks a Chess.com rating range. Shows people who chose to be listed, and marks the openings you share. (A filter by side was dropped: naming the opening already says which side.) |
 | `/players/<name>/` | One player's playing-now openings, saved openings and, if linked, Chess.com name and rating. |
 | Every opening page | **Save** and **I play this** (primary or secondary), and how many listed players play it. |
 
@@ -47,13 +47,16 @@ Once Chess.com is linked, `/me/` can also show what the player's recent games re
 ## Privacy and safety
 - New profiles are **private**. Being listed in the community is a switch the player turns on.
 - Public profiles show a chosen username, openings and, if the player links one, a chess account. Never an email address or real name.
-- No messages or comments in this version, so there's nothing to moderate except usernames: reserved names, a block list and a report button.
+- No messages or comments in this version, so there's nothing to moderate except usernames: reserved names, a block list and a report button. A name reported from five networks within 30 days, by accounts more than a day old, is hidden until its owner picks another. The README says how the owner can look at reports, hide a name or give one back.
+- Being listed is for players aged 13 and over. That age is our default; the owner can change it.
+- Players' pages ask search engines not to list them.
 - Download my data and Delete my account are on `/me/` from day one.
 - A short privacy page is needed before launch; the owner should review it and supply a contact address.
 
 ## How it's built
 - The site stays static. One Cloudflare Worker adds `/api/*`, backed by a D1 database called `still-in-book`.
-- Tables: `users`, `identities` (Google id), `passwords` (email, salt, scrambled password), `resets` (hashed, one hour), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`, `reports`.
+- Tables: `chess` (linked account and rating), `reports`, `barred` (hidden usernames), `users`, `identities` (Google id), `passwords` (email, salt, scrambled password), `resets` (hashed, one hour), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`.
+- Recent Chess.com games are read by the player's own browser, not by our server: a month of games can be several megabytes, and the games are none of our business.
 - Sessions use a secure, HTTP-only cookie. Every write checks the session and the request's origin, and is rate limited.
 - Signing in for the first time offers to bring over the practice lines already in the browser.
 
@@ -62,13 +65,12 @@ Once Chess.com is linked, `/me/` can also show what the player's recent games re
 2. Community search, public profiles, report button.
 3. Chess.com linking and "what you've been playing" from recent games.
 
-Each stage is tested and shown to the owner before the next.
+Each stage is tested and reviewed before it's published.
 
 ## Risks / open questions
 - **Database slot:** the Cloudflare account has 9 databases. The free plan allows 10, so on that plan this takes the last one.
 - **Deploying:** file uploads to Cloudflare fail from the cloud session, so stage 1 is either packed as it is now or deployed from the owner's computer.
 - **The brief says no accounts.** On approval, `docs/brief.md`, `docs/copy.md` and the "No account needed" lines change to "No account needed to learn".
-- **Children play chess.** Private by default and no messaging keep this simple, but the owner should decide on a minimum age.
 - **Moving to a custom domain** means updating the Google sign-in client.
 
 ## Done when

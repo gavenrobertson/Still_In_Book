@@ -1,13 +1,15 @@
 // The account API. Pages are static files; only /api/* reaches this code.
 import openings from "../src/data/generated/slugs.json";
 import { backTo, begin, finish, forgetCookies, googleReady, noteWho, signOut, unlink, userFor } from "./auth";
+import { checkChess, chessRow, chessView, claimChess, dropChess } from "./chess";
+import { community, isBarred, player, report, setListed } from "./community";
+import { wrongName } from "./names";
 import { addGoogle, change, enter, forgot, join, removePassword, reset, resetsReady, type Entry } from "./password";
 import { json, Problem, visitorKey, type Env, type User } from "./env";
 
 const BOOK = openings as unknown as Record<string, [side: "w" | "b", name: string]>;
 /** Adds the opening's name, and drops any that have since left the book. */
 const named = <T extends { slug: string }>(rows: unknown[]) => (rows as T[]).filter((r) => Object.hasOwn(BOOK, r.slug)).map((r) => ({ ...r, opening: BOOK[r.slug][1] }));
-const RESERVED = /^(admin|administrator|mod|moderator|official|support|help|staff|system|root|owner|stillinbook|still-in-book|chesscom|chess-com|lichess|me|you|anonymous|deleted)$/i;
 const MOVE = "(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?";
 const LINE = new RegExp(`^${MOVE}(?:_${MOVE}){0,59}$`);
 const LIMITS = { saved: 500, practice: 1000 };
@@ -28,27 +30,31 @@ async function body<T>(req: Request, max = 20_000): Promise<Partial<T>> {
 
 async function rows(user: User, env: Env) {
   const q = (sql: string) => env.DB.prepare(sql).bind(user.id);
-  const [google, password, playing, saved, practice] = await env.DB.batch([
+  const [google, password, playing, saved, practice, chess, reports] = await env.DB.batch([
     q("SELECT provider, subject FROM identities WHERE user_id = ?"),
     q("SELECT email FROM passwords WHERE user_id = ?"),
     q("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job, rank"),
     q("SELECT slug, moves, created FROM saved WHERE user_id = ? ORDER BY created DESC"),
     q("SELECT slug, side, moves, name, box, due, misses, at FROM practice WHERE user_id = ? ORDER BY due"),
+    chessRow(env, user.id),
+    q("SELECT name, reason, created FROM reports WHERE user_id = ?"),
   ]);
-  return { user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created }, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results };
+  return { user: { id: user.id, name: user.name, listed: !!user.listed, created: user.created }, email: (password.results as { email: string }[])[0]?.email ?? null, google: (google.results as { subject: string }[])[0]?.subject ?? null, playing: playing.results, saved: saved.results, practice: practice.results, chess: (chess.results as Parameters<typeof chessView>[0][])[0] ?? null, reports: reports.results };
 }
 async function everything(user: User, env: Env) {
   const all = await rows(user, env);
   return {
-    user: { ...all.user, email: all.email, google: !!all.google, fresh: user.age < 600 },
+    user: { ...all.user, email: all.email, google: !!all.google, fresh: user.age < 600, barred: !!user.name && (await isBarred(env, user.name)) },
+    chess: chessView(all.chess),
     playing: named(all.playing), saved: named(all.saved), practice: all.practice,
   };
 }
 
 async function setName(req: Request, env: Env, user: User) {
   const { name } = await body<{ name: string }>(req);
-  need(typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/.test(name), "Use 3 to 20 letters, numbers, - or _, starting with a letter or number.");
-  need(!RESERVED.test(name!), "That name is kept back. Try another.");
+  const wrong = wrongName(name);
+  need(!wrong, wrong);
+  need(!(await isBarred(env, name!)), "Other players would see that name. Try another.");
   try { await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, user.id).run(); }
   catch (e) { if (/UNIQUE/i.test((e as Error).message)) throw new Problem(409, "Someone already has that name. Try another."); throw e; }
   return { name };
@@ -151,6 +157,11 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (!(await visitor()).success) throw new Problem(429, "Lots of people are signing in from your network. Wait a minute, then try again.");
     return door(req, env, await body<Entry>(req, 2000));
   }
+  const profile = path.match(/^\/api\/players\/([A-Za-z0-9_-]{3,20})$/);
+  if (req.method === "GET" && (profile || path === "/api/community")) {
+    if (!(await env.LOOKS.limit({ key: visitorKey(req) })).success) throw new Problem(429, "That's a lot of searches. Wait a minute, then try again.");
+    return profile ? player(profile[1], env, BOOK) : community(url, env, BOOK);
+  }
   const user = await userFor(req, env);
   if (at === "GET /api/me") return json({ google: googleReady(env), resets: resetsReady(env), ...(user ? await everything(user, env) : { user: null }) }, 200, noteWho(req, user?.id ?? ""));
   // Signing out when already signed out just finishes the job.
@@ -167,6 +178,11 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
   if (!success) throw new Problem(429, "That's a lot of changes at once. Wait a minute, then try again.");
   switch (at) {
     case "PUT /api/me/name": return json(await setName(req, env, user));
+    case "PUT /api/me/listed": return setListed(env, user, (await body<{ on: boolean }>(req)).on);
+    case "POST /api/reports": return report(req, env, user, await body(req, 2000));
+    case "PUT /api/chess": return claimChess(req, env, user, (await body<{ name: string }>(req, 2000)).name);
+    case "POST /api/chess": return checkChess(req, env, user);
+    case "DELETE /api/chess": return dropChess(env, user);
     case "PUT /api/playing": return json(await setPlaying(req, env, user));
     case "PUT /api/saved": return json(await setSaved(req, env, user));
     case "PUT /api/practice": return json(await putPractice(req, env, user));
@@ -185,7 +201,11 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
 
 export default {
   async fetch(req, env, ctx) {
-    if (!new URL(req.url).pathname.startsWith("/api/")) return env.ASSETS!.fetch(req);
+    const url = new URL(req.url);
+    // Every player's page is the same file, which reads the name from the address.
+    if (/^\/players\/[A-Za-z0-9_-]{3,20}\/$/.test(url.pathname)) return env.ASSETS!.fetch(new Request(new URL("/players/", url), req));
+    if (/^\/players\/[A-Za-z0-9_-]{3,20}$/.test(url.pathname)) return Response.redirect(`${url.origin}${url.pathname}/`, 308);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS!.fetch(req);
     try { return await route(req, env, ctx); }
     catch (e) {
       if (e instanceof Problem) return e.status === 401 ? forgetCookies(json({ error: e.message }, 401)) : json({ error: e.message }, e.status);

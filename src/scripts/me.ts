@@ -1,15 +1,13 @@
-import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedOutHere, type Account, type Job, type Playing } from "../lib/account";
-import { drawDiagram } from "../lib/draw";
+import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
+import { recentGames, type Recent } from "../lib/games";
 import { offer } from "../lib/offer";
 import { keyFor } from "../lib/password";
 import { addGoogle, box, checkEmail, checkNew, checkThere, form, googleLink, resetForm, signInForm } from "../lib/signin";
 import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
-import { moveText, movesParam, url } from "../lib/text";
-import type { Side } from "../lib/types";
+import { button, el, jobColumns, jobText, openingPage, playerPage, ratingText, savedLink, type Opening } from "../lib/players";
+import { url } from "../lib/text";
 
-interface Opening { slug: string; name: string; side: Side; jobs: Job[]; common: "main" | "side" | "rare"; main: string[] }
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const PROBLEMS: Record<string, string> = {
   expired: "That sign-in took too long or was started in another tab. Try again.",
   cancelled: "You didn't finish signing in. Nothing was changed.",
@@ -21,7 +19,6 @@ const PROBLEMS: Record<string, string> = {
 };
 let account: Account, openings: Opening[] = [];
 const find = (slug: string) => openings.find((o) => o.slug === slug);
-const page = (slug: string, moves: string[] = [], learn?: Side) => url(`/openings/${slug}/`) + (moves.length || learn ? `?${[moves.length && `m=${movesParam(moves)}`, learn && `learn=${learn}`].filter(Boolean).join("&")}` : "");
 const problem = (text: string) => { $("problem").textContent = text; $("problem").hidden = !text; if (text) $("problem").scrollIntoView({ block: "center" }); };
 const attempt = async (work: () => Promise<void>) => { problem(""); try { await work(); } catch (e) { problem((e as Error).message); } };
 
@@ -40,7 +37,7 @@ function choose(job: Job, rank: 1 | 2, now?: Playing) {
   save.type = out.type = "button";
   bad.setAttribute("role", "alert");
   buttons.append(save, ...(now ? [out] : []));
-  const d = dialog(`${RANKS[rank]}, ${JOBS[job].replace(/^A/, "a")}`, para(JOB_HELP[job]), label, select, bad, buttons);
+  const d = dialog(`${RANKS[rank]}, ${jobText(job)}`, para(JOB_HELP[job]), label, select, bad, buttons);
   d.addEventListener("close", () => document.querySelector<HTMLElement>(`[data-slot="${job}${rank}"] button`)?.focus({ preventScroll: true }));
   const put = async (slug: string | null) => {
     save.disabled = out.disabled = true;
@@ -50,42 +47,7 @@ function choose(job: Job, rank: 1 | 2, now?: Playing) {
   save.addEventListener("click", () => { if (select.value) put(select.value); else { bad.textContent = "Choose an opening first."; select.focus(); } });
   out.addEventListener("click", () => put(null));
 }
-function jobs() {
-  $("jobs").replaceChildren(...(Object.keys(JOBS) as Job[]).map((job) => {
-    const col = el("section", "job");
-    col.append(el("h3", "", JOBS[job]), para(JOB_HELP[job], "soft"));
-    for (const rank of [1, 2] as const) {
-      const now = account.playing.find((p) => p.job === job && p.rank === rank), o = now && find(now.slug);
-      const slot = el("div", `slot rank${rank}`), words = el("div");
-      slot.dataset.slot = job + rank;
-      if (o) {
-        const pic = el("a", "pic");
-        pic.href = page(o.slug);
-        pic.tabIndex = -1;
-        pic.setAttribute("aria-hidden", "true");
-        pic.append(drawDiagram(o.main, o.side === "b"));
-        slot.append(pic);
-      } else slot.append(drawDiagram([], job !== "white"));
-      words.append(el("p", "rank", RANKS[rank]));
-      if (o) {
-        const name = el("p", "slot-name"), a = el("a", "", o.name), learn = el("a", "link", "Learn it");
-        a.href = page(o.slug);
-        learn.href = page(o.slug, [], o.side);
-        learn.setAttribute("aria-label", `Learn the ${o.name}`);
-        name.append(a);
-        words.append(name, learn);
-      }
-      const change = el("button", "link", now ? "Change" : "Choose one");
-      change.type = "button";
-      change.setAttribute("aria-label", `${now ? "Change" : "Choose"} your ${RANKS[rank].toLowerCase()} opening ${JOBS[job].replace(/^A/, "a")}`);
-      change.addEventListener("click", () => choose(job, rank, now));
-      words.append(change);
-      slot.append(words);
-      col.append(slot);
-    }
-    return col;
-  }));
-}
+function jobs() { $("jobs").replaceChildren(...jobColumns(account.playing, find, choose)); }
 
 // ---- saved
 let lineNames: Map<string, string> | null = null, every = false;
@@ -106,12 +68,7 @@ async function saved() {
     return $("saved").replaceChildren(li);
   }
   $("saved").replaceChildren(...(every ? list : list.slice(0, FIRST)).map((s) => {
-    const o = find(s.slug), moves = s.moves ? s.moves.split("_") : o?.main ?? [];
-    const li = el("li"), a = el("a"), rm = el("button", "link", "Remove"), name = (s.moves && lineNames?.get(s.moves)) || s.opening;
-    a.href = page(s.slug, s.moves ? moves : []);
-    a.dataset.peek = moves.join("_");
-    a.dataset.peekSide = o?.side ?? "w";
-    a.append(el("span", "who", name), el("span", "san", moveText(moves)));
+    const li = el("li"), { a, name } = savedLink(s, find(s.slug), lineNames), rm = el("button", "link", "Remove");
     rm.type = "button";
     rm.setAttribute("aria-label", `Remove ${name}`);
     rm.addEventListener("click", () => attempt(async () => {
@@ -184,6 +141,125 @@ function password() {
   d.addEventListener("close", () => $("logins").querySelector("button")?.focus({ preventScroll: true }));
 }
 
+// ---- the community
+function community() {
+  const { user } = account, tick = $<HTMLInputElement>("listed"), view = $<HTMLAnchorElement>("view");
+  tick.checked = user!.listed;
+  tick.disabled = !user!.name;
+  $("listed-note").textContent = !user!.name ? "Choose a username first." : user!.barred ? "Other players reported this username, so you're hidden for now. Choose another to come back." : "";
+  $("listed-note").classList.toggle("bad", user!.barred);
+  view.hidden = !user!.name || !user!.listed || user!.barred;
+  if (user!.name) view.href = playerPage(user!.name);
+}
+$("listed").addEventListener("change", async () => {
+  const tick = $<HTMLInputElement>("listed"), on = tick.checked, note = $("listed-note");
+  tick.disabled = true;
+  try { account.user!.listed = (await api<{ listed: boolean }>("PUT", "/me/listed", { on })).listed; community(); note.textContent = on ? "You're in the community now." : "You're private again. Nobody else can see your page."; }
+  catch (e) { community(); note.textContent = (e as Error).message; note.classList.add("bad"); }
+  tick.disabled = false;
+  tick.focus();
+});
+
+// ---- Chess.com
+const PUBLIC = "If you're in the community, everyone can see your Chess.com name and rating.";
+let looking = 0, tries = 0;
+/** One place shows the username box, the code to put on Chess.com, or the linked account. */
+function chess(focus = false) {
+  const spot = $("chess"), c = account.chess;
+  clearTimeout(looking);
+  if (c?.linked) {
+    const words = el("p", "way"), a = el("a", "", c.name), row = el("div", "linked"), off = button("Unlink", "link", () => attempt(async () => { await api("DELETE", "/chess"); account.chess = null; chess(true); games(); }));
+    a.href = `https://www.chess.com/member/${c.name}`;
+    a.rel = "noopener noreferrer";
+    words.append(a, el("span", "soft small", ratingText(c) || "No rating yet"));
+    off.setAttribute("aria-label", `Unlink ${c.name}`);
+    row.append(words, off);
+    spot.replaceChildren(row, para(PUBLIC, "soft small"));
+    if (focus) { spot.tabIndex = -1; spot.focus(); }
+    return;
+  }
+  if (c) {
+    const code = el("code", "code", c.code!), said = para("", "soft small"), steps = el("ol", "todo"), row = el("p", "actions");
+    said.setAttribute("role", "status");
+    const settings = el("a", "", "your Chess.com profile settings");
+    settings.href = "https://www.chess.com/settings";
+    settings.target = "_blank";
+    settings.rel = "noopener noreferrer";
+    const one = el("li"), two = el("li"), copy = button("Copy", "link", async () => { try { await navigator.clipboard.writeText(c.code!); copy.textContent = "Copied"; } catch { getSelection()?.selectAllChildren(code); } });
+    copy.setAttribute("aria-label", "Copy the code");
+    one.append("Copy this code: ", code, " ", copy);
+    two.append("Open ", settings, ", paste it into Location, and save.");
+    steps.append(one, two, el("li", "", "Come back and press Check. Once it's linked you can take the code out."));
+    const look = async (asked: boolean) => {
+      check.disabled = true;
+      if (asked) { tries = 0; said.textContent = "Looking..."; }
+      try {
+        account.chess = (await api<{ chess: Linked | null }>("POST", "/chess")).chess;
+        if (account.chess?.linked) { chess(true); return games(); }
+        said.textContent = "It isn't there yet. Chess.com can take up to half an hour to show a change. We'll keep looking while this page is open.";
+      } catch (e) { said.textContent = (e as Error).message; }
+      check.disabled = false;
+      again();
+    };
+    const again = () => { clearTimeout(looking); if (tries++ < 40) looking = window.setTimeout(() => (document.hidden ? again() : look(false)), 60_000); };
+    const check = button("Check", "btn", () => look(true));
+    row.append(check, button("Use a different account", "link", () => attempt(async () => { await api("DELETE", "/chess"); account.chess = null; chess(true); })));
+    spot.replaceChildren(para(`To show that ${c.name} is yours:`), steps, row, said);
+    if (focus) copy.focus();
+    if (account.chess === c) again();
+    return;
+  }
+  const name = box("chess-name", "Chess.com username", { autocomplete: "off", autocapitalize: "none", spellcheck: false, maxLength: 25 });
+  const f = form([name.wrap], button("Link it", "btn", () => {}), async () => {
+    account.chess = (await api<{ chess: Linked | null }>("PUT", "/chess", { name: checkThere(name.input, "Enter your Chess.com username.").trim() })).chess;
+    chess(true);
+  }, () => name.input);
+  f.querySelector<HTMLButtonElement>(".btn")!.type = "submit";
+  spot.replaceChildren(para("See which openings your recent games really reached. We'll never ask for your Chess.com password.", "soft small"), para(PUBLIC, "soft small"), f);
+  if (focus) name.input.focus();
+}
+
+const record = (t: { games: number; won: number; drawn: number; lost: number }) => `${t.games} ${t.games === 1 ? "game" : "games"}: won ${t.won}, drew ${t.drawn}, lost ${t.lost}`;
+async function games() {
+  const root = $("games"), c = account.chess;
+  root.hidden = !c?.linked;
+  if (!c?.linked) return;
+  const note = $("games-note"), spot = $("games-list");
+  note.textContent = "Reading your recent games from Chess.com...";
+  spot.replaceChildren();
+  let seen: Recent;
+  try { seen = await recentGames(c.name); }
+  catch { note.textContent = "Chess.com isn't answering right now."; return spot.replaceChildren(button("Try again", "btn", games)); }
+  if (account.chess?.name !== c.name) return;
+  if (!seen.total) { note.textContent = "No games on Chess.com in the last few months you played."; return; }
+  note.textContent = `Your last ${seen.total} ${seen.total === 1 ? "game" : "games"} as ${c.name}, by the opening each one reached. Your opponent has a say in that too.`;
+  const draw = () => spot.replaceChildren(...(Object.keys(JOBS) as Job[]).map((job) => {
+    const col = el("section", "job"), list = el("ul", "tallies"), { games: n, openings: all } = seen[job], first = account.playing.find((p) => p.job === job && p.rank === 1);
+    col.append(el("h3", "", JOBS[job]));
+    if (!n) { col.append(para("No games.", "soft")); return col; }
+    if (first) {
+      const hit = all.find((t) => t.slug === first.slug)?.games ?? 0;
+      col.append(para(`You chose the ${first.opening.replace(/^The /, "")}. It came up in ${hit} of your ${n === 1 ? "one game" : `${n} games`}.`, "said"));
+    }
+    // The other side has a say too, so only openings that are this player's to choose can be made primary.
+    const offer = first ? undefined : all.find((t) => find(t.slug)?.jobs.includes(job));
+    list.append(...all.slice(0, 4).map((t) => {
+      const li = el("li"), a = el("a", "", t.name);
+      a.href = openingPage(t.slug);
+      li.append(a, el("span", "soft small", record(t)));
+      if (t === offer) {
+        const b = button("Make it your primary", "link", () => attempt(async () => { b.disabled = true; try { account.playing = (await api<{ playing: Playing[] }>("PUT", "/playing", { job, rank: 1, slug: t.slug })).playing; jobs(); draw(); greet(); } finally { b.disabled = false; } $("games").querySelector("h2")!.focus({ preventScroll: true }); }));
+        b.setAttribute("aria-label", `Make the ${t.name} your primary opening ${jobText(job)}`);
+        li.append(b);
+      }
+      return li;
+    }));
+    col.append(list);
+    return col;
+  }));
+  draw();
+}
+
 const greet = () => { $("lead").textContent = `${account.user!.name ? `Signed in as ${account.user!.name}. ` : ""}${account.playing.length ? "What you play, what's due, and what you've saved." : "Start with one opening for White. You can change it whenever you like."}`; };
 
 async function start() {
@@ -214,13 +290,17 @@ async function start() {
     return tell();
   }
   try { openings = await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
-  who(); jobs(); practice();
+  who(); jobs(); practice(); community(); chess();
   $("in").hidden = false;
   tell();
   await saved();
   await sync().catch((e) => problem(e.message));
   practice();
   offer($("offer"), () => { practice(); onward(); });
+  games();
+  // Once a day is enough for a rating.
+  const c = account.chess;
+  if (c?.linked && (c.checked ?? 0) < Date.now() / 1000 - 86_400) api<{ chess: Linked | null }>("POST", "/chess").then((r) => { account.chess = r.chess; chess(); }, () => {});
 }
 
 $("name-form").addEventListener("submit", async (e) => {
@@ -229,8 +309,10 @@ $("name-form").addEventListener("submit", async (e) => {
   help.classList.remove("bad");
   try {
     account.user!.name = (await api<{ name: string }>("PUT", "/me/name", { name: input.value.trim() })).name;
+    account.user!.barred = false;
     help.textContent = "Saved.";
     greet();
+    community();
   } catch (err) { help.textContent = (err as Error).message; help.classList.add("bad"); input.focus(); }
 });
 /** The offer's buttons go away when used, so focus moves on to Practice. */

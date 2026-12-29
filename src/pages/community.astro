@@ -1,0 +1,41 @@
+---
+import Base from "../layouts/Base.astro";
+import { url } from "../lib/text";
+import "../styles/library.css";
+import "../styles/community.css";
+---
+<Base title="Find other players | Still in Book" description="Search for players by username or opening, and see what they play as White and as Black." current="community">
+  <section class="on-red lib-head">
+    <div class="wrap">
+      <div>
+        <h1>Who else plays it?</h1>
+        <p class="lead">Search the community for a friend, or for people who play the same openings as you.</p>
+      </div>
+      <form class="search" role="search" data-search>
+        <label class="vh" for="search">Search by username or opening</label>
+        <input id="search" type="search" placeholder="Username or opening" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" data-q />
+        <p>Try <button type="button" class="link" data-try="caro-kann">caro-kann</button> or <button type="button" class="link" data-try="london">london</button></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="wrap people-page">
+    <div class="bar">
+      <p class="count" role="status" data-count>Looking for players...</p>
+      <label class="sort"><span>Chess.com rating</span> <select data-rating>
+        <option value="">Any rating</option>
+        <option value="0-799">Under 800</option>
+        <option value="800-1199">800 to 1199</option>
+        <option value="1200-1599">1200 to 1599</option>
+        <option value="1600-">1600 and up</option>
+      </select></label>
+    </div>
+    <p class="chips" data-chips hidden></p>
+    <ul class="people" data-people></ul>
+    <p class="actions" data-foot hidden><button class="btn" type="button" data-more>Show more</button></p>
+    <div class="none" data-none hidden></div>
+    <p class="soft small join" data-join>Only people who choose to be here are shown. <a href={url("/me/#community")}>Add yourself from your Me page</a>.</p>
+    <noscript><p>Turn on JavaScript to search for players.</p></noscript>
+  </section>
+</Base>
+<script>import "../scripts/community";</script>

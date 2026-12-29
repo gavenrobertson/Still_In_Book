@@ -15,7 +15,7 @@ elevate · seamless · unleash · supercharge · journey · empower · boost · 
 |---|---|---|
 | Name | Still in Book | Logo |
 | Named lines, openings, positions | Computed at build into `src/data/generated/stats.json` | lichess-org/chess-openings, CC0 |
-| Accounts | Optional and free. Email and password, or Google. We keep the email and a scrambled password, or the account number Google gives us; a username if chosen, what you play, what you saved, and practice. | `worker/`, `/privacy/` |
+| Accounts | Optional and free. Email and password, or Google. We keep the email and a scrambled password, or the account number Google gives us; a username if chosen, whether you're listed, what you play, what you saved, practice, and a linked Chess.com name and rating. | `worker/`, `/privacy/` |
 | Win rates, user counts | None. Never invent them. | |
 | Contact address | Not supplied | Owner to confirm |
 
@@ -39,6 +39,8 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Sign-in form: "Create account" first, with "Already have an account? Sign in". Wrong details: "That email and password don't match an account here."
 - Account server down: "Accounts aren't available right now. Try again in a minute. Everything else still works."
 - Playing now: Primary is your first choice, secondary is your backup. Slots are As White, Against 1.e4, Against anything else, each with a line saying what that means.
+- Community: the page is called Community (Players on phones, where the menu is tight). Nobody listed: "Nobody's here yet." No match: "Nobody here fits that." The switch is "Show me in the community" and always says what others will see, with nothing left out.
+- Chess.com: "We'll never ask for your Chess.com password." Results are plain counts: "9 games: won 6, drew 0, lost 3".
 - Wrong move in Learn: "Not this one." then what the piece needs to do, then "Show me".
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.
