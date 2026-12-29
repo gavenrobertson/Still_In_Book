@@ -228,7 +228,7 @@ async function games() {
   note.textContent = "Reading your recent games from Chess.com...";
   spot.replaceChildren();
   let seen: Recent;
-  try { seen = await recentGames(c.name); }
+  try { seen = await recentGames(c.name, find); }
   catch { note.textContent = "Chess.com isn't answering right now."; return spot.replaceChildren(button("Try again", "btn", games)); }
   if (account.chess?.name !== c.name) return;
   if (!seen.total) { note.textContent = "No games on Chess.com in the last few months you played."; return; }
