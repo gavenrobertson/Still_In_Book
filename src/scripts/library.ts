@@ -243,6 +243,7 @@ function arrange() {
   const by: Record<string, (a: Item, b: Item) => number> = {
     common: (a, b) => a.order - b.order,
     easy: (a, b) => +a.level[0] - +b.level[0] || a.order - b.order,
+    wins: (a, b) => +b.el.dataset.wins! - +a.el.dataset.wins! || a.order - b.order,
     az: (a, b) => a.name.localeCompare(b.name),
     lines: (a, b) => b.n - a.n,
   };

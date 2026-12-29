@@ -14,9 +14,10 @@ elevate · seamless · unleash · supercharge · journey · empower · boost · 
 | Item | Value | Source / confirmed by |
 |---|---|---|
 | Name | Still in Book | Logo |
+| Win rates, on opening pages and the openings list | Counted by `scripts/count-results.mjs` into `data/results.tsv` | Lichess open database, CC0, rated blitz, rapid and classical, August to November 2026 |
 | Named lines, openings, positions | Computed at build into `src/data/generated/stats.json` | lichess-org/chess-openings, CC0 |
 | Accounts | Optional and free. Email and password, or Google. We keep the email and a scrambled password, or the account number Google gives us; a username if chosen, whether you're listed, what you play, what you saved, practice, and a linked Chess.com name and rating. | `worker/`, `/privacy/` |
-| Win rates, user counts | None. Never invent them. | |
+| User counts | None. Never invent them, or any other number. | |
 | Contact address | Not supplied | Owner to confirm |
 
 Difficulty, style and how common an opening is are editorial judgements in `src/data/families.mjs`, and the site says so.

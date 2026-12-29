@@ -204,6 +204,7 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
 .on-red .btn:hover, .on-red .btn.primary { background: var(--paper); color: var(--red-deep); border-color: var(--paper); }
 .on-red .btn.primary:hover { background: var(--red-soft); }
 .btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.btn .drawn-tick:not(.seal) { width: 20px; height: 20px; fill: none; stroke-width: 3; }
 .link { display: inline-flex; align-items: center; background: none; border: 0; padding: 0; min-height: var(--control); font: 600 var(--text-m)/1.2 var(--font-display); text-decoration: underline; text-underline-offset: 0.2em; }
 .link:hover { color: var(--red); }
 /* Pressed, and its page is on the way. Then the one you came back from (lib/list.ts). */

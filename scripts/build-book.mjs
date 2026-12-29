@@ -58,6 +58,10 @@ const familyOf = (name) => {
   return famByDataName.get(name.split(/[:,]/)[0].trim());
 };
 
+// ---- who won, from data/results.tsv (scripts/count-results.mjs): [White, drawn, Black] for each name, and for every game counted
+const results = fs.readFileSync(path.join(root, "data/results.tsv"), "utf8").trim().split("\n").slice(1).map((row) => row.split("\t")).map(([name, ...n]) => ({ name, fam: familyOf(name), n: n.map(Number) }));
+const total = (rows) => rows.reduce((t, r) => t.map((x, i) => x + r.n[i]), [0, 0, 0]);
+
 // ---- graph
 const nodes = []; // { key, fen, name, eco, fam, next: Map(san -> id), depth, path }
 const byKey = new Map();
@@ -94,12 +98,16 @@ for (const line of [...lines].sort((a, b) => (a.moves.join(" ") < b.moves.join("
   const at = done.at(-1).id;
   line.moves = done.map((d) => d.san);
   line.end = at;
+  line.ids = done.map((d) => d.id);
   line.fam = familyOf(line.name);
   if (!line.fam) problems.push(`no write-up for "${line.name}"`);
   // Positions can carry two names. Keep the one with the shorter path, which is the usual one.
   const n = nodes[at];
   if (!n.name || line.moves.length < n.nameLen) Object.assign(n, { name: line.name, eco: line.eco, fam: line.fam, nameLen: line.moves.length });
 }
+
+const shortest = new Map();
+for (const l of lines) if (!shortest.has(l.name) || l.moves.length < shortest.get(l.name).moves.length) shortest.set(l.name, l);
 
 // ---- transpositions: any legal move that lands on a position already in the book
 // This is the slow part (about 250,000 positions), so it's cached until the data changes.
@@ -252,6 +260,8 @@ for (const f of editorial) {
     eco: ecos[0] === ecos.at(-1) ? ecos[0] : `${ecos[0]}–${ecos.at(-1)}`,
     vols: [...new Set(ecos.map((e) => e[0]))].join(""),
     count: own.length,
+    // Its own lines, and every opening reached through it: a Slav is a Queen's Gambit too.
+    results: total(results.filter((r) => r.fam === f || shortest.get(r.name)?.ids.includes(startAt))),
     longest: Math.max(...own.map((l) => l.moves.length)),
     into: pack(into), from: pack(from),
     groups: [...groups].map(([name, ids]) => ({ name, ids })).sort((a, b) => (b.name === "Main line") - (a.name === "Main line") || b.ids.length - a.ids.length || a.name.localeCompare(b.name)),
@@ -278,6 +288,7 @@ write(path.join(gen, "families.json"), out);
 write(path.join(gen, "slugs.json"), Object.fromEntries(out.map((f) => [f.slug, [f.side, f.name]])));
 write(path.join(pub, "openings.json"), out.map((f) => ({ slug: f.slug, name: f.name, side: f.side, jobs: f.jobs, common: f.common, main: f.main })));
 write(path.join(gen, "stats.json"), {
+  results: total(results),
   lines: lines.length, families: out.length, positions: nodes.length, transpositions,
   defenses: out.filter((f) => f.side === "b").length,
   openings: out.filter((f) => f.side === "w").length,

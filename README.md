@@ -70,6 +70,7 @@ Run `npm run book` afterwards. It stops with a message if a move is illegal or s
 Difficulty, style and "how often you'll meet it" are judgement calls, not statistics. The site says so.
 
 ## Where things are
+- `data/results.tsv`: who won in real games, by opening name, from the [Lichess open database](https://database.lichess.org) (CC0). `scripts/count-results.mjs` makes it
 - `data/eco/`: the source list of named lines, from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0)
 - `scripts/build-book.mjs`: turns that list into a map of positions, which is how it knows when one opening turns into another
 - `src/lib/board.ts`: the board (drag, tap, keyboard)

@@ -968,6 +968,40 @@ test("the red page is a whole number of squares tall, level with the board", asy
   }));
 });
 
+test("the Line menu opens, moves by keyboard and picks a line", async () => {
+  for (const reducedMotion of ["reduce", "no-preference"]) {
+    const page = await open("/openings/caro-kann-defense/", { reducedMotion }), menu = page.locator("[data-line]");
+    const first = await page.locator(".score li").count();
+    await menu.focus();
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => document.querySelector("[data-line]").matches(":open"));
+    await page.waitForTimeout(400);
+    const [a, b] = await page.evaluate(() => [...document.querySelectorAll("[data-line] optgroup option")].slice(0, 2).map((o) => getComputedStyle(o).backgroundColor));
+    assert.notEqual(a, b, "rows alternate");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !document.querySelector("[data-line]").matches(":open"));
+    assert.match(await menu.evaluate((e) => e.selectedOptions[0].text), /Advance Variation \(3\)/);
+    assert.notEqual(await page.locator(".score li").count(), first);
+    assert.deepEqual(page.errors ?? [], []);
+  }
+});
+
+test("the story's parts start level, and the win rates add up and can be sorted by", async () => {
+  for (const [slug, width] of [["caro-kann-defense", 1440], ["bongcloud-attack", 1440], ["caro-kann-defense", 375]]) {
+    const page = await open(`/openings/${slug}/`, { viewport: { width, height: 900 } });
+    const m = await page.evaluate(() => ({ tops: [...document.querySelectorAll(".tale > *")].slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().top)), widths: [...document.querySelectorAll(".tale > *")].slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().width)), won: [...document.querySelectorAll(".won dd")].map((e) => parseInt(e.textContent)), over: document.documentElement.scrollWidth - innerWidth }));
+    if (width > 1000) assert.ok(new Set(m.tops).size === 1 && Math.max(...m.widths) - Math.min(...m.widths) < 2, JSON.stringify(m));
+    assert.equal(m.won.reduce((x, y) => x + y, 0), 100);
+    assert.ok(m.over <= 0);
+  }
+  const page = await open("/openings/");
+  await page.selectOption("[data-sort]", "wins");
+  const rates = await page.locator(".cards li:not([hidden])").evaluateAll((els) => els.map((e) => +e.dataset.wins));
+  assert.ok(rates[0] > 40 && rates.every((r, i) => !i || r <= rates[i - 1]));
+});
+
 test("an opening's words and board are a balanced pair in the middle, as wide as the menu", async () => {
   await Promise.all([[1200, 800], [1280, 720], [1440, 900], [1860, 1164], [2624, 1304]].map(async ([width, height]) => {
     const page = await open("/openings/london-system/", { viewport: { width, height } });

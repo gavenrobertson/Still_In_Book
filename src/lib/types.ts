@@ -16,6 +16,8 @@ export interface Family {
   jobs: ("white" | "e4" | "d4")[];
   first: string; start: string[]; main: string[]; fen: string;
   eco: string; vols: string; count: number; longest: number;
+  /** Games won by White, drawn, and won by Black (data/results.tsv). */
+  results: number[];
   replies: Reply[]; into: Link[]; from: Link[];
   groups: { name: string; ids: number[] }[];
   lines: Line[];

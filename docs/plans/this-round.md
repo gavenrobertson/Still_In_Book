@@ -21,3 +21,9 @@ Goes live only when every box is ticked.
 - [x] Try replies made easier to follow: one question at a time, side names instead of "you", choices that wait while the board answers, "Start again", and moves right under the board on phones
 - [x] Left side of the opening pages clearly bigger on computers: wider column, larger text and buttons
 - [x] The board and the words balanced as a pair, in the middle, on every wide window
+
+## Then
+- [x] The story behind it: picture and both answers level, in equal columns
+- [x] Real win rates on every opening page and in the openings list, with a sort
+- [x] The Saved tick drawn properly
+- [x] The Line menu: red and white rows, eased open and shut

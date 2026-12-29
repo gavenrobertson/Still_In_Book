@@ -52,3 +52,15 @@ test("tactics quoted in the write-ups work", () => {
   const wins = ["e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 Nc6+", "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5 Nxd5 Bxd8 Bb4+ Qd2 Bxd2+", "d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Bc3 Bb4", "d4 d5 c4 dxc4 e3 b5 a4 c6 axb5 cxb5 Qf3", "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5 Qd4", "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4"];
   for (const w of wins) assert.doesNotThrow(() => play(w.split(" ")), w);
 });
+
+test("win rates come from real games, and every opening's add up", () => {
+  const counted = readFileSync(new URL("../data/results.tsv", import.meta.url), "utf8").trim().split("\n").slice(1).map((r) => r.split("\t").slice(1).map(Number));
+  const sum = (rows) => rows.reduce((t, r) => t.map((x, i) => x + r[i]), [0, 0, 0]), all = (r) => r[0] + r[1] + r[2];
+  assert.deepEqual(stats.results, sum(counted));
+  const placed = all(sum(families.map((f) => f.results)));
+  assert.ok(placed > all(stats.results) * 0.95, `${placed} of ${all(stats.results)} games belong to an opening`);
+  assert.ok(all(stats.results) > 1e6);
+  assert.ok(families.filter((f) => all(f.results) >= 300).length > 90);
+  // Nothing in chess wins this much or this little over thousands of games, so more than this means the count is wrong.
+  for (const f of families.filter((x) => all(x.results) > 5000)) { const w = f.results[0] / all(f.results); assert.ok(w > 0.3 && w < 0.7, `${f.name}: ${w}`); }
+});
