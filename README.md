@@ -26,7 +26,7 @@ Then open http://localhost:4321.
 | `npm run slop` | Scans for the design tells listed in `docs/LOOK.md` |
 
 ## Put it online
-The site runs on Cloudflare at https://still-in-book.gaven-robertson.workers.dev. To publish the current code (run `npx wrangler login` once first):
+The site runs on Cloudflare at https://still-in-book.gaven-robertson.workers.dev. Cloudflare builds and publishes every push to `main`. A push doesn't change the accounts database, so if there are new `migrations/`, or to publish by hand, run this (`npx wrangler login` once first):
 ```bash
 npm run deploy
 ```
