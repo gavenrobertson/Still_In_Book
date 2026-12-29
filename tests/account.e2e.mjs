@@ -416,12 +416,40 @@ test("Save and Remove answer at once, and go back if the account can't be told",
   await page.locator("[data-problem]", { hasText: "couldn't reach" }).waitFor();
   assert.equal(await rows.count(), 2, "it comes back");
   assert.deepEqual(sent, [false], "a double press removes one");
+  assert.match(await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? ""), /^Remove/);
   // Leaving straight after pressing still saves.
   await page.unroute("**/api/saved");
   await rows.first().getByRole("button", { name: /^Remove/ }).click();
   await page.goto(`${s.site}/learn/`);
   await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
   assert.equal(await rows.count(), 1);
+});
+
+test("a Save still on its way never touches the next account to sign in", async () => {
+  const page = await visitor("/");
+  await signIn(page, "first");
+  await page.goto(`${s.site}/openings/italian-game/`, { waitUntil: "networkidle" });
+  const keep = page.locator("[data-keep]"), sent = [];
+  let release;
+  const held = new Promise((go) => { release = go; });
+  await page.route("**/api/saved", async (r) => { sent.push(r.request().postDataJSON().on); if (sent.length === 1) await held; await r.continue(); });
+  await keep.click();
+  await keep.click(); // Changed their mind, but the first is still going.
+  const other = await page.context().newPage();
+  await other.goto(`${s.site}/me/`);
+  await other.getByRole("button", { name: "Sign out" }).click();
+  await fillIn(other, "second");
+  await other.locator("[data-in]:visible").waitFor();
+  await page.waitForFunction((was) => document.cookie.includes("sib-account=") && !document.cookie.includes(was), "never");
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await keep.click();
+  await page.locator("[data-mine-note]", { hasText: "Saved." }).waitFor();
+  release();
+  await page.waitForTimeout(600);
+  assert.deepEqual(sent, [true, true]);
+  assert.equal(await keep.innerText(), "Saved");
+  await other.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  assert.equal(await other.locator("[data-saved] li:not(.none)").count(), 1);
 });
 
 test("the form explains mistakes, and works from the keyboard", async () => {

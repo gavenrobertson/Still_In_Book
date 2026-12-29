@@ -74,6 +74,7 @@ async function saved() {
     rm.setAttribute("aria-label", `Remove ${name}`);
     rm.addEventListener("click", () => attempt(async () => {
       // It goes at once and comes back if the account couldn't be told. The row folds away first, so a second press can't land on the next one's Remove.
+      const at = account.saved.indexOf(s), row = () => $("saved").children[Math.min(at, $("saved").children.length - 1)];
       const told = api("PUT", "/saved", { slug: s.slug, moves: s.moves, on: false }).then(() => null, (e: Error) => e);
       account.saved = account.saved.filter((x) => x !== s);
       li.inert = true;
@@ -82,11 +83,13 @@ async function saved() {
       else li.animate({ height: [`${li.offsetHeight}px`, "0px"], opacity: [1, 0] }, { duration: FOLD, easing: "ease-in-out", fill: "forwards" });
       await new Promise((r) => setTimeout(r, FOLD));
       await saved();
-      ($("saved").querySelector("a") ?? $("saved-note")).focus({ preventScroll: true });
+      row()?.querySelector("a")?.focus(); // The one that took its place.
       const wrong = await told;
       if (!wrong) return;
       account.saved = [...account.saved, s].sort((a, b) => b.created - a.created);
+      const here = document.activeElement === document.body || $("saved").contains(document.activeElement);
       await saved();
+      if (here) row()?.querySelector<HTMLElement>("button[aria-label]")?.focus();
       throw wrong;
     }));
     li.append(a, rm);

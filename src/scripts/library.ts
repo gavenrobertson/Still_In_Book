@@ -111,14 +111,15 @@ const ghosts = new Set<Element>();
 /** Not for typing: a list that moves on every letter is slower to read. */
 function reflow(change: () => void) {
   if (reducedMotion() || view === "lines") return change();
-  const tall = innerHeight, top = (el: HTMLElement) => el.getBoundingClientRect().top;
+  const tall = innerHeight, y = scrollY, top = (el: HTMLElement) => el.getBoundingClientRect().top;
   const was = new Map(items.filter((it) => !it.el.hidden).map((it) => [it.el, it.el.getBoundingClientRect()]));
   moving.forEach((a) => a.cancel());
   moving = [];
   ghosts.forEach((g) => g.remove());
   ghosts.clear();
   change();
-  if (list.hidden) return;
+  // A much shorter list can pull the page up, and then nothing is near where it was.
+  if (list.hidden || Math.abs(scrollY - y) > 1) return;
   const now = items.filter((it) => !it.el.hidden).map((it) => ({ el: it.el, at: it.el.getBoundingClientRect() })).filter(({ at }) => at.bottom > 0 && at.top < tall).sort((a, b) => a.at.top - b.at.top);
   const settle = getComputedStyle(document.documentElement).getPropertyValue("--ease-settle");
   now.forEach(({ el, at }, i) => {
@@ -127,9 +128,9 @@ function reflow(change: () => void) {
     moving.push(el.animate([old ? { transform: `translateY(${by}px)` } : { opacity: 0, transform: "scale(0.9)" }, {}], { duration: 460, delay: i * 22, easing: settle, fill: "backwards" }));
   });
   // What was on screen and doesn't fit any more shrinks away where it stood.
-  const from = top(list);
+  const from = top(list), end = list.getBoundingClientRect().bottom;
   for (const [el, at] of was) {
-    if (!el.hidden || at.bottom <= 0 || at.top >= tall) continue;
+    if (!el.hidden || at.bottom <= 0 || at.top >= Math.min(tall, end)) continue;
     const ghost = el.cloneNode(true) as HTMLElement;
     ghost.hidden = false;
     ghost.inert = true;
@@ -139,6 +140,10 @@ function reflow(change: () => void) {
     list.append(ghost);
     ghost.animate([{}, { opacity: 0, transform: "scale(0.9)" }], { duration: 160, easing: "ease-in", fill: "forwards" }).finished.then(() => { ghost.remove(); ghosts.delete(ghost); }, () => {});
   }
+  // Nothing on its way in or out shows past the end of the list.
+  const mine = moving;
+  list.classList.add("moving");
+  Promise.allSettled(mine.map((a) => a.finished)).then(() => { if (moving === mine) list.classList.remove("moving"); });
 }
 
 // ---- "Did you mean": the closest word the book knows, for names that are hard to spell

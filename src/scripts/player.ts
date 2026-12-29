@@ -8,6 +8,7 @@ const FIRST = 8;
 
 async function start() {
   let p: Player & { since: string; saved: SavedOpening[] };
+  const early = asked ? file<Opening[]>("/data/openings.json").catch(() => []) : [];
   try { p = await api("GET", `/players/${asked}`); }
   catch (e) {
     const gone = /No player/.test((e as Error).message) || !asked;
@@ -16,7 +17,7 @@ async function start() {
     $("missing").hidden = false;
     return;
   }
-  const [openings, rows] = await Promise.all([file<Opening[]>("/data/openings.json").catch(() => []), p.saved.some((s) => s.moves) ? file<[string, string, string][]>("/data/lines.json").catch(() => []) : []]);
+  const [openings, rows] = await Promise.all([early, p.saved.some((s) => s.moves) ? file<[string, string, string][]>("/data/lines.json").catch(() => []) : []]);
   const find = (slug: string) => openings.find((o) => o.slug === slug), names = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   document.title = `${p.name} | Still in Book`;
   $("name").textContent = p.name;

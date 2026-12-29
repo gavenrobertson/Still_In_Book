@@ -324,7 +324,7 @@ test("the island draws in when you scroll, stays, and opens again at the top, wi
     const first = await start(), full = await bar.boundingBox();
     assert.ok(full.y >= 8 && full.x >= 8 && full.x + full.width <= viewport.width - 8, "clear of the edges");
     await page.evaluate(() => scrollTo(0, 700));
-    await page.locator(".site-head.small").waitFor();
+    await page.locator(".site-head.drawn-in").waitFor();
     await settled(page);
     const small = await bar.boundingBox();
     assert.equal(small.y, 8);
@@ -334,12 +334,25 @@ test("the island draws in when you scroll, stays, and opens again at the top, wi
     for (const a of await page.locator(".site-head nav a:visible").all()) assert.ok((await a.boundingBox()).height >= 44);
     assert.equal(await start(), first, "the page below stays where it was");
     await page.evaluate(() => scrollTo(0, 0));
-    await page.waitForFunction(() => !document.querySelector(".site-head").classList.contains("small"));
+    await page.waitForFunction(() => !document.querySelector(".site-head").classList.contains("drawn-in"));
     await settled(page);
     assert.deepEqual(await bar.boundingBox(), full);
     assert.deepEqual(page.errors, []);
     await page.context().close();
   }
+});
+
+test("no page moves when the menu draws in", async () => {
+  const page = await open("/", { reducedMotion: "no-preference" });
+  for (const path of ["/", "/openings/", "/openings/italian-game/", "/explore/", "/learn/", "/community/", "/me/", "/privacy/", "/nope/"]) {
+    await page.goto(SITE + path, { waitUntil: "networkidle" });
+    const at = () => page.evaluate(() => { const m = document.querySelector("main"), h = document.querySelector(".site-head"); return [m.offsetTop, h.offsetHeight, getComputedStyle(h).marginTop].join(); });
+    const first = await at();
+    await page.evaluate(() => scrollTo(0, 200));
+    await page.locator(".site-head.drawn-in").waitFor();
+    assert.equal(await at(), first, path);
+  }
+  await page.context().close();
 });
 
 test("the menu drops in for someone arriving, and holds still between our own pages", async () => {
@@ -425,7 +438,7 @@ test("the menu stays clear of pop-up boards, and leaves the screen to the board 
   const page = await open("/openings/italian-game/", { reducedMotion: "no-preference" });
   const row = page.locator(".rows a[data-peek]").first();
   await row.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 85));
-  await page.locator(".site-head.small").waitFor();
+  await page.locator(".site-head.drawn-in").waitFor();
   await page.waitForTimeout(600);
   await row.hover();
   await page.locator(".peek").first().waitFor();
@@ -676,7 +689,7 @@ test("the footer's pieces only come loose once they've fallen, and resizing does
 test("the small island always fits, whichever way the screen is turned, and shows where the keyboard is", async () => {
   const page = await open("/openings/", { reducedMotion: "no-preference", viewport: { width: 768, height: 1024 } });
   await page.evaluate(() => scrollTo(0, 500));
-  await page.locator(".site-head.small").waitFor();
+  await page.locator(".site-head.drawn-in").waitFor();
   for (const [width, height] of [[1024, 768], [1100, 800], [720, 900], [860, 900], [375, 667], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(650);
@@ -713,6 +726,74 @@ test("cards glide when a filter or the order changes, not while typing, and end 
   await calm.selectOption("[data-sort]", "az");
   assert.equal(await calm.locator("[data-list]").evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
   await calm.context().close();
+  await page.context().close();
+});
+
+test("the words on the home page's red half are never covered", async () => {
+  for (const [width, height] of [[600, 900], [768, 1024], [820, 1180], [900, 900], [1440, 900], [667, 375]]) {
+    const page = await open("/", { viewport: { width, height } });
+    const hidden = () => page.evaluate(() => [...document.querySelectorAll(".opener .head :is(h1, .sub, .name, .variation)")].filter((el) => el.offsetWidth && el.textContent.trim()).filter((el) => {
+      // What's painted over the words: a background that belongs to the other half, reaching up.
+      const r = el.getBoundingClientRect(), right = document.querySelector(".opener > .right"), at = right.getBoundingClientRect(), up = parseFloat(getComputedStyle(right, "::before").top);
+      return at.left < r.right && at.top + up < r.bottom && at.bottom > r.top;
+    }).map((el) => el.textContent));
+    assert.deepEqual(await hidden(), [], `${width}`);
+    await tap(page, "e2", "e4");
+    assert.deepEqual(await hidden(), [], `${width} after a move`);
+    await page.context().close();
+  }
+});
+
+test("the 404 page runs straight into the footer", async () => {
+  for (const [width, height] of [[375, 667], [768, 1024], [1440, 900]]) {
+    const page = await open("/nope/", { viewport: { width, height } });
+    const gap = await page.evaluate(() => document.querySelector(".site-foot").getBoundingClientRect().top - document.querySelector(".lost").getBoundingClientRect().bottom);
+    assert.ok(Math.abs(gap) < 1, `${width}: ${gap}`);
+    await page.context().close();
+  }
+});
+
+test("a filter that leaves a short list doesn't throw cards over the footer", async () => {
+  const page = await open("/openings/", { reducedMotion: "no-preference", viewport: { width: 1440, height: 900 } });
+  await page.evaluate(() => scrollTo(0, 2500));
+  await page.waitForTimeout(100);
+  const stray = await page.evaluate(() => {
+    for (const [n, v] of [["side", "b"], ["kind", "gambit"]]) { const b = document.querySelector(`input[name=${n}][value=${v}]`); b.checked = true; }
+    document.querySelector("[data-form]").dispatchEvent(new Event("change", { bubbles: true }));
+    const list = document.querySelector("[data-list]"), end = list.getBoundingClientRect().bottom;
+    return [...list.querySelectorAll("li:not([hidden])")].filter((el) => el.getBoundingClientRect().bottom > end + 1).length && !getComputedStyle(list).overflowY.includes("clip");
+  });
+  assert.ok(!stray);
+  await page.context().close();
+});
+
+test("the footer's links stay put when the pieces come loose and when one is picked up", async () => {
+  for (const viewport of [{ width: 1280, height: 860 }, { width: 375, height: 667 }]) {
+    const page = await open("/privacy/", { reducedMotion: "no-preference", viewport });
+    const y = () => page.evaluate(() => Math.round(document.querySelector(".site-foot li a").getBoundingClientRect().top + scrollY));
+    const first = await y();
+    await page.locator(".fallen").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.locator(".fallen.loose").waitFor();
+    assert.equal(await y(), first);
+    const q = await page.locator(".drop svg:has([href='#q'])").boundingBox();
+    await page.mouse.move(q.x + q.width / 2, q.y + q.height * 0.7);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Stand them up again" }).waitFor();
+    assert.equal(await y(), first);
+    await page.context().close();
+  }
+});
+
+test("it still keeps trying for the book after several minutes", async () => {
+  const page = await (await browser.newContext()).newPage();
+  let asked = 0;
+  await page.clock.install();
+  await page.route("**/data/graph.json", (r) => { asked++; return r.fulfill({ status: 503, body: "" }); });
+  await page.goto(SITE + "/");
+  await page.getByText("We'll keep trying").waitFor();
+  for (let i = 0; i < 60; i++) { await page.clock.runFor(5000); await page.waitForTimeout(10); }
+  assert.ok(asked >= 8 && asked < 14, `${asked}`);
   await page.context().close();
 });
 

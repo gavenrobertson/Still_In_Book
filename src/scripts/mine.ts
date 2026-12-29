@@ -12,8 +12,8 @@ const places = root.dataset.jobs!.split(" ") as Job[];
 /** The line a message is about, so choosing another line clears it. */
 let about: string | null = null;
 let account: Account | null = null;
-/** Lines whose Save is on its way to the account. */
-const sending = new Set<string>();
+/** Lines whose Save is on its way. A new account starts with none. */
+let sending = new Set<string>();
 
 /** The main line stands for the whole opening. */
 const line = () => (select.selectedIndex === 0 ? "" : select.value);
@@ -48,13 +48,15 @@ async function save(moves = line()) {
   say("");
   draw();
   // Pressed again while the last change is on its way: the loop below sends whichever way it ended up.
-  if (sending.has(moves)) return;
-  sending.add(moves);
+  const busy = sending;
+  if (busy.has(moves)) return;
+  busy.add(moves);
   try {
-    while (told !== on()) { const to = on(); await api("PUT", "/saved", { slug, moves, on: to }); told = to; }
+    // Only ever for the account that pressed it: another tab may have signed in as someone else by now.
+    while (told !== on() && account === mine) { const to = on(); await api("PUT", "/saved", { slug, moves, on: to }); told = to; }
     if (account === mine && about === moves) say(told ? "Saved. It's on your Me page." : "Removed from your saved openings.");
   } catch (e) { turn(told); if (account === mine) { about = moves; say((e as Error).message); } }
-  finally { sending.delete(moves); draw(); }
+  finally { busy.delete(moves); draw(); }
 }
 
 async function choose() {
@@ -132,6 +134,7 @@ if (fresh || signedIn()) {
 }
 onSwitch(async () => {
   account = null;
+  sending = new Set();
   say("");
   draw();
   if (signedIn()) try { account = await me(); adopt(account.practice); draw(); } catch { /* the buttons ask again when pressed */ }

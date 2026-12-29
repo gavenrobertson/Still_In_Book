@@ -20,8 +20,8 @@ Make the first ten seconds memorable, make joining obvious, and give people some
 - Pages must still work with no motion, no JavaScript, and scripts that fail to load.
 
 ## Done when
-- [ ] Screenshots at 375 / 768 / 1440 reviewed, plus the motion mid-way
-- [ ] Browser tests cover the island, the button in both states, the fall, the knight and the loose pieces
-- [ ] Site, account, API and book tests pass, `scripts/slop-scan.sh` clean
-- [ ] Defaults and bans checked by eye
-- [ ] Checked by a fresh reviewer, findings fixed
+- [x] Screenshots at 375 / 768 / 1440 reviewed, plus the motion mid-way
+- [x] Browser tests cover the island, the button in both states, the fall, the knight and the loose pieces
+- [x] Site, account, API and book tests pass, `scripts/slop-scan.sh` clean
+- [x] Defaults and bans checked by eye
+- [x] Checked by a fresh reviewer, findings fixed

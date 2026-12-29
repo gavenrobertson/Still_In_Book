@@ -37,7 +37,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Pop-up board on touch: "See the moves" opens it; "Open this line", "Play again" and "Close" inside.
 - When the book doesn't load: "The opening names didn't load. We'll keep trying. The board still works."
 - Menu: "Sign up" and "Sign in" for visitors ("Join" on phones), "Me" once signed in.
-- Footer, under the pieces: "The pieces are loose. Pick one up." and "Stand them up again".
+- Footer, under the pieces: "The pieces are loose. Pick one up.", then "Stand them up again" in its place.
 - Account buttons: "Save opening" or "Save line", then "Saved". "I play this", then "You play this". The page is called Me.
 - Sign-in promise: "Your email is only for signing in. Other players never see it." With Google switched on, add: "Google gives us an account number, not your email."
 - Sign-in form: "Create account" first, with "Already have an account? Sign in". Wrong details: "That email and password don't match an account here."

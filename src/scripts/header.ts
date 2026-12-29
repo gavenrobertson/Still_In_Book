@@ -7,18 +7,18 @@ const bar = head.querySelector<HTMLElement>(".head-bar")!;
 const AFTER = 24;
 /** How wide the small one needs to be. It's measured, because a width can only be animated to a number. */
 function measure() {
-  const small = head.classList.contains("small");
-  head.classList.add("small", "measuring");
+  const small = head.classList.contains("drawn-in");
+  head.classList.add("drawn-in", "measuring");
   bar.style.width = "max-content";
   head.style.setProperty("--snug", `${Math.ceil(bar.getBoundingClientRect().width)}px`);
   bar.style.width = "";
-  head.classList.toggle("small", small);
+  head.classList.toggle("drawn-in", small);
   void bar.offsetWidth;
   head.classList.remove("measuring");
 }
 // Phones held sideways need the full height for the board, so there the menu stays at the top of the page.
 const sideways = matchMedia("(min-width: 600px) and (max-height: 500px) and (orientation: landscape)");
-const follow = () => head.classList.toggle("small", !sideways.matches && scrollY > AFTER);
+const follow = () => head.classList.toggle("drawn-in", !sideways.matches && scrollY > AFTER);
 function start() {
   root.classList.toggle("follows", !sideways.matches);
   measure();
