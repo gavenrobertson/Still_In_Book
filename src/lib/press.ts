@@ -2,8 +2,8 @@
 // ("Button to progress", "Pulse to confirm", "Send button" and "Checkmark draw" from the owner's library).
 import { reducedMotion } from "./motion";
 
-/** What a button says while it works, once it has, and if the answer is no. */
-const SAYS: Record<string, [doing: string, done: string, no?: string]> = {
+/** What a button says while it works, once it has, if the answer is no, and if there was no answer. */
+const SAYS: Record<string, [doing: string, done: string, no?: string, none?: string]> = {
   "Save": ["Saving", "Saved"],
   "Save name": ["Saving", "Saved"],
   "Take it out": ["Taking it out", "Taken out"],
@@ -12,7 +12,7 @@ const SAYS: Record<string, [doing: string, done: string, no?: string]> = {
   "Save and sign in": ["Saving", "You're in"],
   "Email me a link": ["Sending", "Sent"],
   "Link it": ["Finding you", "Found you"],
-  "Check": ["Looking", "Linked", "Not there yet"],
+  "Check": ["Looking", "Linked", "Not there yet", "Couldn't check"],
   "Unlink": ["Unlinking", "Unlinked"],
   "Remove it": ["Removing", "Removed"],
   "Go to Google": ["Opening Google", "Opening Google"],
@@ -31,7 +31,8 @@ const SAYS: Record<string, [doing: string, done: string, no?: string]> = {
 const SENDS = ["Email me a link", "Send the report"];
 /** Long enough to see that it's working, and then that it's done. */
 const LEAST = 500, REST = 900;
-const wait = (ms: number) => (ms > 0 && !reducedMotion() ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+const rest = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const wait = (ms: number) => (ms > 0 && !reducedMotion() ? rest(ms) : Promise.resolve());
 
 /** A square going round a board of four, like a rook. */
 export function lap() { const i = document.createElement("i"); i.className = "lap"; i.setAttribute("aria-hidden", "true"); return i; }
@@ -43,7 +44,7 @@ const plane = (cls = "") => svg(`plane ${cls}`, `<path d="M22 2L2 9.500L9 13Z"/>
 export function room<T extends HTMLElement>(b: T): T {
   const text = b.textContent!.trim(), says = SAYS[text];
   if (!says || b.dataset.room || b.children.length || !b.classList.contains("btn")) return b;
-  b.dataset.room = says.reduce<string>((a, x) => (x && x.length > a.length ? x : a), "");
+  b.dataset.room = says.reduce<string>((a, x) => (x && x.length > a.length ? x : a), text);
   if (SENDS.includes(text)) { const s = document.createElement("span"); s.className = "says"; s.append(text, plane()); b.replaceChildren(s); }
   return b;
 }
@@ -64,7 +65,7 @@ const going = new Set<{ stop(now?: boolean): Promise<void> }>();
 addEventListener("pageshow", (e) => { if (e.persisted) going.forEach((w) => w.stop(true)); });
 
 export function working(b: HTMLElement) {
-  const before = [...b.childNodes], text = b.textContent!.trim(), [doing, done, no = ""] = SAYS[text] ?? ["One moment", "Done"], sends = SENDS.includes(text), since = performance.now(), name = b.getAttribute("aria-label"), voice = aloud(b);
+  const before = [...b.childNodes], text = b.textContent!.trim(), [doing, done, no = "", none = ""] = SAYS[text] ?? ["One moment", "Done"], sends = SENDS.includes(text), since = performance.now(), name = b.getAttribute("aria-label"), voice = aloud(b);
   let glide: Animation | undefined;
   const show = (state: "busy" | "done" | "no" | null, ...inside: Node[]) => {
     const from = b.offsetWidth;
@@ -78,8 +79,8 @@ export function working(b: HTMLElement) {
   };
   const it = {
     async done() { await seen(since); show("done", seal(), new Text(done)); voice.say(done); await wait(REST); },
-    /** It worked, but the answer is no. */
-    async no() { await seen(since); show("no", new Text(no)); voice.say(no); await wait(REST); await it.stop(true); },
+    /** The answer is no, or none came. It's the only place that says so, so it stays long enough to read with reduced motion too. */
+    async no(answered = true) { const text = answered ? no : none; await seen(since); show("no", new Text(text)); voice.say(text); await rest(REST); await it.stop(true); },
     async stop(now = false) {
       if (!now) await seen(since);
       if (!going.delete(it)) return;

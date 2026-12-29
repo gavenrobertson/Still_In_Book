@@ -18,7 +18,7 @@ interface Plays { user_id: string; job: string; rank: number; slug: string }
 /** "Queen's Gambit", "queens gambit" and "Grunfeld defence" should all find what they mean. */
 const fold = (s: string) => s.normalize("NFD").toLowerCase().replace("defence", "defense").replace(/[^a-z0-9]/g, "");
 let folded: [slug: string, name: string][] | null = null;
-const chessOf = (r: Omit<Found, "id" | "name">) => (r.chess ? { name: r.chess, ratings: ratingsOf(r) } : null);
+const chessOf = (r: Omit<Found, "id" | "name">) => (r.chess ? { name: r.chess, ratings: ratingsOf(r), ...(r.ratings ? {} : { partly: true }) } : null);
 
 export async function community(url: URL, env: Env, book: Book) {
   const get = (k: string) => (url.searchParams.get(k) ?? "").trim();

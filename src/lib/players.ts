@@ -7,7 +7,8 @@ import type { Side } from "./types";
 
 export interface Opening { slug: string; name: string; side: Side; jobs: Job[]; common: "main" | "side" | "rare"; main: string[] }
 export type Pace = "bullet" | "blitz" | "rapid" | "daily";
-export interface Chess { name: string; ratings: Partial<Record<Pace, number>> }
+/** `partly`: linked before we kept every rating, so the others are unknown and not missing. */
+export interface Chess { name: string; ratings: Partial<Record<Pace, number>>; partly?: boolean }
 export interface Player { name: string; chess: Chess | null; playing: Playing[] }
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -25,7 +26,7 @@ const paces = ({ ratings: r }: Chess) => (PACES.some((p) => r[p]) || !r.daily ? 
 /** "Bullet 288, blitz 402, rapid 319", without the ones they don't have. */
 export const ratingText = (c: Chess) => capital(paces(c).filter((p) => c.ratings[p]).map((p) => `${p} ${c.ratings[p]}`).join(", ") || " ").trim();
 /** The same as a row of numbers. */
-export const ratingRow = (c: Chess) => paces(c).map((p) => {
+export const ratingRow = (c: Chess) => paces(c).filter((p) => c.ratings[p] || !c.partly).map((p) => {
   const d = el("div"), n = el("dd", "", c.ratings[p] ? `${c.ratings[p]}` : "–");
   if (!c.ratings[p]) n.append(el("span", "vh", "Not rated yet"));
   d.append(el("dt", "", capital(p)), n);

@@ -40,7 +40,7 @@ const attempt = async (work: () => Promise<void>) => { problem(""); try { await 
 
 // ---- playing now
 function choose(job: Job, rank: 1 | 2, now?: Playing) {
-  const label = el("label", "", "Opening"), select = el("select"), save = el("button", "btn primary", "Save"), out = el("button", "btn", "Take it out"), bad = para("", "bad"), buttons = el("p", "actions");
+  const label = el("label", "", "Opening"), select = el("select"), save = makeRoom(el("button", "btn primary", "Save")), out = makeRoom(el("button", "btn", "Take it out")), bad = para("", "bad"), buttons = el("p", "actions");
   select.append(new Option("Choose one", "", true, !now));
   const pool = openings.filter((o) => o.jobs.includes(job)).sort((a, b) => a.name.localeCompare(b.name));
   // The likely choices come first, and an empty place starts on the best of them: something they've saved or practiced and haven't placed.
@@ -243,7 +243,7 @@ function who() {
   ];
   $("logins").replaceChildren(...ways);
   const more: HTMLElement[] = [];
-  if (!user!.email) { const b = el("button", "btn", "Add email and password"); b.type = "button"; b.addEventListener("click", () => attempt(async () => { if (b.dataset.work) return; const it = working(b); try { user!.fresh = !!(await me(true)).user?.fresh; } finally { await it.stop(); } password(); })); more.push(b); }
+  if (!user!.email) { const b = makeRoom(el("button", "btn", "Add email and password")); b.type = "button"; b.addEventListener("click", () => attempt(async () => { if (b.dataset.work) return; const it = working(b); try { user!.fresh = !!(await me(true)).user?.fresh; } finally { await it.stop(); } password(); })); more.push(b); }
   if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => prove("Add Google", "Then you'll pick your Google account.", "Go to Google", async (current) => { const { to } = await api<{ to: string }>("POST", "/auth/link", { current }); return (left: boolean) => { if (left) return; location.href = to; return new Promise(() => {}); }; })); more.push(b); }
   const row = el("p", "actions");
   row.append(...more);
@@ -252,7 +252,7 @@ function who() {
 /** Asks for the password first, so someone borrowing this device can't change how the account is opened. */
 function prove(title: string, text: string, go: string, work: (current: string) => Promise<void | ((left: boolean) => unknown)>) {
   const now = box("prove-now", "Current password", { type: "password", autocomplete: "current-password" });
-  const d = dialog(title, para(text), form([now.wrap], el("button", "btn primary", go), async () => {
+  const d = dialog(title, para(text), form([now.wrap], makeRoom(el("button", "btn primary", go)), async () => {
     const then = await work(await keyFor(account.user!.email!, checkThere(now.input, "Enter your current password.")));
     return () => { const left = !d.open; d.close(); return then?.(left); };
   }, (m) => (m.includes("current password") ? now.input : null)));
@@ -265,7 +265,7 @@ function password() {
   const next = box("change-next", "New password", { type: "password", autocomplete: "new-password" }, had ? "10 characters or more. Leave it empty to keep the one you have." : "10 characters or more.");
   emailBox(email);
   newPassword(next, () => email.input.value);
-  const send = el("button", "btn primary", "Save");
+  const send = makeRoom(el("button", "btn primary", "Save"));
   const d = dialog(had ? "Change your email or password" : "Add email and password", ...(had ? [para("Your other devices will be signed out.")] : []), form([email.wrap, ...(had ? [now.wrap] : []), next.wrap], send, async () => {
     const to = checkEmail(email.input);
     if (had) checkThere(now.input, "Enter your current password.");
@@ -342,13 +342,14 @@ function chess(focus = false, just = false) {
     const look = async (asked: boolean) => {
       if (check.dataset.work) return;
       const it = asked ? working(check) : null;
-      if (asked) tries = 0;
+      if (asked) { tries = 0; said.classList.remove("bad"); said.textContent = "Reading your Chess.com profile."; }
       try {
         account.chess = (await api<{ chess: Linked | null }>("POST", "/chess")).chess;
         if (account.chess?.linked) { await it?.done(); chess(asked, true); return games(); }
+        said.classList.remove("bad");
         said.textContent = `Last checked at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, and it isn't there yet. Chess.com can take up to half an hour to show a change. We'll keep looking while this page is open.`;
         await it?.no();
-      } catch (e) { await it?.stop(); said.textContent = (e as Error).message; }
+      } catch (e) { said.classList.add("bad"); said.textContent = (e as Error).message; await it?.no(false); }
       again();
     };
     const again = () => { clearTimeout(looking); if (tries++ < 40) looking = window.setTimeout(() => (document.hidden ? again() : look(false)), 60_000); };
@@ -487,14 +488,14 @@ live(nameBox, $("name-form"), async (name) => {
     if (now) fill($("name-meter"), name, wrong ? "no" : "yes");
     if (!wrong) return { ok: `${name} is free. Press Save name to take it.` };
     // Someone has it, so here's one like it that nobody does.
-    if (/taken|has/i.test(wrong) && now) for (const other of others(name)) if (!(await free(other))) return { bad: wrong, fix: other };
+    if (/taken|has/i.test(wrong) && now) for (const other of others(name)) if (!(await free(other))) return { bad: wrong.replace(/ Try another\.$/, ""), fix: other };
     return { bad: wrong };
   } catch { fill($("name-meter"), name, "no"); return {}; } // Saving says so if something's wrong.
 }, { tidy: neatName, soon: true });
 nameBox.addEventListener("input", () => {
   const v = neatName(nameBox.value);
   nameBox.removeAttribute("aria-invalid");
-  nameHelp(v && v !== nameBox.value ? `We'll save it as ${v}.` : NAME_RULES);
+  nameHelp(v && v !== nameBox.value && !needs(v) ? `We'll save it as ${v}.` : NAME_RULES);
   fill($("name-meter"), v, v && v === account.user!.name ? "yes" : "no");
   gate();
 });
@@ -540,7 +541,7 @@ $("signout").addEventListener("click", async () => {
     return leave();
   }
   await it.stop();
-  const go = el("button", "btn", "Sign out anyway");
+  const go = makeRoom(el("button", "btn", "Sign out anyway"));
   go.type = "button";
   const d = dialog("Some practice hasn't been saved", para(`${n === 1 ? "One line hasn't" : `${n} lines haven't`} reached your account yet. Signing out now loses ${n === 1 ? "it" : "them"}.`), go);
   go.addEventListener("click", async () => { await signOut(go); d.close(); });
@@ -549,7 +550,7 @@ $("signout").addEventListener("click", async () => {
   stay.focus();
 });
 $("delete").addEventListener("click", () => {
-  const b = el("button", "btn primary", "Delete everything"), bad = para("", "bad");
+  const b = makeRoom(el("button", "btn primary", "Delete everything")), bad = para("", "bad");
   b.type = "button";
   bad.setAttribute("role", "alert");
   b.addEventListener("click", async () => { bad.textContent = ""; try { await pressed(b, () => api("DELETE", "/me"), leave); } catch (e) { wrongIn(d, bad, e); } });

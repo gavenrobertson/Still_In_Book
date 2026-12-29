@@ -55,3 +55,6 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Captions under an opening's picture: one or two short sentences saying what it is and how it belongs to the story. "Big Ben, for the London tournament of 1922." Only what's on record.
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.
+- Username: "Take out the “!”. Letters, numbers, - and _ are fine. Try kingpawn." "king-pawn is free. Press Save name to take it."
+- Chess.com check: the button says "Looking", then "Linked" or "Not there yet". Under it: "Last checked at 4:12 PM, and it isn't there yet." Ratings are named Bullet, Blitz and Rapid.
+- Long lists: "Show 40 more", always with the real number.

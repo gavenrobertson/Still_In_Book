@@ -277,7 +277,7 @@ function save(want: Record<Group, string[]>) {
   if (view === "lines") p.set("view", "lines");
   if (sort.value !== "common") p.set("sort", sort.value);
   const s = p.toString().replaceAll("%2C", ",");
-  history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  history.replaceState({ page, y: scrollY, at: "" } satisfies Left, "", s ? `?${s}` : location.pathname);
 }
 // ---- coming back to the list: the same view, as far open as it was, at the same place
 interface Left { page: number; y: number; at: string }
@@ -285,7 +285,7 @@ let left: Left | null = (performance.getEntriesByType("navigation")[0] as Perfor
 if (left && typeof left.y !== "number") left = null;
 if (left) { history.scrollRestoration = "manual"; page = left.page; }
 function back() {
-  if (!left || (view === "lines" && !rows && !failed)) return;
+  if (!left || ((view === "lines" || q.value.trim()) && !rows && !failed)) return;
   const { y, at } = left;
   left = null;
   scrollTo({ top: y, behavior: "instant" });
@@ -295,9 +295,16 @@ function back() {
 results.addEventListener("click", (e) => {
   const a = (e.target as HTMLElement).closest<HTMLAnchorElement>(".cards a, .lines a");
   if (!a || !plainPress(e)) return;
+  clearTimeout(still);
   history.replaceState({ page, y: scrollY, at: a.getAttribute("href")! } satisfies Left, "");
   goingTo(a);
 });
+// The place is kept whenever the page comes to rest, for leaving by the menu or the browser's own buttons.
+let still = 0;
+addEventListener("scroll", () => {
+  clearTimeout(still);
+  still = window.setTimeout(() => { if (!left && !document.querySelector(".going")) history.replaceState({ page, y: scrollY, at: "" } satisfies Left, ""); }, 300);
+}, { passive: true });
 function restore() {
   const p = new URLSearchParams(location.search);
   q.value = p.get("q") ?? "";

@@ -1060,3 +1060,40 @@ test("an opening's long list opens a part at a time, and Back returns to the lin
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("on a wide window the red page is filled, and the menu, words and board share their edges", async () => {
+  for (const [width, height] of [[1440, 900], [1860, 1164], [2560, 1300]]) {
+    const page = await open("/openings/french-defense/", { viewport: { width, height } });
+    const m = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const red = r(".opening .head"), name = r(".opening .head .modes"), bar = r(".head-bar"), stage = r(".stage"); return { filled: name.width / red.width, left: Math.abs(name.left - bar.left), right: Math.abs(stage.right - bar.right), title: parseFloat(getComputedStyle(document.querySelector(".opening .big")).fontSize), over: document.documentElement.scrollWidth - innerWidth }; });
+    assert.ok(m.filled > 0.75 && m.left < 2 && m.title > 80 && m.over <= 0, `${width}: ${JSON.stringify(m)}`);
+  }
+});
+
+test("Back from the story keeps your place in the line you're learning", async () => {
+  const page = await open("/openings/french-defense/", { viewport: { width: 1280, height: 800 } });
+  await page.locator("[data-groups] summary").nth(1).click();
+  await page.locator("[data-groups] details[open] li a").first().click();
+  await page.click('[data-mode="watch"]');
+  await page.click("[data-end]");
+  const line = await page.inputValue("[data-line]"), at = () => page.locator(".score [aria-current]").count();
+  assert.equal(await at(), 1);
+  await page.getByRole("link", { name: "The story behind it" }).click();
+  await page.waitForFunction(() => location.hash === "#story");
+  await page.goBack();
+  await page.waitForTimeout(400);
+  assert.deepEqual([await page.inputValue("[data-line]"), await at()], [line, 1], "the moves you'd played are still played");
+  assert.ok(await page.evaluate(() => scrollY) < 700);
+});
+
+test("Back after a search waits for the named lines, then returns to the same place", async () => {
+  const page = await open("/openings/?q=gambit", { viewport: { width: 375, height: 800 } });
+  await page.locator("[data-lines] li").first().waitFor();
+  await page.route("**/data/lines.json", async (r) => { await new Promise((x) => setTimeout(x, 400)); r.continue(); });
+  await page.evaluate(() => document.addEventListener("click", () => { sessionStorage.y = scrollY; }, true));
+  await page.locator(".cards li:visible a").nth(12).click();
+  await page.waitForURL(/openings\/[a-z-]+\//);
+  const y = +(await page.evaluate(() => sessionStorage.y));
+  assert.ok(y > 1000);
+  await page.goBack();
+  await page.waitForFunction((want) => document.querySelectorAll("[data-lines] li").length && Math.abs(scrollY - want) < 3, y);
+});

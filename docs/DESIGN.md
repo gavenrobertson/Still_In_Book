@@ -67,7 +67,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 
 ## Layout
 - Spacing comes only from the scale above.
-- Grid: 12 columns, max 1360 px. The board is always the largest object on a screen that has one.
+- Grid: 12 columns, max 1360 px. Opening pages use the whole window, up to 2240 px, and the menu and the sections below keep to the same edges, so the red page is filled and its title grows with it. The board is always the largest object on a screen that has one.
 - Full-bleed red panels alternate with white pages. Two per page at most.
 - Rules and space separate things, not cards. A list is a ruled list.
 - Radius: `--radius-control` on controls and board corners, 0 on sections. No pills.
@@ -120,7 +120,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
   - Groups of lines and "Make it yours" slide open, so the list below doesn't jump. On phones the Me page's board shrinks at the same pace.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
-- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding. Forms change their words and don't wait.
+- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding. Forms change their words and don't wait, except to say no, which stays long enough to read.
 
 ## Signature
 - **The one idea:** book is the part of the game that's already written.
@@ -148,6 +148,8 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - Solid pieces on the Me page: the owner asked for 3D pieces that hover, turn and can be moved. They are the only 3D on the site.
 - A hard-edged CSS gradient draws the checks. It has no blending: every edge is a square's edge.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
+- A ring that pulses once out of a confirmed button (the scanner calls it a glow shadow): the owner asked for "Pulse to confirm". It is a flat, hard-edged ring in the button's own ink, it plays once, and it is off with reduced motion.
+- A soft faded edge under a long list with more to show: the owner asked for "Soft carousel edges". It is a mask on the list's own rows, never a colour laid over them, and it goes when the keyboard is in the rows under it.
 - Google's "G" in its own four colours on the sign-in button: Google requires its mark unaltered. The colours live only inside that mark.
 
 ### Hard bans
@@ -162,6 +164,6 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 ## Feeling fast
 - Nothing moves once it's drawn. Late content gets its room first, the footer waits below the screen, and the stand-in font takes up the same width as Gabarito.
 - Save and Remove answer at once and tell the account after. If that fails they go back and say why. Anything about privacy, passwords or who can see you waits for the account to confirm.
-- Links to openings start loading when they're pointed at or touched.
+- Links to openings and named lines start loading when they're pointed at, touched or reached with the keyboard.
 - When the connection drops, the page keeps trying by itself.
 - No spinners or progress bars. Work in hand shows on the button that was pressed, and only the Me page has a loading shape, after 200ms.

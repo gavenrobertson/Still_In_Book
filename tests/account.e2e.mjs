@@ -33,7 +33,7 @@ async function fillIn(page, who, password = PASSWORD) {
 async function signIn(page, who) {
   await page.goto(`${s.site}/me/`);
   await fillIn(page, who);
-  await page.locator("[data-in]:visible").waitFor();
+  await page.locator("[data-in]:visible").waitFor().catch(async (e) => { throw new Error(`${who} isn't signed in. The page says: ${(await page.locator(".sign-in").innerText()).replace(/\s+/g, " ")}`, { cause: e }); });
 }
 const line = { slug: "italian-game", name: "Italian Game", moves: "e4_e5_Nf3_Nc6_Bc4", side: "w", box: 1, due: 0, misses: 0, at: 5 };
 
@@ -331,8 +331,8 @@ test("username, second sign-in, sign out, and delete", async () => {
   assert.ok(await page.getByText("You didn't finish signing in").isVisible());
   await signIn(page, "owner");
   await page.fill("#name", "a!");
-  await page.getByRole("button", { name: "Save name" }).click();
-  await page.getByText("Use 3 to 20 letters").waitFor();
+  await page.getByRole("button", { name: "Save name" }).click({ force: true });
+  await page.getByText("Take out the “!”.").waitFor();
   await page.fill("#name", "Rook_Lift");
   await page.getByRole("button", { name: "Save name" }).click();
   await page.locator("[data-lead]", { hasText: "Start with one opening" }).waitFor();
@@ -972,10 +972,10 @@ test("Check says what it found where you pressed it, and nothing around it moves
 
 test("the community tick box never takes the keyboard back", async () => {
   const page = await visitor("/me/", { reducedMotion: "no-preference" });
-  await signIn(page, "typist");
-  await page.fill("#name", "typist");
+  await signIn(page, "ticker");
+  await page.fill("#name", "ticker");
   await page.getByRole("button", { name: "Save name" }).click();
-  await page.locator("h1", { hasText: "typist" }).waitFor();
+  await page.locator("h1", { hasText: "ticker" }).waitFor();
   await page.route("**/api/me/listed", async (r) => { await new Promise((x) => setTimeout(x, 400)); r.continue(); });
   const box = page.locator("[data-listed]"), note = page.locator("[data-listed-note]");
   await box.scrollIntoViewIfNeeded();

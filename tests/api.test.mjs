@@ -554,6 +554,7 @@ test("linking Chess.com takes proof, and the newest proof wins", async () => {
   s.sql(`UPDATE chess SET ratings = NULL WHERE user_id = '${b.id}'`);
   const old = (await b.me()).chess;
   assert.deepEqual([old.ratings, old.checked], [{ rapid: 1310 }, null]);
+  assert.deepEqual((await find("q=magnus99")).players[0].chess, { name: "Magnus99", ratings: { rapid: 1310 }, partly: true }, "the ones we never looked up aren't called unrated");
   assert.equal((await find("q=magnus99&rating=1200-1599")).total, 1);
   assert.deepEqual((await (await b.send("POST", "/api/chess")).json()).chess.ratings, { rapid: 1310, blitz: 1500 });
   s.sql(`UPDATE chess SET checked = 0 WHERE user_id = '${b.id}'`);

@@ -337,11 +337,15 @@ interface Left { y?: number; at?: string; line: string[] }
 addEventListener("popstate", (e) => {
   const was = e.state as Left | null;
   if (!was?.line) return;
-  load(was.line);
-  if (was.y === undefined) return toBoard();
+  // The same line is already up when all that changed is the place on the page, as with "The story behind it".
+  const same = was.line.join() === line.map((m) => m.san).join();
+  if (!same) load(was.line);
+  if (was.y === undefined) { if (!same) toBoard(); return; }
+  history.replaceState({ line: was.line } satisfies Left, ""); // The place is only good for one return.
   requestAnimationFrame(() => {
-    scrollTo({ top: was.y, behavior: "instant" });
     const row = document.querySelector<HTMLElement>(`[data-groups] a[data-load="${CSS.escape(was.at!)}"]`);
+    for (let p: HTMLElement | null = row?.parentElement ?? null; p && p.id !== "lines"; p = p.parentElement) { p.classList.remove("short"); if (p instanceof HTMLDetailsElement) p.open = true; }
+    scrollTo({ top: was.y, behavior: "instant" });
     row?.focus({ preventScroll: true });
     cameFrom(row);
   });

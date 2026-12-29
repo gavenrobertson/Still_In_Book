@@ -77,7 +77,9 @@ async function start() {
       return l;
     }));
     bad.setAttribute("role", "alert");
-    const d = dialog(`What's wrong with “${p.name}”?`, why, bad, send);
+    const d = dialog(`What's wrong with “${p.name}”?`, why, bad, send), title = d.querySelector("h2")!;
+    fit(title, `“${p.name}”?`);
+    title.classList.add("fits");
   });
 }
 start();

@@ -41,7 +41,8 @@ const links = (list: Family["into"]) => list.map((l) => ({ href: url(`/openings/
 /** How many of this opening's named lines grow out of each one: the best known ones come first. */
 const keys = f.lines.map((l) => `${l.moves.join("_")}_`), grown = keys.map((k) => keys.filter((x) => x.startsWith(k)).length);
 const known = (ids: number[]) => [...ids].sort((a, b) => grown[b] - grown[a] || f.lines[a].moves.length - f.lines[b].moves.length);
-const best = f.count > 12 ? known(f.lines.map((_, i) => i)).filter((i) => f.lines[i].v && f.lines[i].moves.length > start).slice(0, 6) : [];
+/** The biggest variations, each by the line it starts from. */
+const best = f.count > 12 ? f.groups.filter((g) => g.name !== "Main line" && g.ids.length > 1).slice(0, 6).map((g) => ({ name: g.name, line: f.lines[known(g.ids)[0]] })) : [];
 const GROUPS = 7, ROWS = 8;
 const nextToMove = start % 2 === 0 ? "White" : "Black";
 const style = f.style.map((s) => STYLES[s as keyof typeof STYLES].toLowerCase()).join(", ");
@@ -105,7 +106,7 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
           <label for="line">Line</label>
           <select id="line" data-line>
             <option value={f.main.join("_")}>Main line</option>
-            {!!best.length && <optgroup label="Best known">{best.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v}</option>)}</optgroup>}
+            {!!best.length && <optgroup label="Best known">{best.map(({ name, line }) => <option value={line.moves.join("_")}>{name} ({Math.ceil(line.moves.length / 2)})</option>)}</optgroup>}
             {f.groups.map((g) => (
               <optgroup label={g.name === "Main line" ? f.name : g.name}>
                 {g.ids.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v || f.name} ({Math.ceil(f.lines[i].moves.length / 2)})</option>)}
