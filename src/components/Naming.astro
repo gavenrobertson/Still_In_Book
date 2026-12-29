@@ -2,13 +2,18 @@
 import Diagram from "./Diagram.astro";
 import Icon from "./Icon.astro";
 import { url } from "../lib/text";
-interface Props { headline: string; sub: string; limit: number }
-const { headline, sub, limit } = Astro.props;
+import stats from "../data/generated/stats.json";
+interface Props {
+  headline: string; sub: string; limit: number;
+  /** The home page's first screen: the headline broken into rows of the board. Adds the squared pages and the pawn's walk. */
+  rows?: string[];
+}
+const { headline, sub, limit, rows } = Astro.props;
 ---
-<section class="spread naming" data-naming data-limit={limit} aria-label="Naming board">
+<section class:list={["spread naming", { opener: rows }]} data-naming data-limit={limit} aria-label="Naming board">
   <div class="head on-red fit">
     <div data-idle>
-      <h1 class="big">{headline}</h1>
+      <h1 class="big">{rows ? rows.map((r) => <><span class="on-row">{r}</span>{" "}</>) : headline}</h1>
       <p class="sub wide-only">{sub}</p>
     </div>
     <div class="said" data-said hidden>
@@ -33,6 +38,18 @@ const { headline, sub, limit } = Astro.props;
       </div>
     </div>
   </div>
+
+  {rows && (
+    <div class="walk" data-walk={stats.deepest}>
+      <p data-walk-note>The longest line in the book is {stats.deepest / 2} moves</p>
+      <div class="strip" aria-hidden="true">
+        <div class="track" data-track>
+          {Array.from({ length: stats.deepest + 1 }, () => <i></i>)}
+          <span class="pawn w"><svg viewBox="0 0 140 140"><use href="#p" width="140" height="140"></use></svg></span>
+        </div>
+      </div>
+    </div>
+  )}
 
   <div class="next on-red">
     <div data-in-book>

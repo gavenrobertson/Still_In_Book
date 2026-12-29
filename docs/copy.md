@@ -25,6 +25,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 ### Home
 - **Headline:** How long can you stay in book?
 - **Subhead:** Play any first move. We'll name the opening as you go, and tell you the moment you're on your own.
+- **Under the board:** "The longest line in the book is 18 moves" (counted at build time), then "Move 5 of 18, still in book", then "You stayed in book for 4½ moves". Half a move is one side's turn. Back by another move order: "Move 2 of 18, back in book". Out a second time: "You left book again on move 4". At the end of a line: "You played this line to its end: 8 moves".
 - **Primary action:** the board. **Buttons:** Play it for me / Take back / Start over
 - **Sections:** The name gets longer as you go · Three openings cover most of your games · Find one that suits you · Watch it, follow it, then do it from memory
 

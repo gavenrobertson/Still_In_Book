@@ -23,7 +23,7 @@ const count = all.filter((f) => f.side === pick.s && f.style.includes(pick.y) &&
 const italian = get("italian-game");
 ---
 <Base title="Still in Book: learn chess openings on a live board" description="Play any first move and see the opening's name. Watch every chess opening and defense move by move, then learn to play it from memory.">
-  <Naming headline="How long can you stay in book?" sub="Play any first move. We'll name the opening as you go, and tell you the moment you're on your own." limit={6} />
+  <Naming headline="How long can you stay in book?" rows={["How long", "can you", "stay in", "book?"]} sub="Play any first move. We'll name the opening as you go, and tell you the moment you're on your own." limit={6} />
 
   <section class="longer wrap" data-grow aria-labelledby="grow-title">
     <div class="grow-intro">
@@ -47,17 +47,19 @@ const italian = get("italian-game");
   <section class="wrap starters" aria-labelledby="starters-title">
     <hr class="rule" />
     <h2 id="starters-title">Three openings cover most of your games</h2>
-    <ul>
+    <ul class="picks">
       {STARTERS.map((s) => {
         const f = get(s.slug), alt = get(s.swap);
         return (
           <li>
-            <h3>{s.job}</h3>
-            <a class="pic" href={url(`/openings/${f.slug}/`)} tabindex="-1" aria-hidden="true"><Diagram moves={f.main} flip={f.side === "b"} label="" /></a>
-            <div>
-              <p class="pick-name"><a href={url(`/openings/${f.slug}/`)}>{f.name}</a></p>
-              <p>{s.then}</p>
-              <p class="actions"><a class="btn" href={url(`/openings/${f.slug}/?learn=${f.side}`)}>Learn it</a><span class="soft">or try the <a href={url(`/openings/${alt.slug}/`)}>{alt.name}</a></span></p>
+            <a class="pic" data-astro-prefetch href={url(`/openings/${f.slug}/`)} tabindex="-1" aria-hidden="true"><Diagram moves={f.main} flip={f.side === "b"} label="" /></a>
+            <div class="words">
+              <h3>{s.job}</h3>
+              <div>
+                <p class="pick-name"><a data-astro-prefetch href={url(`/openings/${f.slug}/`)}>{f.name}</a></p>
+                <p>{s.then}</p>
+                <p class="actions"><a class="btn" href={url(`/openings/${f.slug}/?learn=${f.side}`)}>Learn it</a><span class="soft">or try the <a data-astro-prefetch href={url(`/openings/${alt.slug}/`)}>{alt.name}</a></span></p>
+              </div>
             </div>
           </li>
         );

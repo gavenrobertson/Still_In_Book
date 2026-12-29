@@ -1,7 +1,100 @@
+/* ---- the first screen: the page is the board ---- */
+.opener { position: relative; isolation: isolate; container-type: inline-size; overflow: clip; grid-template-areas: "head" "board" "walk" "next"; }
+/* Use these on the parts themselves: inside .head and .under, cqw means a smaller container.
+   --stage: the board's width. --edge: its border. --sq: one square.
+   --above: the space over it. --room: how wide it could be. */
+.opener > *, .opener::before {
+  --stage: 100cqw; --edge: 0px; --above: 0px;
+  --sq: calc((var(--stage) - 2 * var(--edge)) / 8);
+}
+.opener .stage { max-width: var(--stage); }
+.opener > .head, .opener > .next, .opener::before { background: repeating-conic-gradient(var(--red-field) 0 25%, var(--red) 0 50%) 0 100% / calc(2 * var(--sq)) calc(2 * var(--sq)); }
+.opener > .walk { grid-area: walk; }
+.opener .name { overflow-wrap: normal; }
+
+/* ---- the pawn's walk ---- */
+.walk { --cells: 37; --shown: 12; --cell: calc(100cqw / var(--shown)); background: var(--ink); color: var(--paper); }
+.walk p { max-width: none; padding: var(--space-2) var(--gutter); font: 700 var(--text-s)/1.3 var(--font-display); font-variant-numeric: tabular-nums; }
+.strip { overflow: clip; }
+.track { position: relative; display: grid; grid-template-columns: repeat(var(--cells), var(--cell)); transform: translateX(calc(var(--slide, 0) * -1 * var(--cell))); }
+.track i { height: var(--cell); background: var(--ink); }
+.track i:nth-child(even) { background: var(--ink-square); }
+.track i.trod, .track i:first-child { background: var(--paper); }
+.track i.trod:nth-child(even) { background: var(--red); }
+.track i.lost { background: var(--hatch), var(--paper); }
+.pawn { position: absolute; bottom: 0; left: 0; width: var(--cell); --p-w: 8; transform: translateX(calc(var(--at, 0) * 100%)); }
+.pawn svg { width: 100%; height: auto; overflow: visible; transform-origin: 73.6% 91.1%; }
+.pawn.edge svg { transform-origin: 26.4% 91.1%; }
+/* Over the corner of its base, until its collar and head touch the ground. */
+.pawn.down svg { transform: rotate(98deg); }
+.pawn.edge.down svg { transform: rotate(-98deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .track, .pawn, .pawn svg { transition: transform var(--dur-move) var(--ease-out); }
+  .pawn.down svg { transition: transform 300ms var(--ease-fall) var(--dur-move); }
+}
+
+/* Phones: the walk runs along the top of the board, where every move shows it. The name's space gives up its height. */
+@media (max-width: 599px) {
+  .opener { grid-template-areas: "head" "walk" "board" "next"; }
+  .opener > .head { min-height: calc(10rem - 100cqw / 12); }
+  .opener .said .big { margin-block: var(--space-1); }
+  .opener.left > .head::after { display: none; }
+  .walk { position: relative; }
+  /* The note fits beside the pawn until it sets off. After that the red page says the same. */
+  .walk p { position: absolute; z-index: 1; top: 50%; right: 0; translate: 0 -50%; padding: 0 var(--gutter) 0 var(--space-3); background: var(--ink); }
+  .walk.begun p { clip-path: inset(50%); }
+}
+@media (min-width: 600px) and (max-width: 899px) { .opener > .head { min-height: 17.5rem; } }
+
+/* Tablets: the board has a page of its own under the red one. */
+@media (min-width: 600px) {
+  .opener > *, .opener::before { --edge: 2px; --above: var(--space-4); --room: max(320px, min(100cqw - 2 * var(--gutter), 100vh - var(--header) - 515px)); --stage: var(--room); }
+  .opener > .right { background: repeating-conic-gradient(var(--red-wash) 0 25%, var(--paper) 0 50%) calc(50% + var(--sq)) calc(var(--above) + var(--edge)) / calc(2 * var(--sq)) calc(2 * var(--sq)); }
+  .walk { --shown: 24; }
+}
+/* Whole-pixel squares, so the pattern has no seams. */
+@supports (width: round(down, 1px, 1px)) {
+  @media (min-width: 600px) { .opener > *, .opener::before { --stage: calc(round(down, var(--room) - 2 * var(--edge), 8px) + 2 * var(--edge)); } }
+}
+/* Two pages side by side: the same screens as .spread in board.css. */
+@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .opener { grid-template-areas: "head board" "next board" "walk walk"; min-height: calc(100vh - var(--header) - 2px); }
+  .opener > *, .opener::before { --above: var(--space-5); --room: min(100cqw * 7 / 12 - 2 * var(--gutter), max(380px, 100vh - var(--header) - 100cqw / 37 - 190px)); }
+  /* The text lines up with the logo until the headline needs more room than that leaves. */
+  .opener > .head, .opener > .next { --need: 4.6; background: none; padding-inline: max(var(--gutter), min((100cqw - var(--page)) / 2 + var(--gutter), 100cqw * 5 / 12 - var(--space-4) - var(--need) * var(--sq))) var(--space-4); }
+  /* One field behind the name and the list, lined up with the board across the fold. */
+  .opener::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(100cqw * 7 / 12) 0 0; background-position: calc(100cqw * 5 / 12 + (100cqw * 7 / 12 - var(--stage)) / 2 + var(--edge)) calc(var(--above) + var(--edge)); }
+  .opener > .right { padding-bottom: var(--space-3); }
+  /* One line of type per row. The size and the row's height are set here and inherited. */
+  .opener > .head { justify-content: start; min-height: 0; padding-top: calc(var(--above) + var(--edge)); font-size: calc(var(--sq) * 1.16); line-height: var(--sq); }
+  .opener > .next { padding-bottom: var(--space-4); }
+  .opener .on-row { display: block; white-space: nowrap; }
+  .opener .head .big { font-size: min(1em, 25cqi); line-height: inherit; letter-spacing: -0.035em; }
+  /* The moves sit above the first row, so the name starts on it. */
+  .opener .said { margin-top: calc(-1.35 * var(--text-m)); }
+  .opener .said-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* --long is the length of the longest word in the name (scripts/naming.ts). */
+  .opener .head .name { margin: 0; font-size: min(1em, 100cqi / (var(--long, 8) * 0.6)); text-wrap: wrap; }
+  .opener .variation { margin-top: var(--space-2); font-size: var(--text-xl); }
+  .opener .head .sub { max-width: 26ch; font-size: var(--text-l); line-height: 1.4; }
+  .walk { --shown: 37; position: relative; }
+  /* The note sits on squares the pawn hasn't reached, and changes ends before it gets there. */
+  .walk p { position: absolute; z-index: 1; top: 50%; right: var(--gutter); translate: 0 -50%; padding: 0 var(--space-3); background: var(--ink); border-radius: var(--radius-control); white-space: nowrap; }
+  .walk.late p { right: auto; left: var(--gutter); }
+}
+@media (min-width: 2000px) { .opener > .head, .opener > .next { --need: 5.6; } }
+@media (min-width: 900px) and (max-height: 800px) { .opener .head .sub { font-size: var(--text-m); } }
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .opener > *, .opener::before { --above: var(--space-3); --room: min(100cqw * 7 / 12 - 2 * var(--gutter), 100vh - 2 * var(--space-3)); }
+  .opener .variation, .opener .head .sub { font-size: var(--text-m); }
+  /* Too little space above the board for the moves: they take the first row, and the name starts on the second. */
+  .opener .said { margin-top: calc(0.862em - 1.35 * var(--text-s)); }
+  .opener .said-line { font-size: var(--text-s); }
+}
 
 /* ---- the name gets longer: the board stays put while four steps go by ---- */
 .longer { padding-block: var(--space-6); }
-.grow-board { position: sticky; top: var(--header); z-index: 2; background: var(--paper); padding-block: var(--space-3); box-shadow: 0 2px var(--ink); margin-inline: calc(-1 * var(--gutter)); }
+.grow-board { position: sticky; top: var(--bar); z-index: 2; background: var(--paper); padding-block: var(--space-3); box-shadow: 0 2px var(--ink); margin-inline: calc(-1 * var(--gutter)); }
 .grow-board .board { width: min(calc(100% - 2 * var(--gutter)), 42vh); margin-inline: auto; }
 .grow-intro { padding-block: var(--space-4) var(--space-5); }
 .grow-intro p { margin-top: var(--space-3); }
@@ -13,7 +106,7 @@
   .longer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--space-7); padding-block: var(--space-7); align-items: start; }
   .grow-board { grid-column: 1; grid-row: 1 / span 2; }
   .grow-intro, .grow-steps { grid-column: 2; }
-  .grow-board { top: calc(var(--header) + max(var(--space-5), (100vh - var(--header) - 560px) / 2)); margin: 0; padding: 0; box-shadow: none; }
+  .grow-board { top: calc(var(--bar) + max(var(--space-5), (100vh - var(--bar) - 560px) / 2)); margin: 0; padding: 0; box-shadow: none; }
   .grow-board .board { width: min(100%, 560px); margin: 0; }
   .grow-intro { padding: 0; }
   .step { min-height: 52vh; padding-top: var(--space-7); }
@@ -21,19 +114,29 @@
   .step-name { font-size: var(--text-2xl); }
 }
 
-/* ---- three picks ---- */
+/* ---- three picks, set out like a board: a diagram and its words by turns ---- */
 .starters .rule, .suits .rule { margin-bottom: var(--space-5); }
 .starters { padding-bottom: var(--space-7); }
-.starters li { display: grid; gap: var(--space-4); padding-block: var(--space-5); border-bottom: 1px solid var(--line); }
-.starters li:last-child { border-bottom: 0; padding-bottom: 0; }
-.starters h3 { color: var(--red-deep); }
-.starters .pic { max-width: 240px; }
+.picks { margin-top: var(--space-5); border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; }
+.picks li { display: grid; grid-template-columns: minmax(0, 1fr); }
+.picks .pic .diagram { border: 0; border-radius: 0; }
+.picks .words { display: grid; align-content: space-between; gap: var(--space-5); padding: var(--space-5) var(--space-4); background: var(--red-wash); }
+.picks h3 { color: var(--red-deep); }
 .pick-name { font: 800 var(--text-xl)/1.05 var(--font-display); letter-spacing: -0.015em; margin-bottom: var(--space-3); }
 .pick-name a { text-decoration: none; }
 .pick-name a:hover { text-decoration: underline; }
-.starters .actions { margin-top: var(--space-4); }
-@media (min-width: 640px) { .starters li { grid-template-columns: 220px minmax(0, 1fr); } .starters h3 { grid-column: 1 / -1; } }
-@media (min-width: 1000px) { .starters li { grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 6fr); gap: var(--space-6); } .starters h3 { grid-column: auto; } .starters .pic { max-width: none; } }
+.picks .actions { margin-top: var(--space-4); }
+@media (min-width: 768px) {
+  .picks li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picks li:nth-child(even) .pic { order: 1; }
+  .picks .words { gap: var(--space-3); padding: var(--space-4); }
+}
+@media (min-width: 820px) { .picks .words { gap: var(--space-5); padding: var(--space-5); } }
+/* Any narrower than this and the words need more than a square. */
+@media (min-width: 1240px) {
+  .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .picks li { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ---- the sentence ---- */
 .suits { padding-bottom: var(--space-7); }

@@ -79,6 +79,15 @@
 .groups [open] > summary { border-bottom: 2px solid var(--ink); }
 .groups .rows { border-top: 0; }
 .groups details .rows { padding-left: var(--space-4); }
+/* Rings go inside the row, or the sliding group would cut them off. */
+.groups .rows a:focus-visible, .fold .rows a:focus-visible { outline-offset: -3px; }
+/* Groups slide open. While you type in "Find a line" they open at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .groups, .fold { interpolate-size: allow-keywords; }
+  .groups details::details-content, .fold::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-move) ease-in-out, content-visibility var(--dur-move) allow-discrete; }
+  .groups [open]::details-content, .fold[open]::details-content { block-size: auto; }
+  .groups.finding details::details-content { transition: none; }
+}
 .find { margin-top: var(--space-4); display: grid; gap: var(--space-2); max-width: 340px; font-family: var(--font-display); font-weight: 600; }
 
 .alike { display: grid; gap: var(--space-4); margin-top: var(--space-5); }

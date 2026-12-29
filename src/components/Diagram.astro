@@ -9,7 +9,7 @@ const pace = steps ? Math.min(140, 900 / steps) : 0;
 ---
 <svg class:list={["diagram", cls, { thumb }]} viewBox="0 0 800 800" role="img" aria-label={label} data-plays={animate && steps ? "" : undefined} data-steps={steps || undefined}>
   <rect class="diagram-paper" width="800" height="800"></rect>
-  <use href="#dark-squares" fill={thumb ? "var(--red-square)" : "url(#hatch)"}></use>
+  <use href="#dark-squares" fill="var(--red-square)"></use>
   {pieces.map((p) => (
     <use
       href={`#${p.type}`} x={p.x * 100} y={p.y * 100} width="100" height="100"
