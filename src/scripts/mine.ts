@@ -12,6 +12,8 @@ const places = root.dataset.jobs!.split(" ") as Job[];
 /** The line a message is about, so choosing another line clears it. */
 let about: string | null = null;
 let account: Account | null = null;
+/** Lines whose Save is on its way to the account. */
+const sending = new Set<string>();
 
 /** The main line stands for the whole opening. */
 const line = () => (select.selectedIndex === 0 ? "" : select.value);
@@ -32,17 +34,27 @@ async function save(moves = line()) {
   // Coming back from signing in, the page opens on the same line.
   const ask = () => { remember({ do: "save", slug, moves }); return askToSignIn(moves ? "Save this line" : "Save this opening", location.pathname + (moves ? `?m=${movesParam(moves.split("_"))}` : "")); };
   if (!signedIn()) return ask();
-  keep.disabled = true;
+  if (!account) {
+    keep.disabled = true;
+    try { account = await me(); } catch (e) { return say((e as Error).message); } finally { keep.disabled = false; }
+  }
+  if (!account.user) return ask();
+  // The button answers at once and the account hears about it after. If that fails, the button goes back and says why.
+  const mine = account, on = () => mine.saved.some((s) => s.slug === slug && s.moves === moves);
+  const turn = (to: boolean) => { if (to !== on()) mine.saved = to ? [{ slug, moves, created: Date.now(), opening: name }, ...mine.saved] : mine.saved.filter((s) => s.slug !== slug || s.moves !== moves); };
+  let told = on();
+  turn(!told);
+  about = moves;
+  say("");
+  draw();
+  // Pressed again while the last change is on its way: the loop below sends whichever way it ended up.
+  if (sending.has(moves)) return;
+  sending.add(moves);
   try {
-    account ??= await me();
-    if (!account.user) return await ask();
-    const on = !account.saved.some((s) => s.slug === slug && s.moves === moves);
-    await api("PUT", "/saved", { slug, moves, on });
-    account.saved = on ? [{ slug, moves, created: Date.now(), opening: name }, ...account.saved] : account.saved.filter((s) => s.slug !== slug || s.moves !== moves);
-    about = moves;
-    say(on ? "Saved. It's on your Me page." : "Removed from your saved openings.");
-  } catch (e) { say((e as Error).message); }
-  finally { keep.disabled = false; draw(); }
+    while (told !== on()) { const to = on(); await api("PUT", "/saved", { slug, moves, on: to }); told = to; }
+    if (account === mine && about === moves) say(told ? "Saved. It's on your Me page." : "Removed from your saved openings.");
+  } catch (e) { turn(told); if (account === mine) { about = moves; say((e as Error).message); } }
+  finally { sending.delete(moves); draw(); }
 }
 
 async function choose() {

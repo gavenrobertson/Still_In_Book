@@ -193,7 +193,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
     <h2>More like this for {SIDES[f.side]}</h2>
     <ul class="alike">
       {alike.map((a) => (
-        <li><a href={url(`/openings/${a.slug}/`)}>
+        <li><a data-astro-prefetch href={url(`/openings/${a.slug}/`)}>
           <Diagram moves={a.main} flip={a.side === "b"} label="" thumb />
           <span><strong>{a.name}</strong><span class="more">{a.blurb}</span></span>
         </a></li>

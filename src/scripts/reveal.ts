@@ -13,5 +13,9 @@ let hold = 0;
 fallen.classList.add("waits");
 new IntersectionObserver(([e], watch) => {
   clearTimeout(hold);
-  if (e.isIntersecting) hold = window.setTimeout(() => { fallen.classList.replace("waits", "played"); watch.disconnect(); }, scrollY ? 200 : 1200);
+  if (e.isIntersecting) hold = window.setTimeout(() => {
+    watch.disconnect();
+    fallen.classList.replace("waits", "played");
+    Promise.allSettled(fallen.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => fallen.dispatchEvent(new Event("landed")));
+  }, scrollY ? 200 : 1200);
 }, { threshold: 0.6 }).observe(fallen.querySelector(".floor")!);

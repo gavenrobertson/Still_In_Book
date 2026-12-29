@@ -21,7 +21,7 @@
   --check: 6px;
   --checks: repeating-conic-gradient(var(--red) 0 25%, var(--paper) 0 50%) 0 0 / calc(2 * var(--check)) calc(2 * var(--check));
 
-  --font-display: "Gabarito Variable", "Arial Rounded MT Bold", sans-serif;
+  --font-display: "Gabarito Variable", "Gabarito Stand-in", "Arial Rounded MT Bold", sans-serif;
   --font-body: "Literata Variable", Georgia, serif;
 
   --text-xs: 0.8125rem;
@@ -43,18 +43,22 @@
   --radius-control: 6px;
   --control: 44px;
   --header: 64px;
-  --header-slim: 56px;
+  --header-slim: 62px;
+  /* The gap between the island and the edge of the screen. */
+  --shore: var(--space-2);
   /* How much of the screen the menu covers once you've scrolled. */
   --bar: var(--header);
   --page: 1360px;
   --gutter: clamp(16px, 4vw, 52px);
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-settle: cubic-bezier(0.3, 1.2, 0.4, 1);
   --ease-fall: cubic-bezier(0.33, 0, 0.67, 0.33);
   --dur-fast: 150ms;
   --dur-move: 260ms;
   --dur-reveal: 600ms;
 }
+@media (min-width: 720px) and (min-height: 501px) { :root { --header: 80px; --header-slim: 68px; --shore: var(--space-3); } }
 .follows { --bar: var(--header-slim); }
 /* Phones held sideways: the menu doesn't follow, so the board gets the full height. */
 @media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { :root { --bar: 0px; } }

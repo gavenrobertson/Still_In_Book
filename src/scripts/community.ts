@@ -72,6 +72,9 @@ function nobody(filtered: boolean) {
   box.hidden = false;
 }
 
+const ask = (p: URLSearchParams) => api<Page>("GET", `/community?${p}`);
+/** The first page of players, asked for alongside the openings instead of after them. */
+let early: { search: string; page: Promise<Page> } | null = null;
 async function load(from = 0) {
   const now = ++turn, p = params(), search = p.toString();
   clearTimeout(wait);
@@ -79,10 +82,13 @@ async function load(from = 0) {
   chips();
   if (from) p.set("from", String(from));
   let page: Page;
-  try { page = await api<Page>("GET", `/community?${p}`); }
+  const first = early?.search === p.toString() ? early.page : null;
+  early = null;
+  try { page = await (first ?? ask(p)); }
   catch (e) {
     if (now !== turn) return;
     $("count").textContent = (e as Error).message;
+    $("join").hidden = false;
     if (!from) { shown = []; list.replaceChildren(); $("none").hidden = true; }
     $("more").textContent = "Try again";
     $("foot").hidden = false;
@@ -108,6 +114,8 @@ document.querySelectorAll<HTMLElement>("[data-try]").forEach((b) => b.addEventLi
 $("more").addEventListener("click", () => load(shown.length));
 
 read();
+early = { search: params().toString(), page: ask(params()) };
+early.page.catch(() => { /* load() says so. */ });
 // The openings give each row its board, and what you play marks the ones you share. The list still works without either.
 Promise.all([
   file<Opening[]>("/data/openings.json").then((o) => { openings = o; }, () => {}),

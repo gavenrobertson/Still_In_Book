@@ -1,4 +1,5 @@
 // The library: every filter narrows the static list in place, and the address keeps up so a view can be shared.
+import { reducedMotion } from "../lib/motion";
 import { moveText, movesParam, url } from "../lib/text";
 
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
@@ -104,6 +105,42 @@ function update(push = true) {
   if (push) save(want);
 }
 
+// ---- cards glide to their new places when a filter or the order changes ("Filter reflow" from the owner's library)
+let moving: Animation[] = [];
+const ghosts = new Set<Element>();
+/** Not for typing: a list that moves on every letter is slower to read. */
+function reflow(change: () => void) {
+  if (reducedMotion() || view === "lines") return change();
+  const tall = innerHeight, top = (el: HTMLElement) => el.getBoundingClientRect().top;
+  const was = new Map(items.filter((it) => !it.el.hidden).map((it) => [it.el, it.el.getBoundingClientRect()]));
+  moving.forEach((a) => a.cancel());
+  moving = [];
+  ghosts.forEach((g) => g.remove());
+  ghosts.clear();
+  change();
+  if (list.hidden) return;
+  const now = items.filter((it) => !it.el.hidden).map((it) => ({ el: it.el, at: it.el.getBoundingClientRect() })).filter(({ at }) => at.bottom > 0 && at.top < tall).sort((a, b) => a.at.top - b.at.top);
+  const settle = getComputedStyle(document.documentElement).getPropertyValue("--ease-settle");
+  now.forEach(({ el, at }, i) => {
+    const old = was.get(el), by = old ? Math.max(-tall, Math.min(tall, old.top - at.top)) : 0;
+    if (old && !by) return;
+    moving.push(el.animate([old ? { transform: `translateY(${by}px)` } : { opacity: 0, transform: "scale(0.9)" }, {}], { duration: 460, delay: i * 22, easing: settle, fill: "backwards" }));
+  });
+  // What was on screen and doesn't fit any more shrinks away where it stood.
+  const from = top(list);
+  for (const [el, at] of was) {
+    if (!el.hidden || at.bottom <= 0 || at.top >= tall) continue;
+    const ghost = el.cloneNode(true) as HTMLElement;
+    ghost.hidden = false;
+    ghost.inert = true;
+    ghost.className = "ghost";
+    ghost.style.top = `${at.top - from}px`;
+    ghosts.add(ghost);
+    list.append(ghost);
+    ghost.animate([{}, { opacity: 0, transform: "scale(0.9)" }], { duration: 160, easing: "ease-in", fill: "forwards" }).finished.then(() => { ghost.remove(); ghosts.delete(ghost); }, () => {});
+  }
+}
+
 // ---- "Did you mean": the closest word the book knows, for names that are hard to spell
 let vocab: string[] | null = null;
 function suggest(k: Query) {
@@ -161,7 +198,7 @@ function chips(active: HTMLInputElement[]) {
     btn.textContent = b.name === "eco" ? `ECO ${text}` : text;
     btn.insertAdjacentHTML("beforeend", cross);
     btn.setAttribute("aria-label", `Remove filter: ${text}`);
-    btn.addEventListener("click", () => { b.checked = false; page = 1; update(); (box.querySelector("button") ?? q).focus({ preventScroll: true }); });
+    btn.addEventListener("click", () => { b.checked = false; page = 1; reflow(update); (box.querySelector("button") ?? q).focus({ preventScroll: true }); });
     return btn;
   }));
   if (active.length > 1) {
@@ -169,7 +206,7 @@ function chips(active: HTMLInputElement[]) {
     btn.type = "button";
     btn.className = "all";
     btn.textContent = "Clear all";
-    btn.addEventListener("click", () => { boxes.forEach((b) => { b.checked = false; }); page = 1; update(); q.focus({ preventScroll: true }); });
+    btn.addEventListener("click", () => { boxes.forEach((b) => { b.checked = false; }); page = 1; reflow(update); q.focus({ preventScroll: true }); });
     box.append(btn);
   }
 }
@@ -193,6 +230,7 @@ function loadRows() {
 }
 
 const retry = () => { if (failed) { failed = false; wanted = null; } };
+addEventListener("online", () => { if (failed) { retry(); update(false); } });
 
 // ---- address bar
 function save(want: Record<Group, string[]>) {
@@ -215,13 +253,13 @@ function restore() {
 
 let wait = 0;
 q.addEventListener("input", () => { clearTimeout(wait); wait = window.setTimeout(() => { page = 1; retry(); update(); }, 120); });
-form.addEventListener("change", () => { page = 1; update(); });
+form.addEventListener("change", () => { page = 1; reflow(update); });
 form.addEventListener("submit", (e) => e.preventDefault());
-sort.addEventListener("change", () => { arrange(); update(); });
+sort.addEventListener("change", () => reflow(() => { arrange(); update(); }));
 document.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.addEventListener("click", () => { view = b.dataset.view as typeof view; page = 1; retry(); update(); }));
 document.querySelectorAll<HTMLElement>("[data-try]").forEach((b) => b.addEventListener("click", () => { q.value = b.dataset.try!; page = 1; update(); }));
 $("more").addEventListener("click", () => { if (view === "lines") page++; else { view = "lines"; page = 1; lib.scrollIntoView(); } update(); });
-$("clear").addEventListener("click", () => { q.value = ""; boxes.forEach((b) => { b.checked = false; }); page = 1; update(); });
+$("clear").addEventListener("click", () => { q.value = ""; boxes.forEach((b) => { b.checked = false; }); page = 1; reflow(update); });
 
 $("suggest").addEventListener("click", () => { q.value = $("suggest").textContent!; page = 1; update(); q.focus({ preventScroll: true }); });
 

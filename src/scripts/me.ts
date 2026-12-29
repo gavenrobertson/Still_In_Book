@@ -1,8 +1,9 @@
-import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
+import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedIn, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
 import { recentGames, type Recent } from "../lib/games";
 import { offer } from "../lib/offer";
 import { keyFor } from "../lib/password";
 import { addGoogle, box, checkEmail, checkNew, checkThere, form, googleLink, resetForm, signInForm } from "../lib/signin";
+import { reducedMotion } from "../lib/motion";
 import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
 import { button, el, jobColumns, jobText, openingPage, playerPage, ratingText, savedLink, type Opening } from "../lib/players";
 import { url } from "../lib/text";
@@ -51,7 +52,7 @@ function jobs() { $("jobs").replaceChildren(...jobColumns(account.playing, find,
 
 // ---- saved
 let lineNames: Map<string, string> | null = null, every = false;
-const FIRST = 6;
+const FIRST = 6, FOLD = 240;
 async function saved() {
   const list = account.saved;
   if (list.some((s) => s.moves) && !lineNames) {
@@ -72,10 +73,21 @@ async function saved() {
     rm.type = "button";
     rm.setAttribute("aria-label", `Remove ${name}`);
     rm.addEventListener("click", () => attempt(async () => {
-      rm.disabled = true;
-      try { await api("PUT", "/saved", { slug: s.slug, moves: s.moves, on: false }); account.saved = account.saved.filter((x) => x !== s); }
-      finally { await saved(); }
-      ($("saved").querySelector("a") ?? $("saved-note")).focus();
+      // It goes at once and comes back if the account couldn't be told. The row folds away first, so a second press can't land on the next one's Remove.
+      const told = api("PUT", "/saved", { slug: s.slug, moves: s.moves, on: false }).then(() => null, (e: Error) => e);
+      account.saved = account.saved.filter((x) => x !== s);
+      li.inert = true;
+      li.style.overflow = "clip";
+      if (reducedMotion()) li.style.opacity = "0";
+      else li.animate({ height: [`${li.offsetHeight}px`, "0px"], opacity: [1, 0] }, { duration: FOLD, easing: "ease-in-out", fill: "forwards" });
+      await new Promise((r) => setTimeout(r, FOLD));
+      await saved();
+      ($("saved").querySelector("a") ?? $("saved-note")).focus({ preventScroll: true });
+      const wrong = await told;
+      if (!wrong) return;
+      account.saved = [...account.saved, s].sort((a, b) => b.created - a.created);
+      await saved();
+      throw wrong;
     }));
     li.append(a, rm);
     return li;
@@ -280,16 +292,21 @@ async function start() {
       f.querySelector("input")!.focus();
     })));
   }
-  if (said) history.replaceState(null, "", location.pathname);
+  // The menu's "Sign up" and "Sign in" each open their own form.
+  const sign = params.get("sign");
+  if (said || sign) history.replaceState(null, "", location.pathname);
   const tell = () => { if (said) problem(PROBLEMS[said] ?? PROBLEMS.failed); };
+  const early = signedIn() ? file<Opening[]>("/data/openings.json").catch(() => null) : null;
   try { account = await me(); }
   catch (e) { $("out").hidden = false; return problem((e as Error).message); }
   if (!account.user) {
-    $("enter").replaceChildren(signInForm(account, "/me/"));
+    const f = signInForm(account, "/me/", sign === "in" || sign === "up" ? { mode: sign === "in" ? "in" : "new" } : {});
+    $("enter").replaceChildren(f);
+    if (sign && !said) f.querySelector("input")!.focus({ preventScroll: matchMedia("(min-width: 900px)").matches });
     $("out").hidden = false;
     return tell();
   }
-  try { openings = await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
+  try { openings = await early ?? await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
   who(); jobs(); practice(); community(); chess();
   $("in").hidden = false;
   tell();

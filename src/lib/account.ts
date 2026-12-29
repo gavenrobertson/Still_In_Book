@@ -35,7 +35,7 @@ export const lapsed = !id && !!get("localStorage", FLAG);
 export const accountId = () => id;
 export const signedIn = () => !!id;
 /** The copy in localStorage is how other tabs hear about it. */
-const pin = (to: string | null) => { id = to; if (get("localStorage", FLAG) !== to) keep("localStorage", FLAG, to); };
+const pin = (to: string | null) => { id = to; document.documentElement.classList.toggle("signed-in", !!to); if (get("localStorage", FLAG) !== to) keep("localStorage", FLAG, to); };
 export const signedOutHere = () => pin(null);
 const listeners: (() => void)[] = [];
 const switched = () => { asked = null; document.querySelectorAll<HTMLDialogElement>("dialog.ask").forEach((d) => d.close()); listeners.forEach((f) => f()); };
@@ -51,8 +51,9 @@ export function onSwitch(then: () => void) {
 
 export async function api<T = unknown>(method: "GET" | "PUT" | "POST" | "DELETE", path: string, data?: unknown): Promise<T> {
   let res: Response;
+  const body = data ? JSON.stringify(data) : undefined;
   const headers: Record<string, string> = { ...(data ? { "Content-Type": "application/json" } : {}), ...(method !== "GET" && id ? { "X-Account": id } : {}) };
-  try { res = await fetch(url(`/api${path}`), { method, headers, body: data ? JSON.stringify(data) : undefined }); }
+  try { res = await fetch(url(`/api${path}`), { method, headers, body, /* A change still arrives if they leave the page straight after. Browsers cap these at 64 KB. */ keepalive: method !== "GET" && (body?.length ?? 0) < 30_000 }); }
   catch { throw new Error("We couldn't reach your account. Check your connection, then try again."); }
   const out = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (res.status === 401) { asked = null; pin(null); }

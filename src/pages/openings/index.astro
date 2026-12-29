@@ -35,6 +35,8 @@ const facets = [
   <div class="wrap lib" data-library>
     <div class="rail">
       <details class="filters" data-filters open>
+        {/* Closed before it is drawn on narrow screens, so the list below never jumps up. */}
+        <script is:inline>if (!matchMedia("(min-width: 1000px)").matches) document.currentScript.parentElement.open = false;</script>
         <summary><span>Filters</span><span data-active-count></span></summary>
         <form data-form>
           {facets.map((g) => (
@@ -75,7 +77,7 @@ const facets = [
             data-i={i} data-side={f.side} data-first={firstMoveGroup(f)} data-kind={f.kind} data-style={f.style.join(" ")} data-level={f.level}
             data-common={f.common} data-eco={f.vols.split("").join(" ")} data-n={f.count} data-moves={f.main.join(" ")} data-aka={f.aka} data-codes={[...new Set(f.lines.map((l) => l.eco))].join(" ")}
           >
-            <a href={url(`/openings/${f.slug}/`)}>
+            <a data-astro-prefetch href={url(`/openings/${f.slug}/`)}>
               <Diagram moves={f.main} flip={f.side === "b"} label="" animate={false} thumb />
               <span class="body">
                 <span class="name">{f.name}</span>

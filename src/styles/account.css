@@ -111,16 +111,6 @@
 }
 @media (min-width: 700px) { .keeps > div { grid-template-columns: 14rem minmax(0, 1fr); } }
 @media (min-width: 1000px) { .jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* Five links and the mark have to share a phone's width. */
-@media (max-width: 459px) {
-  .site-head .wrap { gap: var(--space-2); }
-  .site-head nav ul { gap: var(--space-1); }
-  .site-head nav a { padding-inline: var(--space-1); font-size: var(--text-s); justify-content: center; }
-}
-@media (max-width: 359px) {
-  .site-head nav ul { gap: 0; }
-  .site-head nav a { font-size: var(--text-xs); }
-}
 
 /* ---- the community part of the Me page, and Chess.com ---- */
 .tick { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control); cursor: pointer; }
@@ -148,5 +138,3 @@
 .job h3 + .slot, .job h3 + .tallies { margin-top: var(--space-3); }
 .mine .who-plays { flex-basis: 100%; }
 /* The header has room for a shorter word on phones. */
-.site-head .short { display: none; }
-@media (max-width: 639px) { .site-head .long { display: none; } .site-head .short { display: inline; } }

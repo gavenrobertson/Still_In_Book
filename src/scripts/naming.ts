@@ -1,7 +1,9 @@
 // The naming board: play anything, see what it's called, find out when you've left book.
 import { Chess, type Move } from "chess.js";
 import { Board, reducedMotion } from "../lib/board";
+import { rover } from "./rover";
 import { loadBook, type Book } from "../lib/book";
+import { keepTrying } from "../lib/again";
 import { describe } from "../lib/describe";
 import { moveText, movesParam, plyLabel, readMoves, splitName, url } from "../lib/text";
 
@@ -20,6 +22,7 @@ let timer = 0;
 let all = false; // "Show more" was pressed for this position
 let codes: "" | "loading" | "failed" = "";
 
+const knight = walk && rover(root);
 const board = new Board($("board"), {
   targets: (from) => game.moves({ square: from as never, verbose: true }).map((m) => m.to),
   onMove: (from, to) => { stop(); return play(pick(from, to)); },
@@ -72,6 +75,7 @@ function render() {
   $<HTMLButtonElement>("undo").disabled = $<HTMLButtonElement>("reset").disabled = !hist.length;
   if (book) { name(book, hist); step(); }
   $("note").textContent = note(hist);
+  knight?.move(hist.length);
   if (keepsUrl) history.replaceState(null, "", hist.length ? `?m=${movesParam(hist.map((m) => m.san))}` : location.pathname);
 }
 
@@ -228,15 +232,20 @@ if (walk) { roomy.addEventListener("change", () => { if (book && inBook()) repli
 // ---- set up the pieces once, back rank first
 if (!reducedMotion()) {
   const el = $("board");
-  el.querySelectorAll<SVGElement>(".piece").forEach((p, i) => p.style.setProperty("--in", `${(i % 16) * 24}ms`));
+  el.querySelectorAll<SVGElement>(".piece").forEach((p, i) => {
+    // On the home page they fall from above the screen, a file at a time. Pieces come in reading order: ranks 8, 7, 2, 1.
+    const row = [0, 1, 6, 7][i >> 3];
+    p.style.setProperty("--in", walk ? `${(i % 8) * 60 + (3 - (i >> 3)) * 55}ms` : `${(i % 16) * 24}ms`);
+    p.style.setProperty("--drop", `${row + 3}`);
+  });
   el.classList.add("intro");
-  setTimeout(() => el.classList.remove("intro"), 900);
+  setTimeout(() => el.classList.remove("intro"), walk ? 1050 : 900);
 }
 
-loadBook().then((b) => {
+keepTrying(loadBook, () => {
+  $("note").textContent = "The opening names didn't load. We'll keep trying. The board still works.";
+}).then((b) => {
   book = b;
-  if (keepsUrl) for (const san of readMoves(new URLSearchParams(location.search).get("m"))) { try { game.move(san); } catch { break; } }
+  if (keepsUrl && !game.history().length) for (const san of readMoves(new URLSearchParams(location.search).get("m"))) { try { game.move(san); } catch { break; } }
   render();
-}).catch(() => {
-  $("note").textContent = "The opening names didn't load. Check your connection and reload the page. The board still works.";
 });

@@ -11,14 +11,19 @@ import Sprite from "../components/Sprite.astro";
 import stats from "../data/generated/stats.json";
 import { url } from "../lib/text";
 
-interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "community" | "me"; /** Keeps the page out of search engines. */ hidden?: boolean }
-const { title, description, current, hidden } = Astro.props;
-const nav = [
+interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "community" | "me"; /** Keeps the page out of search engines. */ hidden?: boolean; /** Small data files this page always asks for, so they load with the page and not after the scripts. */ early?: string[] }
+const { title, description, current, hidden, early = [] } = Astro.props;
+interface Link { id: string; label: string; short?: string; href: string; who?: string }
+const nav: Link[] = [
   { id: "openings", label: "Openings", href: "/openings/" },
   { id: "explore", label: "Explore", href: "/explore/" },
   { id: "learn", label: "Learn", href: "/learn/" },
   { id: "community", label: "Community", short: "Players", href: "/community/" },
-  { id: "me", label: "Me", href: "/me/" },
+];
+// Which of these shows depends on whether you're signed in (see .member and .guest in base.css).
+const you: Link[] = [
+  { id: "me", label: "Me", href: "/me/", who: "member" },
+  { id: "in", label: "Sign in", href: "/me/?sign=in", who: "guest" },
 ];
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 ---
@@ -34,29 +39,36 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <meta property="og:description" content={description} />
     {hidden && <meta name="robots" content="noindex" />}
     {canonical && !hidden && <link rel="canonical" href={canonical} />}
+    {early.map((path) => <link rel="preload" as="fetch" href={url(path)} crossorigin />)}
     <link rel="icon" type="image/svg+xml" href={url("/favicon.svg?v=2")} />
-    <script is:inline>document.documentElement.classList.add("js")</script>
+    <script is:inline>document.documentElement.classList.add("js"); if (!document.referrer.startsWith(location.origin)) document.documentElement.classList.add("arriving"); try { document.documentElement.classList.toggle("signed-in", /(?:^|; )sib-account=[\w-]/.test(document.cookie)); } catch {}</script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <Sprite />
     <header class="site-head" data-head>
-      <div class="head-bar"><div class="wrap">
-        <a class="brand" href={url("/")} aria-label="Still in Book, home">
-          <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
-          <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
-        </a>
-        <nav aria-label="Main">
-          <ul>
-            {nav.map((n) => <li><a href={url(n.href)} data-astro-prefetch aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
-          </ul>
-          <span class="head-line" aria-hidden="true"></span>
-        </nav>
-      </div><div class="head-edge" aria-hidden="true"></div></div>
+      <div class="head-bar">
+        <div class="head-row">
+          <a class="brand" href={url("/")} aria-label="Still in Book, home">
+            <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
+            <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
+          </a>
+          <nav aria-label="Main">
+            <ul>
+              {[...nav, ...you].map((n) => <li class={n.who}><a href={url(n.href)} data-astro-prefetch aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
+              <li class="guest"><a class="btn primary head-join" href={url("/me/?sign=up")}><span class="long">Sign up</span><span class="short">Join</span></a></li>
+            </ul>
+            {/* The same words in white on ink. Only the square the marker stands on shows (scripts/header.ts). */}
+            <div class="marker" aria-hidden="true">{[...nav, ...you].map((n) => <span class={n.who} data-long={n.label} data-short={n.short ?? n.label}></span>)}</div>
+          </nav>
+        </div>
+        <div class="head-edge" aria-hidden="true"></div>
+      </div>
     </header>
     <main id="main"><slot /></main>
     <footer class="site-foot">
       <Fallen />
+      <div class="wrap toys"><p aria-hidden="true">The pieces are loose. Pick one up.</p><button class="link" type="button" data-stand hidden>Stand them up again</button></div>
       <div class="wrap">
         <img src={url("/brand/book-logo-on-dark.svg")} alt="Still in Book" width="193" height="60" loading="lazy" />
         <ul>
@@ -72,6 +84,6 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
         </div>
       </div>
     </footer>
-    <script>import "../scripts/header"; import "../scripts/reveal"; import "../scripts/peek";</script>
+    <script>import "../scripts/header"; import "../scripts/reveal"; import "../scripts/peek"; import "../scripts/loose";</script>
   </body>
 </html>

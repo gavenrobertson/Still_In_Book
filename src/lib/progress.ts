@@ -74,6 +74,9 @@ async function send() {
   if (refused.length) throw new Error(refusal(refused.length));
 }
 
+// A run finished without a connection goes as soon as there is one.
+addEventListener("online", () => { if (signedIn()) send().catch(() => {}); });
+
 /** Saves a finished run for whoever was signed in when it began. Clean runs are asked again later; a run with misses comes back tomorrow. */
 export function record(line: Pick<Saved, "slug" | "name" | "moves" | "side">, misses: number, who = accountId()): Saved | null {
   const at = key(who), store = read(at);

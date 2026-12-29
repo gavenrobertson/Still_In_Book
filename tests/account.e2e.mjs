@@ -362,6 +362,68 @@ test("username, second sign-in, sign out, and delete", async () => {
   assert.deepEqual(page.errors, []);
 });
 
+test("the menu's Sign up and Sign in open their own forms, and the button gives way to Me", async () => {
+  const page = await visitor("/");
+  await page.getByRole("link", { name: "Sign up" }).click();
+  await page.getByRole("heading", { name: "Create your account" }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "enter-email");
+  assert.ok(page.url().endsWith("/me/"));
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await signIn(page, "joiner");
+  await page.goto(`${s.site}/`, { waitUntil: "networkidle" });
+  assert.ok(await page.getByRole("link", { name: "Me", exact: true }).isVisible());
+  assert.ok(await page.getByRole("link", { name: "Sign up" }).isHidden());
+  await page.goto(`${s.site}/me/`);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "Sign up" }).waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("Save and Remove answer at once, and go back if the account can't be told", async () => {
+  const page = await visitor("/");
+  await signIn(page, "quick");
+  await page.goto(`${s.site}/openings/italian-game/`, { waitUntil: "networkidle" });
+  const keep = page.locator("[data-keep]"), note = page.locator("[data-mine-note]");
+  let sent = [], fail = false;
+  await page.route("**/api/saved", async (r) => { sent.push(r.request().postDataJSON().on); await new Promise((go) => setTimeout(go, 500)); if (fail) await r.abort(); else await r.continue(); });
+  await keep.click();
+  assert.equal(await keep.innerText(), "Saved");
+  assert.ok(!(await note.innerText()).includes("Saved."), "it doesn't say so until it's true");
+  await note.filter({ hasText: "Saved. It's on your Me page." }).waitFor();
+  // Off, on and off again while the first is still going: only the way it ended up is sent after it.
+  sent = [];
+  for (let i = 0; i < 3; i++) await keep.click();
+  await note.filter({ hasText: "Removed" }).waitFor();
+  assert.deepEqual(sent, [false]);
+  fail = true;
+  await keep.click();
+  assert.equal(await keep.innerText(), "Saved");
+  await note.filter({ hasText: "couldn't reach" }).waitFor();
+  assert.equal(await keep.innerText(), "Save opening");
+  fail = false;
+  for (const slug of ["italian-game", "sicilian-defense"]) {
+    await page.goto(`${s.site}/openings/${slug}/`, { waitUntil: "networkidle" });
+    await keep.click();
+    await note.filter({ hasText: "Saved." }).waitFor();
+  }
+  await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  const rows = page.locator("[data-saved] li");
+  fail = true;
+  sent = [];
+  await rows.first().getByRole("button", { name: /^Remove/ }).dblclick();
+  await page.waitForFunction(() => document.querySelectorAll("[data-saved] li").length === 1);
+  await page.locator("[data-problem]", { hasText: "couldn't reach" }).waitFor();
+  assert.equal(await rows.count(), 2, "it comes back");
+  assert.deepEqual(sent, [false], "a double press removes one");
+  // Leaving straight after pressing still saves.
+  await page.unroute("**/api/saved");
+  await rows.first().getByRole("button", { name: /^Remove/ }).click();
+  await page.goto(`${s.site}/learn/`);
+  await page.goto(`${s.site}/me/`, { waitUntil: "networkidle" });
+  assert.equal(await rows.count(), 1);
+});
+
 test("the form explains mistakes, and works from the keyboard", async () => {
   const page = await visitor("/me/");
   const email = page.getByLabel("Email", { exact: true }), pass = page.getByLabel("Password", { exact: true }), bad = page.locator(".enter [role=alert]");
@@ -596,7 +658,7 @@ test("the header and the community fit the narrowest phones", async () => {
     const page = await visitor("/community/", { viewport: { width, height } });
     await page.locator(".people > li, .none:visible").first().waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-    const links = await page.locator(".site-head nav a").evaluateAll((all) => all.map((a) => { const b = a.getBoundingClientRect(); return [b.left, b.right, b.height]; }));
+    const links = await page.locator(".site-head nav a").evaluateAll((all) => all.filter((a) => a.offsetWidth).map((a) => { const b = a.getBoundingClientRect(); return [b.left, b.right, b.height]; }));
     assert.equal(links.length, 5);
     for (const [i, [left, right, tall]] of links.entries()) assert.ok(right <= width && tall >= 44 && (!i || left >= links[i - 1][1]), `${width}: ${links}`);
     await page.context().close();

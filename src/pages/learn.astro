@@ -34,7 +34,7 @@ const rows = STARTERS.flatMap((s) => [s.slug, s.swap].map((slug) => ({ f: get(sl
     <p class="soft intro">Two choices for each job. Pick one from each pair and you'll have an answer in most of your games.</p>
     <ul class="six">
       {rows.map(({ f, job }) => (
-        <li><a href={url(`/openings/${f.slug}/?learn=${f.side}`)}>
+        <li><a data-astro-prefetch href={url(`/openings/${f.slug}/?learn=${f.side}`)}>
           <Diagram moves={f.main} flip={f.side === "b"} label="" thumb />
           <span><span class="job">{job}</span><strong>{f.name}</strong><span class="san">{moveText(f.main.slice(0, 6))}</span></span>
         </a></li>

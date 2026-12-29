@@ -4,7 +4,7 @@ import { url } from "../../lib/text";
 import "../../styles/pages.css";
 import "../../styles/community.css";
 ---
-<Base title="A player | Still in Book" description="What one player plays as White and as Black, and the openings they've saved." current="community" hidden>
+<Base early={["/data/openings.json"]} title="A player | Still in Book" description="What one player plays as White and as Black, and the openings they've saved." current="community" hidden>
   <section class="on-red page-head">
     <div class="wrap">
       <p class="crumb"><a href={url("/community/")}>Community</a></p>

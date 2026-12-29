@@ -4,7 +4,7 @@ import { url } from "../lib/text";
 import "../styles/library.css";
 import "../styles/community.css";
 ---
-<Base title="Find other players | Still in Book" description="Search for players by username or opening, and see what they play as White and as Black." current="community">
+<Base early={["/data/openings.json"]} title="Find other players | Still in Book" description="Search for players by username or opening, and see what they play as White and as Black." current="community">
   <section class="on-red lib-head">
     <div class="wrap">
       <div>
@@ -34,7 +34,7 @@ import "../styles/community.css";
     <ul class="people" data-people></ul>
     <p class="actions" data-foot hidden><button class="btn" type="button" data-more>Show more</button></p>
     <div class="none" data-none hidden></div>
-    <p class="soft small join" data-join>Only people who choose to be here are shown. <a href={url("/me/#community")}>Add yourself from your Me page</a>.</p>
+    <p class="soft small join" data-join hidden>Only people who choose to be here are shown. <a href={url("/me/#community")}>Add yourself from your Me page</a>.</p>
     <noscript><p>Turn on JavaScript to search for players.</p></noscript>
   </section>
 </Base>

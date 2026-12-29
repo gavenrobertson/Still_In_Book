@@ -3,6 +3,7 @@ import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
 import { Board } from "../lib/board";
 import { loadBook, type Book } from "../lib/book";
+import { keepTrying } from "../lib/again";
 import { describe, PIECE } from "../lib/describe";
 import { record, when } from "../lib/progress";
 import { moveText, movesParam, plyLabel, readMoves, url } from "../lib/text";
@@ -340,9 +341,10 @@ if (!line.length) load(select.options[0].value.split("_"));
 stop();
 const as = params.get("learn");
 if (as) { if (as === "w" || as === "b") side = as; setMode("learn"); if (params.has("recall")) begin("recall"); }
-loadBook().then((b) => {
+// Until it loads, moves get their computed description.
+keepTrying(loadBook).then((b) => {
   book = b;
   nodes = b.walk(line.map((m) => m.san));
   if (mode === "watch" && at) say.replaceChildren(moveNote(at - 1));
   else if (mode === "learn" && stage === "follow" && line[at]?.color === side) say.replaceChildren(...(at ? [moveNote(at - 1)] : []), moveNote(at, "Your move: "));
-}).catch(() => { /* Moves still get their computed description. */ });
+});

@@ -32,7 +32,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   /* --hatch: the diagonal hatch as a tile, red on whatever is behind it (see tokens.css) */
   /* --checks: red squares on paper as a tile, each --check wide (see tokens.css) */
 
-  --font-display: "Gabarito Variable", "Arial Rounded MT Bold", sans-serif;
+  --font-display: "Gabarito Variable", "Gabarito Stand-in", "Arial Rounded MT Bold", sans-serif;
   --font-body:    "Literata Variable", Georgia, serif;
 
   --text-xs: 0.8125rem; --text-s: 0.9375rem; --text-m: 1.0625rem; --text-l: 1.375rem;
@@ -46,10 +46,12 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   --radius-control: 6px;   /* the logo book's own corner */
   --radius-none: 0;
 
-  --header: 64px;          /* the menu at the top of a page */
-  --header-slim: 56px;     /* the menu once it follows you, checkered edge included */
+  --header: 64px;          /* space kept for the menu at the top of a page; 80px from 720px wide */
+  --header-slim: 62px;     /* how far down the small island reaches; 68px from 720px wide */
+  --shore: 8px;            /* the gap around the island; 12px from 720px wide */
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-settle: cubic-bezier(0.3, 1.2, 0.4, 1);   /* the menu and the opening cards only: goes a touch past, then settles */
   --ease-fall: cubic-bezier(0.33, 0, 0.67, 0.33);  /* speeds up all the way down, then stops */
   --dur-fast: 150ms;
   --dur-move: 260ms;       /* one piece moving one square or eight */
@@ -73,6 +75,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - On phones the opening's name, the board and its buttons fit one screen, 375 by 667 included.
 - Every board has solid dark squares, printed or playable. The owner asked for this. Small ones get a heavier piece outline.
 - Home page, first screen: the page is the board. The board's squares carry on past its edge in two reds on the left and white and `--red-wash` on the right, at the same size and lined up with it. The headline, and then the opening's name, sets one line of type per row. A name with a long word steps down in size but keeps to the rows. The moves played sit above the first row. On phones the pawn's walk runs along the top of the board, so every move shows it.
+- The menu is an island: a white bar with an ink border, clear of the edges, with the page's own red or squares running up behind it. The current page sits on an ink square. "Sign up" is the one red button in it ("Join" on phones), and people who are signed in see "Me" instead.
 - Home page picks: six large squares, a board and its words by turns, like the board itself. From 768px each board sits beside its words, and from 1240px all six squares show. Narrower than that, one column, board first.
 
 ## Color rules
@@ -83,20 +86,24 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 
 ## Motion
 The rule: **if something moves, it's a chess piece or it's a line being ruled.**
-- Page load: the board sets itself up once, back rank to pawns, under 700 ms.
+- Page load: the board sets itself up once, back rank to pawns, under 700 ms. On the home page the set falls onto it from above the screen, a file at a time, in about a second.
+- Home page, red page: a black knight lands after the set and makes a knight's move, two squares then one, each time a move is played. It keeps to squares without words on them: it jumps again if it has to, and leaves when there's no clear square.
 - Diagrams play themselves from the starting position to the shown position when they scroll into view, once, in about a second.
 - Boards on hover: resting on a line opens a 320px board that plays its moves once. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
 - Section rules draw from left to right as they enter.
 - Home page, first screen: a pawn walks a strip of 37 squares, a starting square and one for each move of the longest line in the book. It steps forward with every book move and back with every take-back. Leave the book and it steps onto a hatched square and falls over, as the king does in the footer. Come back by another move order and it gets up, with the hatched squares left behind it.
-- Footer: once its strip of board is on screen, pieces fall onto a strip of board, one per square, and the king lands last and tips over. Once per page view, under 1.5 seconds. They speed up as they fall and stop dead. Nowhere else on the site has falling pieces.
-- Menu: the red line under the current page is ruled across to the link you point at or tab to, and back again.
+- Footer: once its strip of board is on screen, pieces fall onto a strip of board, one per square, and the king lands last and tips over. Once per page view, under 1.5 seconds. They speed up as they fall and stop dead. The home page's set is the only other thing that falls. Once they've landed they're loose: pick one up, throw it, knock the others over. A button stands them up again.
+- Buttons: a press moves the button down 2px straight away, so a tap on a phone is answered before anything loads.
+- Openings page: change a filter or the order and the cards glide to their new places, in 460ms. Not while typing in the search box.
+- Me page: a removed opening folds away in 240ms, so a second press can't land on the next one.
+- Menu: the ink square under the current page glides to the link you point at or tab to, and back again. Its front edge leads and its back edge catches up.
 - Two things move that aren't pieces or lines, on purpose:
-  - The menu. It scrolls away with the page, then a slimmer one drops in from the top in under 400ms and stays. Its checkered edge is ruled in from left to right as it lands. On phones held sideways it stays at the top of the page, so the board gets the full height.
+  - The menu. Scroll, and the island draws in from full width to a small one in the middle while its checkered edge slides out, in 460ms. It opens again at the top. For someone arriving from elsewhere it first drops in from the top. On phones held sideways it stays at the top of the page, so the board gets the full height.
   - Groups of lines slide open, so the list below doesn't jump.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
-- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays at the top without dropping in, and the footer's pieces are already standing.
+- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up.
 
 ## Signature
 - **The one idea:** book is the part of the game that's already written.
@@ -119,7 +126,8 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 ### Chosen on purpose
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
-- Falling pieces and a menu that drops in: the owner asked for both. Each is one short movement, once, and the pieces stay in the footer.
+- Falling pieces, loose pieces and an island menu: the owner asked for all three. The island's corners are the same 6px as every control, so it isn't a pill.
+- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide" and "Filter reflow"), with its timings. Their curve goes slightly past and settles, the only places that's allowed.
 - A hard-edged CSS gradient draws the checks. It has no blending: every edge is a square's edge.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
 - Google's "G" in its own four colours on the sign-in button: Google requires its mark unaltered. The colours live only inside that mark.
@@ -132,3 +140,10 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - Bounce/elastic easing; scrolljacking; animating every element
 - Mixed padding, near-miss alignment, text overflow
 - Filler copy: "Unleash", "Supercharge", "Seamless", "Elevate", "Empower", "Journey", "Boost your workflow"; any line a competitor could use unchanged
+
+## Feeling fast
+- Nothing moves once it's drawn. Late content gets its room first, the footer waits below the screen, and the stand-in font takes up the same width as Gabarito.
+- Save and Remove answer at once and tell the account after. If that fails they go back and say why. Anything about privacy, passwords or who can see you waits for the account to confirm.
+- Links to openings start loading when they're pointed at or touched.
+- When the connection drops, the page keeps trying by itself.
+- No spinners, skeletons or progress bars: nothing here takes long enough to need one.

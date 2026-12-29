@@ -313,40 +313,50 @@ test("touch: the practice list and a phone held sideways", async () => {
 });
 });
 
-test("the menu leaves with the page, drops back in slimmer, and returns to its place without moving anything", async () => {
+const settled = (page) => page.locator(".site-head").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+
+test("the island draws in when you scroll, stays, and opens again at the top, without moving the page", async () => {
   for (const [path, viewport] of [["/", { width: 1280, height: 860 }], ["/", { width: 375, height: 667 }], ["/openings/", { width: 375, height: 667 }], ["/openings/italian-game/", { width: 768, height: 1024 }]]) {
     const page = await open(path, { reducedMotion: "no-preference", viewport });
-    const head = page.locator("[data-head]"), bar = head.locator(".head-bar");
+    const bar = page.locator(".head-bar"), wide = viewport.width >= 720;
     const start = () => page.evaluate(() => document.querySelector("main").getBoundingClientRect().top + scrollY);
-    const first = await start();
-    const top = async () => (await bar.boundingBox()).y;
-    await page.evaluate(() => scrollTo(0, 70));
-    await page.waitForTimeout(100);
-    assert.ok(await top() <= -66, "it scrolls away first");
-    await page.evaluate(() => scrollTo(0, 1500));
-    await page.locator("[data-head].pinned").waitFor();
-    await bar.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-    assert.equal(await top(), 0);
-    assert.equal((await bar.boundingBox()).height, 58);
-    assert.ok(await head.locator(".head-edge").isVisible());
-    for (const a of await head.locator("nav a").all()) assert.ok((await a.boundingBox()).height >= 44);
-    await page.evaluate(() => scrollTo(0, 900));
-    await page.waitForTimeout(100);
-    assert.equal(await top(), 0, "it stays on the way up");
+    await settled(page);
+    const first = await start(), full = await bar.boundingBox();
+    assert.ok(full.y >= 8 && full.x >= 8 && full.x + full.width <= viewport.width - 8, "clear of the edges");
+    await page.evaluate(() => scrollTo(0, 700));
+    await page.locator(".site-head.small").waitFor();
+    await settled(page);
+    const small = await bar.boundingBox();
+    assert.equal(small.y, 8);
+    assert.equal(small.height, wide ? 60 : 54);
+    if (wide) assert.ok(small.width < full.width - 30 && Math.abs(small.x + small.width / 2 - viewport.width / 2) < 1, "smaller, and in the middle");
+    assert.equal(await page.locator(".head-row").evaluate((el) => el.scrollWidth - el.clientWidth), 0, "everything fits");
+    for (const a of await page.locator(".site-head nav a:visible").all()) assert.ok((await a.boundingBox()).height >= 44);
     assert.equal(await start(), first, "the page below stays where it was");
     await page.evaluate(() => scrollTo(0, 0));
-    await page.waitForFunction(() => !document.querySelector("[data-head]").classList.contains("pinned"));
-    assert.equal((await bar.boundingBox()).height, 66);
+    await page.waitForFunction(() => !document.querySelector(".site-head").classList.contains("small"));
+    await settled(page);
+    assert.deepEqual(await bar.boundingBox(), full);
     assert.deepEqual(page.errors, []);
     await page.context().close();
   }
 });
 
-test("the red line follows the pointer and the keyboard, then goes back to the current page", async () => {
+test("the menu drops in for someone arriving, and holds still between our own pages", async () => {
+  const page = await open("/", { reducedMotion: "no-preference" });
+  const drops = () => page.locator(".head-bar").evaluate((el) => getComputedStyle(el).animationName);
+  assert.equal(await drops(), "drop-in");
+  await page.click(".site-head nav a >> text=Learn");
+  await page.waitForURL("**/learn/");
+  assert.equal(await drops(), "none");
+});
+
+test("the marker glides to the link you point or tab to, then goes back to the current page", async () => {
   const page = await open("/learn/");
   const under = (name) => page.waitForFunction((name) => {
-    const a = [...document.querySelectorAll(".site-head nav a")].find((x) => x.textContent.startsWith(name)).getBoundingClientRect(), l = document.querySelector(".site-head .head-line").getBoundingClientRect();
-    return Math.abs(a.left - l.left) < 1 && Math.abs(a.width - l.width) < 1;
+    const nav = document.querySelector(".site-head nav"), m = nav.querySelector(".marker"), css = getComputedStyle(m), n = nav.getBoundingClientRect();
+    const a = [...nav.querySelectorAll("a")].find((x) => x.textContent.startsWith(name)).getBoundingClientRect();
+    return css.visibility === "visible" && Math.abs(a.left - n.left - parseFloat(css.getPropertyValue("--l"))) < 1 && Math.abs(m.offsetWidth - parseFloat(css.getPropertyValue("--r")) - (a.right - n.left)) < 1;
   }, name);
   await under("Learn");
   await page.hover(".site-head nav a >> text=Openings");
@@ -358,6 +368,27 @@ test("the red line follows the pointer and the keyboard, then goes back to the c
   await under("Openings");
   await page.keyboard.press("Tab");
   await under("Explore");
+  const none = await open("/privacy/");
+  assert.equal(await none.locator(".marker").evaluate((el) => getComputedStyle(el).visibility), "hidden");
+  // The white copy of the words sits exactly over the real ones.
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const off = await page.evaluate(() => { const shown = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()), a = shown(".site-head nav a:not(.btn)"), b = shown(".marker span"); return a.length === b.length ? Math.max(...a.map((r, i) => Math.abs(r.left - b[i].left) + Math.abs(r.width - b[i].width))) : 99; });
+    assert.ok(off < 1, `${width}: ${off}`);
+  }
+});
+
+test("signed out, the menu offers Sign up and Sign in; signed in, it shows Me", async () => {
+  const shown = (page) => page.locator(".site-head nav a").evaluateAll((all) => all.filter((a) => a.offsetWidth).map((a) => a.innerText.trim()));
+  for (const width of [1280, 768, 375, 320]) {
+    const page = await open("/", { viewport: { width, height: 700 } });
+    assert.deepEqual(await shown(page), width >= 720 ? ["Openings", "Explore", "Learn", "Community", "Sign in", "Sign up"] : ["Openings", "Explore", "Learn", "Players", "Join"]);
+    assert.equal(await page.locator(".head-row").evaluate((el) => el.scrollWidth - el.clientWidth), 0, `${width}`);
+    await page.context().addCookies([{ name: "sib-account", value: "someone", url: page.url() }]);
+    await page.reload();
+    assert.deepEqual(await shown(page), ["Openings", "Explore", "Learn", width >= 720 ? "Community" : "Players", "Me"]);
+    await page.context().close();
+  }
 });
 
 test("pieces fall into the footer once, and the king tips over", async () => {
@@ -393,18 +424,19 @@ test("the pieces wait until their strip of board is on screen and has stayed the
 test("the menu stays clear of pop-up boards, and leaves the screen to the board on a phone held sideways", async () => {
   const page = await open("/openings/italian-game/", { reducedMotion: "no-preference" });
   const row = page.locator(".rows a[data-peek]").first();
-  await row.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 75));
-  await page.locator("[data-head].pinned").waitFor();
-  await page.waitForTimeout(400);
+  await row.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 85));
+  await page.locator(".site-head.small").waitFor();
+  await page.waitForTimeout(600);
   await row.hover();
   await page.locator(".peek").first().waitFor();
-  assert.ok((await page.locator(".peek").first().boundingBox()).y >= 58);
+  assert.ok((await page.locator(".peek").first().boundingBox()).y >= 68);
   const phone = await open("/", { reducedMotion: "no-preference", viewport: { width: 667, height: 375 } });
+  assert.ok(await phone.evaluate(() => !!document.elementFromPoint(300, 30).closest(".head-bar")), "it's there at the top");
   await phone.evaluate(() => scrollTo(0, 400));
   await phone.waitForTimeout(400);
-  assert.ok((await phone.locator(".site-head .head-bar").boundingBox()).y < -66);
+  assert.ok((await phone.locator(".head-bar").boundingBox()).y < -60);
   await phone.setViewportSize({ width: 375, height: 667 });
-  await phone.waitForFunction(() => document.querySelector(".head-bar").getBoundingClientRect().top === 0);
+  await phone.waitForFunction(() => document.querySelector(".head-bar").getBoundingClientRect().top === 8);
 });
 
 test("the picks stay square at every width that sets them side by side", async () => {
@@ -422,7 +454,7 @@ test("without motion or without JavaScript the menu stays put and the pieces hav
     await page.mouse.move(600, 400);
     await page.mouse.wheel(0, 5000);
     await page.waitForTimeout(300);
-    assert.equal((await page.locator(".site-head .head-bar").boundingBox()).y, 0);
+    assert.equal((await page.locator(".site-head .head-bar").boundingBox()).y, 12);
     const floor = await page.locator(".fallen .floor").boundingBox();
     for (const p of await page.locator(".fallen .drop svg:not(.king)").all()) { const b = await p.boundingBox(); assert.ok(b.y + b.height > floor.y && b.y < floor.y, "standing on the board"); }
     await page.context().close();
@@ -521,6 +553,197 @@ test("every opening's name fits the big headline", async () => {
     assert.deepEqual(bad, [], `${width}`);
     await page.context().close();
   }
+});
+
+test("the set falls onto the board and is ready to play, and the knight makes knight's moves on empty squares", async () => {
+  const page = await open("/", { reducedMotion: "no-preference", viewport: { width: 1440, height: 900 } });
+  await page.waitForFunction(() => !document.querySelector(".intro") && document.querySelector(".rover").style.visibility === "visible");
+  const where = () => page.evaluate(() => {
+    const k = document.querySelector(".rover"), t = new DOMMatrix(k.style.transform), sq = parseFloat(k.style.width), b = document.querySelector("[data-board]").getBoundingClientRect(), h = document.querySelector(".opener .head").getBoundingClientRect();
+    return { x: (h.left + t.e - b.left - 2) / sq, y: (h.top + t.f - b.top - 2) / sq };
+  });
+  let was = await where();
+  for (const [from, to] of [["e2", "e4"], ["c7", "c5"], ["g1", "f3"], ["d7", "d6"], ["d2", "d4"]]) {
+    await tap(page, from, to);
+    const now = await where(), step = [Math.abs(now.x - was.x), Math.abs(now.y - was.y)].map(Math.round).sort().join();
+    assert.equal(step, "1,2");
+    assert.ok([now.x, now.y].every((n) => Math.abs(n - Math.round(n)) < 0.05), "on a square");
+    was = now;
+  }
+  const phone = await open("/", { viewport: { width: 375, height: 667 } });
+  await phone.waitForFunction(() => document.querySelector(".rover").style.visibility === "visible");
+  const box = await phone.locator(".rover").boundingBox(), head = await phone.locator(".opener .head").boundingBox();
+  assert.ok(box.x >= -1 && box.x + box.width <= 376 && box.y >= head.y - 1 && box.y + box.height <= head.y + head.height + 1);
+  assert.deepEqual([...page.errors, ...phone.errors], []);
+});
+
+test("the footer's pieces can be thrown about, stay in their strip, come to rest and stand up again", async () => {
+  for (const viewport of [{ width: 1280, height: 860 }, { width: 375, height: 667 }]) {
+    const page = await open("/privacy/", { reducedMotion: "no-preference", viewport });
+    await page.locator(".fallen").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.locator(".fallen.loose").waitFor();
+    const spots = () => page.locator(".drop svg:visible use").evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }));
+    const before = await spots(), q = await page.locator(".drop svg:has([href='#q'])").boundingBox(), stage = await page.locator(".drop").boundingBox();
+    const [x, y] = [q.x + q.width / 2, q.y + q.height * 0.7];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(60);
+    assert.ok((await spots()).every((s, i) => Math.abs(s[1] - before[i][1]) <= 2), "nothing jumps when you pick one up");
+    await page.mouse.move(x, y - q.height, { steps: 5 });
+    await page.mouse.move(x + 3 * q.width, y - 20, { steps: 4 });
+    await page.mouse.up();
+    let last = "", now = "x";
+    for (let i = 0; i < 40 && last !== now; i++) { last = now; await page.waitForTimeout(300); now = JSON.stringify(await spots()); }
+    assert.equal(last, now, "it all comes to rest");
+    assert.notEqual(now, JSON.stringify(before));
+    assert.ok(Math.max(...JSON.parse(now).map((p) => p[1])) < stage.y + stage.height && (await page.locator(".drop svg:has([href='#q']) use").boundingBox()).y > stage.y + stage.height - 2.2 * q.height, "the thrown one fell back down");
+    // Then the drawing stops too: nothing changes for a quarter of a second, within eight.
+    await page.evaluate(() => { window.drew = performance.now(); new MutationObserver(() => { window.drew = performance.now(); }).observe(document.querySelector(".drop"), { subtree: true, attributes: true }); });
+    await page.waitForFunction(() => performance.now() - window.drew > 250, null, { timeout: 8000 });
+    const slack = q.height * 0.35; // The boxes measured here are bigger than the turned shapes inside them.
+    for (const [l, t, r, b] of JSON.parse(now)) assert.ok(l > -slack && r < viewport.width + slack && t > stage.y - slack && b < stage.y + stage.height + slack, `${[l, t, r, b]}`);
+    await page.click("[data-stand]");
+    await page.waitForTimeout(1700);
+    assert.deepEqual(await spots(), before);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }
+});
+
+test("picking up the first piece is quick, so a fast flick isn't lost", async () => {
+  const page = await open("/privacy/", { reducedMotion: "no-preference" });
+  await page.locator(".fallen").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.locator(".fallen.loose").waitFor();
+  const took = await page.evaluate(() => {
+    const queen = document.querySelector(".drop svg:has([href='#q'])"), r = queen.getBoundingClientRect(), start = performance.now();
+    // A made-up pointer can't be captured, which is the last thing that happens and doesn't matter here.
+    document.querySelector(".drop").setPointerCapture = () => {};
+    queen.querySelector("use").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.7 }));
+    return performance.now() - start;
+  });
+  assert.ok(await page.locator(".fallen.held").count());
+  assert.ok(took < 100, `${took} ms`);
+  await page.context().close();
+});
+
+test("a finger can carry a piece, and still scrolls the page from anywhere else in the strip", async () => {
+  const page = await open("/privacy/", { reducedMotion: "no-preference", viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+  await page.locator(".fallen").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.locator(".fallen.loose").waitFor();
+  const cdp = await page.context().newCDPSession(page), top = () => page.evaluate(() => Math.round(scrollY));
+  const swipe = async (x, y, dy) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 8; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / 8 }] }); await page.waitForTimeout(20); }
+  };
+  const lift = () => cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const queen = page.locator(".drop svg:has([href='#q'])"), q = await queen.boundingBox(), was = await top();
+  await swipe(q.x + q.width / 2, q.y + q.height * 0.7, -60);
+  await page.waitForTimeout(150);
+  assert.ok((await queen.locator("use").boundingBox()).y < q.y - 30, "it came along");
+  assert.equal(await top(), was, "and the page stayed");
+  await lift();
+  await page.waitForTimeout(1500);
+  const s = await page.locator(".drop").boundingBox();
+  await swipe(s.x + s.width * 0.36, s.y + 12, 80);
+  await lift();
+  await page.waitForTimeout(300);
+  assert.ok((await top()) < was - 20, "the empty part scrolls");
+  await page.context().close();
+});
+
+test("the footer's pieces only come loose once they've fallen, and resizing doesn't drop them again", async () => {
+  const page = await open("/privacy/", { reducedMotion: "no-preference" });
+  const strip = page.locator(".fallen");
+  await strip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(80);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(2200);
+  assert.ok(!/loose|played/.test(await strip.getAttribute("class")), "a glimpse isn't enough");
+  await strip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.locator(".fallen.loose").waitFor();
+  const moving = () => page.locator(".drop").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+  assert.equal(await moving(), 0);
+  const q = await page.locator(".drop svg:has([href='#q'])").boundingBox();
+  await page.mouse.move(q.x + q.width / 2, q.y + q.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1200, height: 860 });
+  await page.waitForTimeout(100);
+  assert.equal(await moving(), 0);
+  await page.context().close();
+});
+
+test("the small island always fits, whichever way the screen is turned, and shows where the keyboard is", async () => {
+  const page = await open("/openings/", { reducedMotion: "no-preference", viewport: { width: 768, height: 1024 } });
+  await page.evaluate(() => scrollTo(0, 500));
+  await page.locator(".site-head.small").waitFor();
+  for (const [width, height] of [[1024, 768], [1100, 800], [720, 900], [860, 900], [375, 667], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(650);
+    const bar = await page.locator(".head-bar").boundingBox();
+    assert.equal(await page.locator(".head-row").evaluate((el) => el.scrollWidth - el.clientWidth), 0, `${width}`);
+    assert.ok(bar.x >= 7 && bar.x + bar.width <= width - 7, `${width}`);
+  }
+  await page.locator(".brand").focus();
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => { const a = document.activeElement, css = getComputedStyle(a, "::after"); return [a.getAttribute("aria-current"), css.borderTopWidth, css.borderTopColor, css.zIndex]; });
+  assert.deepEqual(ring, ["page", "2px", "oklch(1 0 0)", "1"]);
+  await page.context().close();
+});
+
+test("cards glide when a filter or the order changes, not while typing, and end up in order", async () => {
+  const page = await open("/openings/", { reducedMotion: "no-preference", viewport: { width: 1280, height: 860 } });
+  const gliding = () => page.locator("[data-list]").evaluate((el) => el.getAnimations({ subtree: true }).length);
+  const names = () => page.locator("[data-list] li:not([hidden]) .name").allTextContents();
+  await page.selectOption("[data-sort]", "az");
+  assert.ok(await gliding() > 2);
+  await page.locator("[data-form] input[name=side][value=b]").check();
+  await page.locator("[data-form] input[name=first][value=e4]").check(); // before the last one has finished
+  await page.waitForTimeout(900);
+  assert.equal(await gliding(), 0);
+  assert.equal(await page.locator(".ghost").count(), 0);
+  const left = await names();
+  assert.ok(left.length > 3);
+  assert.deepEqual(left, [...left].sort((a, b) => a.localeCompare(b)));
+  assert.equal(await page.locator("[data-list] li:not([hidden])").evaluateAll((all) => all.every((el) => el.dataset.side === "b" && getComputedStyle(el).transform === "none")), true);
+  await page.fill("[data-q]", "caro");
+  await page.waitForTimeout(170);
+  assert.equal(await gliding(), 0);
+  const calm = await open("/openings/", {});
+  await calm.selectOption("[data-sort]", "az");
+  assert.equal(await calm.locator("[data-list]").evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+  await calm.context().close();
+  await page.context().close();
+});
+
+test("nothing jumps while a page loads", async () => {
+  for (const viewport of [{ width: 375, height: 667 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+    await Promise.all(["/", "/openings/", "/openings/italian-game/", "/community/", "/me/"].map(async (path) => {
+      const page = await (await browser.newContext({ viewport })).newPage();
+      // Fonts come late, as they do on a slow phone.
+      await page.route("**/*.woff2", async (r) => { await new Promise((go) => setTimeout(go, 500)); await r.continue(); });
+      await page.addInitScript(() => { window.moved = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.moved += e.value; }).observe({ type: "layout-shift", buffered: true }); });
+      await page.goto(SITE + path, { waitUntil: "networkidle" });
+      await page.waitForTimeout(400);
+      const moved = await page.evaluate(() => window.moved);
+      assert.ok(moved < 0.05, `${path} at ${viewport.width}: ${moved}`);
+      await page.context().close();
+    }));
+  }
+});
+
+test("the book is asked for again by itself after the connection drops", async () => {
+  const page = await (await browser.newContext()).newPage();
+  let down = true;
+  await page.route("**/data/graph.json", (r) => (down ? r.abort() : r.continue()));
+  await page.goto(SITE + "/");
+  await page.getByText("We'll keep trying").waitFor();
+  await page.click("[data-board] [data-sq=e2]");
+  await page.click("[data-board] [data-sq=e4]");
+  down = false;
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.locator("[data-family]", { hasText: "King's Pawn Game" }).waitFor({ timeout: 1500 });
+  await page.context().close();
 });
 
 test("no page uses an id twice, and every box has its label", async () => {
