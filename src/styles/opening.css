@@ -5,7 +5,7 @@
 .opening .blurb { font-size: var(--text-m); color: var(--red-soft); max-width: 44ch; }
 @media (min-width: 900px) { .opening .head { padding-block: var(--space-5) var(--space-5); } .opening .blurb { font-size: 1.1875rem; line-height: 1.5; } }
 
-.opening .next { display: grid; gap: var(--space-4); align-content: start; }
+.opening .next { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
 /* Two or three choices, one picked. The paper square glides to the one you press ("Tab pill glide" from the owner's library). */
 .modes { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 2px solid var(--paper); border-radius: var(--radius-control); overflow: hidden; }
 .modes::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(100% / 3); background: var(--paper); }
@@ -74,29 +74,16 @@
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-3) var(--space-4); margin: 0; padding-top: var(--space-4); border-top: 2px solid var(--paper); font-family: var(--font-display); }
 .facts dt { font-weight: 500; font-size: var(--text-s); line-height: 1.4; color: var(--red-soft); }
 .facts dd { margin: 0; font-weight: 700; font-size: var(--text-m); line-height: 1.3; }
-/* On a computer the red page takes everything the board doesn't need, and what's on it grows to match. */
+/* On a computer everything keeps to the middle of the window. The red page reads like a scoresheet: the same width and the same rules all the way down. */
 @media (min-width: 900px) and (min-height: 501px) {
-  :root:has(.opening) { --page: clamp(1360px, 100vw, 2240px); } /* The menu and the sections below keep to the same edges. */
-  .opening.spread { grid-template-columns: minmax(0, 1fr) max(50vw, min(58.33vw, 100vh - var(--header) - 200px + 2 * var(--gutter))); }
-  .opening .next { display: flex; flex-direction: column; }
-  .opening .facts { margin-top: auto; }
+  .opening .mine { display: grid; grid-template-columns: 1fr 1fr; }
+  .opening .mine > :is(h2, p, .who-plays) { grid-column: 1 / -1; }
+  .opening .mine .btn { padding-inline: var(--space-2); }
+  .opening .more-on { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-3); }
+  .opening .more-on a { justify-self: start; }
+  .opening .facts { display: block; padding-top: 0; }
+  .opening .facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; padding-block: var(--space-2); border-bottom: 1px solid var(--red-line); }
 }
-@media (min-width: 1200px) and (min-height: 700px) {
-  .opening .fit .big, .opening.spread .head .big { font-size: clamp(2.25rem, min(14cqi, 13vh), 8.5rem); }
-  .opening .blurb { font-size: var(--text-l); line-height: 1.45; max-width: none; }
-  .opening .head .modes button { min-height: 56px; font-size: var(--text-l); }
-  .opening .does, .opening .pick, .opening .pick select, .opening .mine .btn, .opening .more-on, .opening .facts dd { font-size: 1.1875rem; }
-  .opening .pick select, .opening .mine .btn { min-height: 52px; }
-  .opening .score li { grid-template-columns: 3.5rem 1fr 1fr; font-size: var(--text-l); }
-  .opening .score .mv { min-height: 48px; }
-  .opening .mine h2 { font-size: var(--text-l); }
-  .opening .replies button { min-height: 52px; font-size: 1.1875rem; }
-}
-@media (min-width: 1600px) and (min-height: 700px) {
-  .opening .facts { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 0; }
-  .opening .stage { margin-inline: 0 auto; }
-}
-
 
 .note p + p { margin-top: var(--space-1); }
 .note .bad { font-family: var(--font-display); font-weight: 700; color: var(--red); }

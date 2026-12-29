@@ -556,6 +556,12 @@ test("linking Chess.com takes proof, and the newest proof wins", async () => {
   assert.deepEqual([old.ratings, old.checked], [{ rapid: 1310 }, null]);
   assert.deepEqual((await find("q=magnus99")).players[0].chess, { name: "Magnus99", ratings: { rapid: 1310 }, partly: true }, "the ones we never looked up aren't called unrated");
   assert.equal((await find("q=magnus99&rating=1200-1599")).total, 1);
+  const seen = async () => (await (await fetch(`${s.site}/api/players/${(await b.me()).user.name}`)).json()).chess;
+  s.chess.down = true;
+  assert.deepEqual(await seen(), { name: "Magnus99", ratings: { rapid: 1310 }, partly: true }, "the page still opens when Chess.com is down");
+  s.chess.down = false;
+  assert.deepEqual(await seen(), { name: "Magnus99", ratings: { rapid: 1310, blitz: 1500 } }, "anyone's look fills in the rest");
+  s.sql(`UPDATE chess SET ratings = NULL WHERE user_id = '${b.id}'`);
   assert.deepEqual((await (await b.send("POST", "/api/chess")).json()).chess.ratings, { rapid: 1310, blitz: 1500 });
   s.sql(`UPDATE chess SET checked = 0 WHERE user_id = '${b.id}'`);
   s.chess.down = true;

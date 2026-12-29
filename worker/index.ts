@@ -170,7 +170,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
   const profile = path.match(/^\/api\/players\/([A-Za-z0-9_-]{3,20})$/);
   if (req.method === "GET" && (profile || path === "/api/community")) {
     if (!(await env.LOOKS.limit({ key: visitorKey(req) })).success) throw new Problem(429, "That's a lot of searches. Wait a minute, then try again.");
-    return profile ? player(profile[1], env, BOOK) : community(url, env, BOOK);
+    return profile ? player(profile[1], env, BOOK, ctx) : community(url, env, BOOK);
   }
   const user = await userFor(req, env);
   if (at === "GET /api/me") return json({ google: googleReady(env), resets: resetsReady(env), ...(user ? await everything(user, env) : { user: null }) }, 200, noteWho(req, user?.id ?? ""));

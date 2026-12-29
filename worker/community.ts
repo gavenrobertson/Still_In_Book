@@ -1,6 +1,6 @@
 // Finding other players. Only people who chose to be listed are ever returned, and never their email or account id.
 import { json, note, Problem, visitorKey, type Env, type User } from "./env";
-import { ratingsOf } from "./chess";
+import { fillRatings, ratingsOf } from "./chess";
 import { lookOf } from "./look";
 import { wrongName } from "./names";
 
@@ -43,8 +43,16 @@ export async function community(url: URL, env: Env, book: Book) {
   });
 }
 
-export async function player(name: string, env: Env, book: Book) {
-  const u = await env.DB.prepare(`SELECT u.id, u.name, u.created, u.look, c.name AS chess, c.rating, c.pace, c.ratings ${FROM} WHERE ${SEEN} AND u.name = ?`).bind(name).first<Found & { created: number; look: string | null }>();
+export async function player(name: string, env: Env, book: Book, ctx: ExecutionContext) {
+  const read = () => env.DB.prepare(`SELECT u.id, u.name, u.created, u.look, c.name AS chess, c.rating, c.pace, c.ratings ${FROM} WHERE ${SEEN} AND u.name = ?`).bind(name).first<Found & { created: number; look: string | null }>();
+  let u = await read();
+  if (u?.chess && !u.ratings) {
+    const fill = fillRatings(env, u.id).catch((e) => console.error(e));
+    ctx.waitUntil(fill);
+    // The page doesn't wait long for Chess.com. If it's slow, the next look has them.
+    await Promise.race([fill, new Promise((r) => setTimeout(r, 2500))]);
+    u = await read();
+  }
   if (!u) throw new Problem(404, "No player in the community has that name.");
   const [playing, saved] = await env.DB.batch([
     env.DB.prepare("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job DESC, rank").bind(u.id),

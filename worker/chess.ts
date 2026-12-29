@@ -59,6 +59,19 @@ export async function claimChess(req: Request, env: Env, user: User, name: unkno
   return json({ chess: chessView(await chessRow(env, user.id).first<Row>()) });
 }
 
+async function rate(env: Env, id: string, row: Row) {
+  const r = await rating(env, row.name);
+  await env.DB.prepare("UPDATE chess SET rating = ?, pace = ?, ratings = ?, checked = ? WHERE user_id = ? AND player = ? AND linked = 1").bind(r.rating, r.pace, r.ratings, now(), id, row.player).run();
+}
+/** Someone linked before we kept every rating gets the rest the first time anyone looks at them. After that their own page keeps them up to date. */
+export async function fillRatings(env: Env, id: string) {
+  const row = await chessRow(env, id).first<Row>();
+  if (!row?.linked || row.ratings) return;
+  if (!(await env.TRIES.limit({ key: `fill ${id}` })).success || !(await env.SIGNINS.limit({ key: "chess" })).success) return;
+  // The name may belong to someone else by now.
+  if ((await profile(env, row.name))?.player_id === row.player) await rate(env, id, row);
+}
+
 /** Looks for the code, or brings a linked account's rating up to date. */
 export async function checkChess(req: Request, env: Env, user: User) {
   const row = await chessRow(env, user.id).first<Row>();
@@ -81,8 +94,7 @@ export async function checkChess(req: Request, env: Env, user: User) {
     ]);
   }
   // Being linked doesn't wait on the rating.
-  const r = await rating(env, row.name).catch(() => null);
-  if (r) await env.DB.prepare("UPDATE chess SET rating = ?, pace = ?, ratings = ?, checked = ? WHERE user_id = ? AND player = ? AND linked = 1").bind(r.rating, r.pace, r.ratings, now(), user.id, row.player).run();
+  await rate(env, user.id, row).catch(() => null);
   return json({ chess: chessView(await chessRow(env, user.id).first<Row>()) });
 }
 /** The linked player's games, handed straight on to their own page: which months there are, or one month's games. We never read or keep them.
