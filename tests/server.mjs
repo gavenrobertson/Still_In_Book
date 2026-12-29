@@ -23,6 +23,12 @@ function google(people, chess) {
       res.writeHead(302, { Location: to.href });
       return res.end();
     }
+    const played = url.pathname.match(/^\/pub\/player\/([^/]+)\/games\/(archives|\d{4}\/\d{2})$/);
+    if (played) {
+      const months = chess.down ? null : chess[played[1]]?.months;
+      if (!months) return send(chess.down ? 503 : 404, {});
+      return played[2] === "archives" ? send(200, { archives: Object.keys(months).map((m) => `https://api.chess.com/pub/player/${played[1]}/games/${m}`) }) : send(200, { games: months[played[2]] ?? [] });
+    }
     const who = url.pathname.match(/^\/pub\/player\/([^/]+)(\/stats)?$/);
     if (who) {
       chess.agents.push(req.headers["user-agent"]);

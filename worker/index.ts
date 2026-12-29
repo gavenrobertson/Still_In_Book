@@ -1,7 +1,7 @@
 // The account API. Pages are static files; only /api/* reaches this code.
 import openings from "../src/data/generated/slugs.json";
 import { backTo, begin, finish, forgetCookies, googleReady, noteWho, signOut, unlink, userFor } from "./auth";
-import { checkChess, chessRow, chessView, claimChess, dropChess } from "./chess";
+import { checkChess, chessGames, chessRow, chessView, claimChess, dropChess } from "./chess";
 import { community, isBarred, player, report, setListed } from "./community";
 import { wrongName } from "./names";
 import { addGoogle, change, enter, forgot, join, removePassword, reset, resetsReady, type Entry } from "./password";
@@ -174,6 +174,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
   if (at === "GET /api/me/export") {
     return json({ exported: new Date().toISOString(), ...(await rows(user, env)) }, 200, { "Content-Disposition": 'attachment; filename="still-in-book.json"' });
   }
+  if (at === "GET /api/chess/games") return chessGames(env, user, url.searchParams.get("month"));
   const { success } = await env.WRITES.limit({ key: user.id });
   if (!success) throw new Problem(429, "That's a lot of changes at once. Wait a minute, then try again.");
   switch (at) {

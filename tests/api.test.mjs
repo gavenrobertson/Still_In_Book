@@ -534,6 +534,24 @@ test("linking Chess.com takes proof, and the newest proof wins", async () => {
   assert.equal((await b.me()).chess, null);
 });
 
+test("games are handed on only to the player who linked the account", async () => {
+  const a = visitor(), game = { rules: "chess", pgn: "x" };
+  await a.signIn("gamer");
+  s.chess.gamer1 = { name: "Gamer1", id: 7100, months: { "2026/12": [game] } };
+  assert.equal((await visitor().go("/api/chess/games")).status, 401);
+  assert.equal((await a.go("/api/chess/games")).status, 400);
+  const { chess } = await (await a.send("PUT", "/api/chess", { name: "gamer1" })).json();
+  assert.equal((await a.go("/api/chess/games")).status, 400, "not before it's proved");
+  s.chess.gamer1.location = chess.code;
+  await a.send("POST", "/api/chess");
+  assert.equal((await (await a.go("/api/chess/games")).json()).archives.length, 1);
+  assert.deepEqual((await (await a.go("/api/chess/games?month=2026/12")).json()).games, [game]);
+  for (const m of ["../../erik", "2026/13", "", "2026/12/pgn"]) assert.equal((await a.go(`/api/chess/games?month=${encodeURIComponent(m)}`)).status, 400, m);
+  s.chess.down = true;
+  assert.equal((await a.go("/api/chess/games")).status, 502);
+  s.chess.down = false;
+});
+
 test("a code runs out after a day", async () => {
   const a = visitor();
   await a.signIn("slowlink");

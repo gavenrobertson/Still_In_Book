@@ -56,7 +56,7 @@ Once Chess.com is linked, `/me/` can also show what the player's recent games re
 ## How it's built
 - The site stays static. One Cloudflare Worker adds `/api/*`, backed by a D1 database called `still-in-book`.
 - Tables: `chess` (linked account and rating), `reports`, `barred` (hidden usernames), `users`, `identities` (Google id), `passwords` (email, salt, scrambled password), `resets` (hashed, one hour), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`.
-- Recent Chess.com games are read by the player's own browser, not by our server: a month of games can be several megabytes, and the games are none of our business.
+- Recent Chess.com games are handed on by our server unread and unkept, and worked through in the player's own browser: a month of games can be several megabytes, too much for the free plan's computing time. (Asking Chess.com straight from the browser was tried first, but it can answer with a robot check there.)
 - Sessions use a secure, HTTP-only cookie. Every write checks the session and the request's origin, and is rate limited.
 - Signing in for the first time offers to bring over the practice lines already in the browser.
 
