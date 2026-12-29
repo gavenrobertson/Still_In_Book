@@ -4,9 +4,10 @@ import { beginLink, sessionHash, startSession, unlink } from "./auth";
 import { json, Problem, random, sha256, visitorKey, type Env, type User } from "./env";
 
 const now = () => Math.floor(Date.now() / 1000);
-const LASTS = 1800, AGAIN = 300, DAY = 86_400;
-/** Reset emails a day: to one address, and in all, so a flood can't run up a bill. */
-const MOST = { each: 5, all: 200 };
+const LASTS = 3600, AGAIN = 300, DAY = 86_400;
+/** Reset emails a day. After `each`, an address gets another only once it has no working link, so asking on someone's behalf never leaves them without one.
+ *  `asker` is for one network. `all` keeps a flood from running up a bill, and only half of it can go to addresses nobody has yet shown are theirs. */
+const MOST = { each: 5, asker: 8, all: 200 };
 export const resetsReady = (env: Env) => !!(env.EMAIL && env.RESET_FROM);
 
 export interface Entry { email: string; key: string; current: string; code: string }
@@ -65,7 +66,7 @@ export async function enter(req: Request, env: Env, data: Partial<Entry>) {
 /** Changes the email, the password or both, or adds them to an account that signs in with Google. */
 export async function change(req: Request, env: Env, user: User, data: Partial<Entry>) {
   const email = emailOf(data.email), { salt, hash } = await fresh(keyOf(data.key)), had = await prove(env, user, data.current), here = await sessionHash(req);
-  if (!had && !user.fresh) throw new Problem(403, "To keep your account safe, sign in with Google again first.");
+  if (!had && user.age >= 900) throw new Problem(403, "To keep your account safe, sign in with Google again first.");
   const LIVE = "EXISTS (SELECT 1 FROM sessions WHERE user_id = ?1 AND hash = ?5)";
   const [wrote] = await env.DB.batch([
     // Only if the password that was checked is still the password.
@@ -79,8 +80,7 @@ export async function change(req: Request, env: Env, user: User, data: Partial<E
   return json({ email });
 }
 export async function removePassword(req: Request, env: Env, user: User, data: Partial<Entry>) {
-  await prove(env, user, data.current);
-  return unlink(req, env, user, "email");
+  return unlink(req, env, user, "email", (await prove(env, user, data.current))?.hash);
 }
 export async function addGoogle(req: Request, env: Env, user: User, data: Partial<Entry>) {
   await prove(env, user, data.current);
@@ -92,25 +92,29 @@ export async function forgot(req: Request, env: Env, ctx: ExecutionContext, data
   if (!resetsReady(env)) throw new Problem(404, "We can't send reset emails yet.");
   const email = emailOf(data.email);
   await slow(env.TRIES, `forgot ${visitorKey(req)}`);
-  ctx.waitUntil(sendReset(new URL(req.url).origin, env, email).catch((e) => console.error("reset email failed", (e as { code?: string }).code ?? (e as Error).name)));
+  ctx.waitUntil(sendReset(new URL(req.url).origin, env, email, visitorKey(req)).catch((e) => console.error("reset email failed", (e as { code?: string }).code ?? (e as Error).name)));
   return json({ ok: true });
 }
-async function sendReset(origin: string, env: Env, email: string) {
+async function sendReset(origin: string, env: Env, email: string, asker: string) {
   const code = random(), hash = await sha256(code), t = now();
-  const [, made] = await env.DB.batch([
+  const [, made, total] = await env.DB.batch<{ n: number }>([
     env.DB.prepare("DELETE FROM resets WHERE created < ?").bind(t - DAY),
-    env.DB.prepare(`INSERT INTO resets (hash, about, created) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM passwords WHERE email = ?4)
+    env.DB.prepare(`INSERT INTO resets (hash, about, asker, created) SELECT ?1, ?2, ?5, ?3 WHERE EXISTS (SELECT 1 FROM passwords WHERE email = ?4)
       AND NOT EXISTS (SELECT 1 FROM resets WHERE about = ?2 AND created > ?3 - ${AGAIN})
-      AND (SELECT count(*) FROM resets WHERE about = ?2) < ${MOST.each} AND (SELECT count(*) FROM resets) < ${MOST.all}`).bind(hash, await sha256(email), t, email),
+      AND ((SELECT count(*) FROM resets WHERE about = ?2) < ${MOST.each} OR NOT EXISTS (SELECT 1 FROM resets WHERE about = ?2 AND used = 0 AND created > ?3 - ${LASTS}))
+      AND (SELECT count(*) FROM resets WHERE asker = ?5) < ${MOST.asker}
+      AND (SELECT count(*) FROM resets) < (SELECT CASE confirmed WHEN 1 THEN ${MOST.all} ELSE ${MOST.all / 2} END FROM passwords WHERE email = ?4)`).bind(hash, await sha256(email), t, email, await sha256(asker)),
+    env.DB.prepare("SELECT count(*) AS n FROM resets"),
   ]);
+  if (total.results[0].n >= MOST.all / 2) console.error("reset emails today", total.results[0].n);
   if (!made.meta.changes) return;
   // After the # so it stays in the browser and out of any server's logs.
   const link = `${origin}/me/#reset=${code}.${encodeURIComponent(email)}`;
   try {
     await env.EMAIL!.send({
       to: email, from: { email: env.RESET_FROM!, name: "Still in Book" }, subject: "Choose a new password",
-      text: `Someone asked for a new password for your Still in Book account.\n\nChoose one here:\n${link}\n\nThe link works once, for 30 minutes. If it wasn't you, ignore this email and nothing changes.`,
-      html: `<p>Someone asked for a new password for your Still in Book account.</p><p><a href="${link.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">Choose a new password</a></p><p>The link works once, for 30 minutes. If it wasn't you, ignore this email and nothing changes.</p>`,
+      text: `Someone asked for a new password for your Still in Book account.\n\nChoose one here:\n${link}\n\nThe link works once, for an hour. If it wasn't you, ignore this email and nothing changes.`,
+      html: `<p>Someone asked for a new password for your Still in Book account.</p><p><a href="${link.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">Choose a new password</a></p><p>The link works once, for an hour. If it wasn't you, ignore this email and nothing changes.</p>`,
     });
   } catch (e) {
     // So asking again tries again.
@@ -133,5 +137,6 @@ export async function reset(req: Request, env: Env, data: Partial<Entry>) {
   ]);
   const id = wrote.results[0]?.user_id;
   if (!id) throw new Problem(400, "That link has expired or been used. Ask for a new one.");
-  return signedIn(req, env, id, hash, { dropped: dropped.meta.changes > 0 });
+  const google = !!(await env.DB.prepare("SELECT 1 FROM identities WHERE user_id = ?").bind(id).first());
+  return signedIn(req, env, id, hash, { dropped: dropped.meta.changes > 0, google });
 }

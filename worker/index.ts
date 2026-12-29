@@ -40,7 +40,7 @@ async function rows(user: User, env: Env) {
 async function everything(user: User, env: Env) {
   const all = await rows(user, env);
   return {
-    user: { ...all.user, email: all.email, google: !!all.google, fresh: user.fresh },
+    user: { ...all.user, email: all.email, google: !!all.google, fresh: user.age < 600 },
     playing: named(all.playing), saved: named(all.saved), practice: all.practice,
   };
 }

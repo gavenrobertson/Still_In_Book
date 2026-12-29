@@ -110,7 +110,7 @@ export function signInForm(account: Account, next: string, { mode: first = lapse
       const f = form([para("We'll email you a link to choose a new password."), email.wrap], button("Email me a link", "btn primary"), async () => {
         const to = checkEmail(email.input);
         await api("POST", "/auth/forgot", { email: to });
-        const done = para(`If ${to} has an account with a password, a link is on its way. It works for 30 minutes. Nothing after five minutes? Look in your spam folder, then ask again.`);
+        const done = para(`If ${to} has an account with a password, a link is on its way. It works for an hour. Nothing after five minutes? Look in your spam folder, then ask again.`);
         done.tabIndex = -1;
         foot.replaceChildren(swap("in", "Back to sign in"));
         title.textContent = "Check your email";
@@ -163,8 +163,8 @@ export function resetForm(code: string, email: string, again: () => void) {
   root.className = "sign-in";
   root.append(form([name.wrap, pass.wrap], button("Save and sign in", "btn primary"), async () => {
     const key = await keyFor(email, checkNew(pass.input, email));
-    const { dropped } = await api<{ dropped: boolean }>("POST", "/auth/reset", { code, email, key });
-    await arriveAt(dropped ? "/me/?problem=dropped" : "/me/");
+    const { dropped, google } = await api<{ dropped: boolean; google: boolean }>("POST", "/auth/reset", { code, email, key });
+    await arriveAt(dropped ? "/me/?problem=dropped" : google ? "/me/?problem=google" : "/me/");
   }));
   const foot = document.createElement("p"), b = button("Email me a new one", "link");
   foot.className = "swap";

@@ -137,7 +137,7 @@ test("someone who joined with your address first can't block your reset, and is 
   await owner.send("POST", "/api/auth/forgot", { email });
   const code = codeIn((await mailTo(email))[0]);
   assert.equal((await squatter.send("PUT", "/api/auth/password", { email, key: key("correct horse"), current: key("correct horse") })).status, 200);
-  assert.deepEqual(await owner.reset(email, code, "really mine"), [200, { ok: true, dropped: true }]);
+  assert.deepEqual(await owner.reset(email, code, "really mine"), [200, { ok: true, dropped: true, google: false }]);
   assert.equal(owner.id, squatter.id);
   assert.equal((await squatter.me()).user, null);
   await back.google("squatter-g");
@@ -172,6 +172,16 @@ test("one address gets one email every five minutes, whatever is done to the acc
   assert.equal((await mailTo(email)).length, 1);
 });
 
+test("one network can't use up everyone's reset emails", async () => {
+  const names = Array.from({ length: 10 }, (_, i) => `crowd${i}`), greedy = visitor();
+  await Promise.all(names.map((n) => visitor().signIn(n)));
+  for (const n of names) await greedy.send("POST", "/api/auth/forgot", { email: `${n}@example.com` });
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(names.filter((n) => s.mail(`${n}@example.com`).length).length, 8);
+  await visitor().send("POST", "/api/auth/forgot", { email: "crowd9@example.com" });
+  assert.equal((await mailTo("crowd9@example.com")).length, 1, "someone else still gets theirs");
+});
+
 test("a borrowed device can't change how the account is opened", async () => {
   const a = visitor(), g = visitor();
   await a.signIn("lender");
@@ -188,6 +198,10 @@ test("a borrowed device can't change how the account is opened", async () => {
   const back = await fetch(q, { redirect: "manual" });
   assert.equal((await a.go(back.headers.get("location"))).headers.get("location"), "/me/?problem=expired");
   assert.equal((await a.me()).user.google, false);
+  // Permission to add Google covers one attempt.
+  assert.equal(await a.addGoogle("lender-g"), "/me/");
+  const flows = await visitor().google("lender-g");
+  assert.equal(flows, "/me/?welcome=");
   await g.google("only-google");
   assert.equal((await g.me()).user.fresh, true, "a Google account can add a password soon after signing in");
 });

@@ -14,7 +14,7 @@ export interface Env {
   GOOGLE_AUTH_URL?: string;
   GOOGLE_TOKEN_URL?: string;
 }
-export interface User { id: string; name: string | null; listed: number; created: number; /** Signed in on this device in the last 15 minutes. */ fresh: boolean }
+export interface User { id: string; name: string | null; listed: number; created: number; /** Seconds since signing in on this device. */ age: number }
 
 export class Problem extends Error {
   constructor(public status: number, message: string) { super(message); }

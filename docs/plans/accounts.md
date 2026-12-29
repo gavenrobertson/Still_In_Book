@@ -28,7 +28,7 @@ Lichess sign-in is removed: button, server code, tests and wording. The live dat
 - Changing or resetting a password signs out every other device.
 - Google and password accounts with the same email are never joined automatically. A signed-in player can add the other way in from `/me/`.
 
-**Forgotten passwords.** A link that works once, for 30 minutes, sent by email. Cloudflare Email Service sends it. That needs the Workers Paid plan and one of the owner's domains set up for sending. Until a sender address is set, the link is hidden and the form says passwords can't be reset yet.
+**Forgotten passwords.** A link that works once, for an hour, sent by email. Cloudflare Email Service sends it. That needs the Workers Paid plan and one of the owner's domains set up for sending. Until a sender address is set, the link is hidden and the form says passwords can't be reset yet.
 
 The first time a reset link is used, the email is proved to belong to that person, so any Google sign-in added before then is removed.
 
@@ -53,7 +53,7 @@ Once Chess.com is linked, `/me/` can also show what the player's recent games re
 
 ## How it's built
 - The site stays static. One Cloudflare Worker adds `/api/*`, backed by a D1 database called `still-in-book`.
-- Tables: `users`, `identities` (Google id), `passwords` (email, salt, scrambled password), `resets` (hashed, 30 minutes), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`, `reports`.
+- Tables: `users`, `identities` (Google id), `passwords` (email, salt, scrambled password), `resets` (hashed, one hour), `sessions` (hashed), `playing` (user, job, rank, opening), `saved`, `practice`, `reports`.
 - Sessions use a secure, HTTP-only cookie. Every write checks the session and the request's origin, and is rate limited.
 - Signing in for the first time offers to bring over the practice lines already in the browser.
 

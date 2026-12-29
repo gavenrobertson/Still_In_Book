@@ -16,6 +16,7 @@ const PROBLEMS: Record<string, string> = {
   failed: "Google didn't confirm who you are. Try again in a minute.",
   busy: "Lots of people are signing in from your network. Wait a minute, then try again.",
   dropped: "Your new password is saved. We took Google off this account, because this is the first time you've shown the email is yours. You can add it again below.",
+  google: "Your new password is saved. Google can still open this account too. If you didn't add it, remove it below, under Ways to sign in.",
   taken: "That Google account already belongs to a different account here, so we left both alone.",
 };
 let account: Account, openings: Opening[] = [];
@@ -149,7 +150,7 @@ function who() {
   ];
   $("logins").replaceChildren(...ways);
   const more: HTMLElement[] = [];
-  if (!user!.email) { const b = el("button", "btn", "Add email and password"); b.type = "button"; b.addEventListener("click", password); more.push(b); }
+  if (!user!.email) { const b = el("button", "btn", "Add email and password"); b.type = "button"; b.addEventListener("click", () => attempt(async () => { user!.fresh = !!(await me(true)).user?.fresh; password(); })); more.push(b); }
   if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => prove("Add Google", "Then you'll pick your Google account.", "Go to Google", async (current) => { location.href = (await api<{ to: string }>("POST", "/auth/link", { current })).to; })); more.push(b); }
   const row = el("p", "actions");
   row.append(...more);
