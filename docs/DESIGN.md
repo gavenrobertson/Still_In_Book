@@ -19,8 +19,10 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   --red-square: oklch(76% 0.105 32);      /* dark squares on every board */
   --red-soft:   oklch(95% 0.025 32);      /* text on red panels that isn't the headline */
   --red-line:   oklch(68% 0.135 30);      /* rules drawn on red panels */
+  --red-field:  oklch(47.5% 0.168 30);    /* the darker squares of the red page on the home screen */
   --red-wash:   oklch(95.5% 0.018 32);    /* selected rows, quiet panels */
   --ink:        oklch(21.3% 0.024 32.5);  /* logo #231512 */
+  --ink-square: oklch(29% 0.024 32.5);    /* squares on ink still to be filled */
   --ink-soft:   oklch(42% 0.03 30);
   --paper:      oklch(100% 0 0);
   --paper-deep: oklch(96.8% 0.006 30);
@@ -70,6 +72,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - Controls are at least 44 px tall on touch screens.
 - On phones the opening's name, the board and its buttons fit one screen, 375 by 667 included.
 - Every board has solid dark squares, printed or playable. The owner asked for this. Small ones get a heavier piece outline.
+- Home page, first screen: the page is the board. The board's squares carry on past its edge in two reds on the left and white and `--red-wash` on the right, at the same size and lined up with it. The headline, and then the opening's name, sets one line of type per row. A name with a long word steps down in size.
 - Home page picks: six large squares, a board and its words by turns, like the board itself. From 768px each board sits beside its words, and from 1240px all six squares show. Narrower than that, one column, board first.
 
 ## Color rules
@@ -85,6 +88,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Boards on hover: resting on a line opens a 320px board that plays its moves once. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
 - Section rules draw from left to right as they enter.
+- Home page, first screen: a pawn walks a strip of 37 squares, a starting square and one for each move of the longest line in the book. It steps forward with every book move and back with every take-back. Leave the book and it steps onto a hatched square and falls over, as the king does in the footer.
 - Footer: once its strip of board is on screen, pieces fall onto a strip of board, one per square, and the king lands last and tips over. Once per page view, under 1.5 seconds. They speed up as they fall and stop dead. Nowhere else on the site has falling pieces.
 - Menu: the red line under the current page is ruled across to the link you point at or tab to, and back again.
 - Two things move that aren't pieces or lines, on purpose:
@@ -96,7 +100,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 
 ## Signature
 - **The one idea:** book is the part of the game that's already written.
-- **Signature feature:** the naming board. The headline is replaced by the opening's name, live.
+- **Signature feature:** the naming board. The headline is replaced by the opening's name, live, and the pawn's walk shows how far into the book you got.
 - **Repeated motif:** the board. Solid red squares on every board, and a checkered edge on the menu and the footer that means "the edge of the board".
 - **Warning mark:** the diagonal hatch. It means "out of book", a missed square or "watch out", and nothing else.
 - **Pieces:** our own flat set, drawn to match the pawn in the logo.

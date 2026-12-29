@@ -5,8 +5,10 @@
   --red-square:  oklch(76% 0.105 32);
   --red-soft:    oklch(95% 0.025 32);
   --red-line:    oklch(68% 0.135 30);
+  --red-field:   oklch(47.5% 0.168 30);
   --red-wash:    oklch(95.5% 0.018 32);
   --ink:         oklch(21.3% 0.024 32.5);
+  --ink-square:  oklch(29% 0.024 32.5);
   --ink-soft:    oklch(42% 0.03 30);
   --paper:       oklch(100% 0 0);
   --paper-deep:  oklch(96.8% 0.006 30);

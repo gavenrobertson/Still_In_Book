@@ -7,7 +7,10 @@ import { moveText, movesParam, plyLabel, readMoves, splitName, url } from "../li
 
 const root = document.querySelector<HTMLElement>("[data-naming]")!;
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
-const limit = Number(root.dataset.limit);
+const walk = root.querySelector<HTMLElement>("[data-walk]");
+// Beside the big headline there's room for three moves, so the pawn's walk stays on the first screen.
+const roomy = matchMedia("(min-width: 900px)");
+const limit = () => (walk && roomy.matches ? 3 : Number(root.dataset.limit));
 const keepsUrl = location.pathname.endsWith("/explore/");
 
 const game = new Chess();
@@ -60,7 +63,7 @@ function render() {
   board.set(game.fen());
   board.mark(last ? { from: [last.from], to: [last.to] } : {});
   $<HTMLButtonElement>("undo").disabled = $<HTMLButtonElement>("reset").disabled = !hist.length;
-  if (book) name(book, hist);
+  if (book) { name(book, hist); step(); }
   $("note").textContent = note(hist);
   if (keepsUrl) history.replaceState(null, "", hist.length ? `?m=${movesParam(hist.map((m) => m.san))}` : location.pathname);
 }
@@ -84,6 +87,7 @@ function name(b: Book, hist: Move[]) {
     const [family, variation] = splitName(here.name || "No name yet");
     $("line").textContent = left ? `You left book on move ${Math.ceil((known + 1) / 2)}. Last known as:` : sans.length > 8 ? `… ${moveText(sans.slice(-6), sans.length - 6)}` : moveText(sans);
     $("family").textContent = family;
+    $("family").style.setProperty("--long", `${Math.max(...family.split(/\s|(?<=-)/).map((w) => w.length))}`);
     $("variation").textContent = variation;
     const say = left ? `Out of book. Last known as ${here.name}.` : here.name;
     if ($("live").textContent !== say) $("live").textContent = say;
@@ -106,7 +110,7 @@ function name(b: Book, hist: Move[]) {
   const next = [...b.moves(here.id)];
   const white = hist.length % 2 === 0;
   $("next-title").textContent = !hist.length ? "First moves in the book" : next.length ? `Book moves for ${white ? "White" : "Black"}` : "The book ends here";
-  const show = root.classList.contains("all") ? next : next.slice(0, limit);
+  const show = root.classList.contains("all") ? next : next.slice(0, limit());
   const items = show.map(([san, to]) => {
     const p = b.at(to);
     const li = document.createElement("li"), btn = document.createElement("button"), mv = document.createElement("span"), label = document.createElement("span");
@@ -138,6 +142,29 @@ function name(b: Book, hist: Move[]) {
   link.textContent = `Read about the ${here.family}`;
 }
 
+/** The pawn walks one square for every move that's in the book, and falls over on the first that isn't. */
+function step() {
+  if (!walk || !book) return;
+  const deepest = Number(walk.dataset.walk), known = lastIn(), left = !inBook();
+  const at = Math.min(left ? known + 1 : known, deepest);
+  const track = $("track"), pawn = track.querySelector(".pawn")!;
+  track.querySelectorAll("i").forEach((sq, i) => {
+    sq.classList.toggle("trod", i <= known && !(left && i === at));
+    sq.classList.toggle("lost", left && i === at);
+  });
+  pawn.classList.toggle("down", left);
+  track.style.setProperty("--at", `${at}`);
+  // Narrow screens show part of the strip, so it slides along to keep a few squares ahead of the pawn.
+  const shown = Number(getComputedStyle(walk).getPropertyValue("--shown"));
+  track.style.setProperty("--slide", `${Math.max(0, Math.min(deepest + 1 - shown, at - shown + 4))}`);
+  walk.classList.toggle("late", at > 20);
+  const moves = known === 1 ? "half a move" : `${known > 1 ? Math.floor(known / 2) : 0}${known % 2 ? "½" : ""} ${known === 2 ? "move" : "moves"}`;
+  $("walk-note").textContent = left ? `You stayed in book for ${moves}`
+    : !known ? `The longest line in the book is ${deepest / 2} moves`
+    : !book.moves(ids.at(-1)!).size ? `You played this line to its end: ${moves}`
+    : `Move ${Math.ceil(known / 2)} of ${deepest / 2}, still in book`;
+}
+
 /** On a phone the list sits below the board, so go back up to see what the move did. */
 function toBoard() {
   if ($("board").getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
@@ -152,13 +179,13 @@ function stop() {
   timer = 0;
   $("auto").querySelector("span")!.textContent = "Play it for me";
 }
-function step() {
+function advance() {
   if (!book || !inBook()) return stop();
   const next = [...book.moves(ids.at(-1)!).keys()];
   if (!next.length || game.history().length >= 24) return stop();
   const i = Math.min(next.length - 1, Math.floor(Math.random() ** 2.5 * Math.min(6, next.length)));
   play(next[i]);
-  timer = window.setTimeout(step, 1100);
+  timer = window.setTimeout(advance, 1100);
 }
 
 $("auto").addEventListener("click", () => {
@@ -167,12 +194,14 @@ $("auto").addEventListener("click", () => {
   if (!inBook()) undo(game.history().length - lastIn());
   if (!book.moves(ids.at(-1)!).size) undo(game.history().length);
   $("auto").querySelector("span")!.textContent = "Pause";
-  timer = window.setTimeout(step, 150);
+  timer = window.setTimeout(advance, 150);
 });
 $("undo").addEventListener("click", () => { stop(); undo(); });
 $("reset").addEventListener("click", () => { stop(); undo(game.history().length); });
 $("return").addEventListener("click", () => { stop(); undo(game.history().length - lastIn()); });
 $("flip").addEventListener("click", () => { board.flip(); });
+
+if (walk) { roomy.addEventListener("change", render); addEventListener("resize", step); }
 
 // ---- set up the pieces once, back rank first
 if (!reducedMotion()) {

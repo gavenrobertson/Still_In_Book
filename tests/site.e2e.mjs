@@ -1,6 +1,7 @@
 // Drives the built site in a browser. Start it first: npm run build && npm run preview
 import { after, before, describe, it as test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const SITE = process.env.SITE_URL || "http://localhost:4321";
@@ -434,6 +435,56 @@ test("pointing at a menu link loads the page early, and nothing loads from the s
   const early = page.waitForRequest((r) => r.url().endsWith("/openings/"));
   await page.hover(".site-head nav a >> text=Openings");
   await early;
+});
+
+const steps = (page) => page.evaluate(() => { const s = [...document.querySelectorAll(".track i")]; return { trod: s.filter((x) => x.classList.contains("trod")).length - 1, lost: s.findIndex((x) => x.classList.contains("lost")), at: +getComputedStyle(document.querySelector(".pawn")).getPropertyValue("--at"), down: document.querySelector(".pawn").classList.contains("down"), note: document.querySelector("[data-walk-note]").textContent }; });
+
+test("the pawn walks one square per book move, falls on the first that isn't, and comes back", async () => {
+  const page = await open("/");
+  assert.match((await steps(page)).note, /longest line in the book is 18 moves/);
+  await tap(page, "e2", "e4");
+  assert.deepEqual(await steps(page), { trod: 1, lost: -1, at: 1, down: false, note: "Move 1 of 18, still in book" });
+  await tap(page, "c7", "c5"); await tap(page, "g1", "f3");
+  assert.equal((await steps(page)).note, "Move 2 of 18, still in book");
+  await tap(page, "h7", "h5");
+  assert.deepEqual(await steps(page), { trod: 3, lost: 4, at: 4, down: true, note: "You stayed in book for 1½ moves" });
+  await tap(page, "a2", "a3");
+  assert.equal((await steps(page)).at, 4, "it stays where it fell");
+  await page.click("[data-return]");
+  assert.deepEqual(await steps(page), { trod: 3, lost: -1, at: 3, down: false, note: "Move 2 of 18, still in book" });
+  await page.click("[data-reset]");
+  assert.equal((await steps(page)).at, 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("the first screen fits: board, buttons and the pawn's walk", async () => {
+  for (const [width, height, whole] of [[1440, 900, true], [1280, 720, true], [1024, 768, true], [1920, 1080, true], [768, 1024, true], [375, 667, false], [360, 640, false], [932, 430, false], [667, 375, false]]) {
+    const page = await open("/", { viewport: { width, height } });
+    const box = await page.evaluate(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(); return { wide: document.documentElement.scrollWidth, walk: b(".walk").bottom, controls: b("[data-board]").bottom + 56, head: b(".opener .big").right, page: b(".opener .head").right }; });
+    assert.equal(box.wide, width);
+    assert.ok(box.head <= box.page);
+    if (whole) assert.ok(box.walk <= height + 1, `${width}x${height}: the walk ends at ${box.walk}`);
+    else if (width < 600) assert.ok(box.controls <= height + 24, `${width}x${height}: the buttons end at ${box.controls}`);
+    await page.context().close();
+  }
+});
+
+test("every opening's name fits the big headline", async () => {
+  const names = JSON.parse(await readFile("src/data/generated/families.json", "utf8")).map((f) => f.name);
+  for (const [width, height] of [[900, 1200], [1024, 768], [1440, 900], [1920, 1080], [932, 430]]) {
+    const page = await open("/", { viewport: { width, height } });
+    await tap(page, "e2", "e4");
+    const bad = await page.evaluate((names) => {
+      const el = document.querySelector("[data-family]");
+      return names.filter((n) => {
+        el.textContent = n;
+        el.style.setProperty("--long", `${Math.max(...n.split(/\s|(?<=-)/).map((w) => w.length))}`);
+        return el.scrollWidth > el.clientWidth;
+      });
+    }, names);
+    assert.deepEqual(bad, [], `${width}`);
+    await page.context().close();
+  }
 });
 
 test("no page uses an id twice, and every box has its label", async () => {

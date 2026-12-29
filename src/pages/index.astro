@@ -23,7 +23,7 @@ const count = all.filter((f) => f.side === pick.s && f.style.includes(pick.y) &&
 const italian = get("italian-game");
 ---
 <Base title="Still in Book: learn chess openings on a live board" description="Play any first move and see the opening's name. Watch every chess opening and defense move by move, then learn to play it from memory.">
-  <Naming headline="How long can you stay in book?" sub="Play any first move. We'll name the opening as you go, and tell you the moment you're on your own." limit={6} />
+  <Naming headline="How long can you stay in book?" rows={["How long", "can you", "stay in", "book?"]} sub="Play any first move. We'll name the opening as you go, and tell you the moment you're on your own." limit={6} />
 
   <section class="longer wrap" data-grow aria-labelledby="grow-title">
     <div class="grow-intro">

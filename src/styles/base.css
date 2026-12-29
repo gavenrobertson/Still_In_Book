@@ -47,7 +47,7 @@ img, svg { display: block; }
 .site-head nav a { display: flex; align-items: center; height: var(--control); padding-inline: var(--space-3); font: 600 var(--text-m)/1 var(--font-display); text-decoration: none; border-radius: var(--radius-control); }
 .site-head nav:not(.lined) a[aria-current] { box-shadow: inset 0 -3px var(--red); border-radius: 0; }
 .site-head .head-line { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; background: var(--red); pointer-events: none; }
-@media (min-width: 640px) { .brand .full { display: block; } .brand .mark { display: none; } .site-head nav ul { gap: var(--space-2); } }
+@media (min-width: 720px) { .brand .full { display: block; } .brand .mark { display: none; } .site-head nav ul { gap: var(--space-2); } }
 
 .site-foot { background: var(--ink); color: var(--paper); padding-bottom: var(--space-5); }
 .site-foot .wrap { display: grid; gap: var(--space-5); padding-top: var(--space-6); }

@@ -1,3 +1,74 @@
+/* ---- the first screen: the page is the board ---- */
+/* Registered, so they're worked out once on each part of the screen and not again inside smaller containers. */
+@property --stage { syntax: "<length>"; inherits: true; initial-value: 320px; }
+@property --sq { syntax: "<length>"; inherits: true; initial-value: 40px; }
+.opener { position: relative; isolation: isolate; container-type: inline-size; overflow: clip; grid-template-areas: "head" "board" "walk" "next"; }
+/* --stage: the board's width. --edge: its border. --sq: one square.
+   --above: the space over it. --room: how wide it could be. */
+.opener > *, .opener::before {
+  --stage: 100cqw; --edge: 0px; --above: 0px;
+  --sq: calc((var(--stage) - 2 * var(--edge)) / 8);
+}
+.opener .stage { max-width: var(--stage); }
+.opener > .head, .opener > .next, .opener::before { background: repeating-conic-gradient(var(--red-field) 0 25%, var(--red) 0 50%) 0 100% / calc(2 * var(--sq)) calc(2 * var(--sq)); }
+.opener > .walk { grid-area: walk; }
+.opener .name { overflow-wrap: normal; }
+
+/* ---- the pawn's walk ---- */
+.walk { --cells: 37; --shown: 12; --cell: calc(100cqw / var(--shown)); background: var(--ink); color: var(--paper); }
+.walk p { max-width: none; padding: var(--space-2) var(--gutter); font: 700 var(--text-s)/1.3 var(--font-display); font-variant-numeric: tabular-nums; }
+.strip { overflow: clip; }
+.track { position: relative; display: grid; grid-template-columns: repeat(var(--cells), var(--cell)); transform: translateX(calc(var(--slide, 0) * -1 * var(--cell))); }
+.track i { height: var(--cell); background: var(--ink); }
+.track i:nth-child(even) { background: var(--ink-square); }
+.track i.trod, .track i:first-child { background: var(--paper); }
+.track i.trod:nth-child(even) { background: var(--red); }
+.track i.lost { background: var(--hatch), var(--paper); }
+.pawn { position: absolute; bottom: 0; left: 0; width: var(--cell); --p-w: 8; transform: translateX(calc(var(--at, 0) * 100%)); }
+.pawn svg { width: 100%; height: auto; overflow: visible; transform-origin: 73.6% 91.1%; }
+/* Over the corner of its base, until its collar and head touch the ground. */
+.pawn.down svg { transform: rotate(98deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .track, .pawn { transition: transform var(--dur-move) var(--ease-out); }
+  .pawn.down svg { transition: transform 300ms var(--ease-fall) var(--dur-move); }
+}
+
+/* Tablets: the board has a page of its own under the red one. */
+@media (min-width: 600px) {
+  .opener > *, .opener::before { --edge: 2px; --above: var(--space-4); --room: max(320px, min(100cqw - 2 * var(--gutter), 100vh - var(--header) - 515px)); --stage: var(--room); }
+  .opener > .right { background: repeating-conic-gradient(var(--red-wash) 0 25%, var(--paper) 0 50%) calc(50% + var(--sq)) calc(var(--above) + var(--edge)) / calc(2 * var(--sq)) calc(2 * var(--sq)); }
+  .walk { --shown: 24; }
+}
+/* Whole-pixel squares, so the pattern has no seams. */
+@supports (width: round(down, 1px, 1px)) {
+  @media (min-width: 600px) { .opener > *, .opener::before { --stage: calc(round(down, var(--room) - 2 * var(--edge), 8px) + 2 * var(--edge)); } }
+}
+/* Two pages side by side: the same screens as .spread in board.css. */
+@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .opener { grid-template-areas: "head board" "next board" "walk walk"; min-height: calc(100vh - var(--header) - 2px); }
+  .opener > *, .opener::before { --above: var(--space-5); --room: min(100cqw * 7 / 12 - 2 * var(--gutter), max(380px, 100vh - var(--header) - 100cqw / 37 - 190px)); }
+  .opener > .head, .opener > .next { background: none; }
+  /* One field behind the name and the list, lined up with the board across the fold. */
+  .opener::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(100cqw * 7 / 12) 0 0; background-position: calc(100cqw * 5 / 12 + (100cqw * 7 / 12 - var(--stage)) / 2 + var(--edge)) calc(var(--above) + var(--edge)); }
+  .opener > .right { padding-bottom: var(--space-3); }
+  .opener > .head { justify-content: start; min-height: 0; padding-top: calc(var(--above) + var(--edge)); }
+  .opener > .next { padding-bottom: var(--space-4); }
+  .opener .on-row { display: block; white-space: nowrap; }
+  .opener .head .big { font-size: calc(var(--sq) * 1.16); line-height: var(--sq); letter-spacing: -0.035em; }
+  /* --long is the length of the longest word in the name (scripts/naming.ts). */
+  .opener .head .name { margin: 0; font-size: min(var(--sq) * 1.16, 100cqi / (var(--long, 8) * 0.6)); line-height: 0.862; text-wrap: wrap; }
+  .opener .variation { font-size: var(--text-xl); }
+  .opener .head .sub { max-width: 26ch; font-size: var(--text-l); line-height: 1.4; }
+  .walk { --shown: 37; position: relative; }
+  /* The note sits on squares the pawn hasn't reached, and changes ends before it gets there. */
+  .walk p { position: absolute; z-index: 1; top: 50%; right: var(--gutter); translate: 0 -50%; padding: 0 var(--space-3); background: var(--ink); border-radius: var(--radius-control); white-space: nowrap; }
+  .walk.late p { right: auto; left: var(--gutter); }
+}
+@media (min-width: 900px) and (max-height: 800px) { .opener .head .sub { font-size: var(--text-m); } }
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .opener > *, .opener::before { --above: var(--space-3); --room: min(100cqw * 7 / 12 - 2 * var(--gutter), 100vh - 2 * var(--space-3)); }
+  .opener .variation, .opener .head .sub { font-size: var(--text-m); }
+}
 
 /* ---- the name gets longer: the board stays put while four steps go by ---- */
 .longer { padding-block: var(--space-6); }
