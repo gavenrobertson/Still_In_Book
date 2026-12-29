@@ -524,7 +524,7 @@ test("a username several people report is hidden until it's changed", async () =
 
 test("linking Chess.com takes proof, and the newest proof wins", async () => {
   const a = await listed("linker"), b = await listed("linker2");
-  s.chess.magnus99 = { name: "Magnus99", id: 7001, location: "Oslo", stats: { chess_blitz: { last: { rating: 1500 } }, chess_rapid: { last: { rating: 1310 } } } };
+  s.chess.magnus99 = { name: "Magnus99", id: 7001, location: "Oslo", stats: { chess_blitz: { last: { rating: 1500 } }, chess_daily: { best: {} }, chess_rapid: { last: { rating: 1310 } } } };
   assert.equal((await a.send("PUT", "/api/chess", { name: "nobody-here" })).status, 400);
   assert.equal((await a.send("PUT", "/api/chess", { name: "../stats" })).status, 400);
   assert.equal((await a.send("POST", "/api/chess")).status, 400, "nothing to check yet");
@@ -535,8 +535,8 @@ test("linking Chess.com takes proof, and the newest proof wins", async () => {
   assert.equal((await find("q=magnus99")).total, 0, "not shown until it's proved");
   s.chess.magnus99.location = `Oslo ${chess.code}`;
   const done = (await (await a.send("POST", "/api/chess")).json()).chess;
-  assert.deepEqual([done.name, done.linked, done.code, done.rating, done.pace], ["Magnus99", true, null, 1310, "rapid"]);
-  assert.deepEqual((await find("q=magnus99")).players[0].chess, { name: "Magnus99", rating: 1310, pace: "rapid" });
+  assert.deepEqual([done.name, done.linked, done.code, done.ratings], ["Magnus99", true, null, { rapid: 1310, blitz: 1500 }]);
+  assert.deepEqual((await find("q=magnus99")).players[0].chess, { name: "Magnus99", ratings: { rapid: 1310, blitz: 1500 } });
   assert.equal((await find("q=magnus99&rating=1200-1599")).total, 1);
   assert.equal((await find("q=magnus99&rating=1600-")).total, 0);
   assert.equal((await a.send("PUT", "/api/chess", { name: "magnus99" })).status, 409);
@@ -550,6 +550,12 @@ test("linking Chess.com takes proof, and the newest proof wins", async () => {
   const before = s.chess.agents.length;
   await b.send("POST", "/api/chess");
   assert.equal(s.chess.agents.length, before, "a rating is looked up once an hour at most");
+  // Someone linked before we kept all their ratings still shows the one we had, and gets the rest straight away.
+  s.sql(`UPDATE chess SET ratings = NULL WHERE user_id = '${b.id}'`);
+  const old = (await b.me()).chess;
+  assert.deepEqual([old.ratings, old.checked], [{ rapid: 1310 }, null]);
+  assert.equal((await find("q=magnus99&rating=1200-1599")).total, 1);
+  assert.deepEqual((await (await b.send("POST", "/api/chess")).json()).chess.ratings, { rapid: 1310, blitz: 1500 });
   s.sql(`UPDATE chess SET checked = 0 WHERE user_id = '${b.id}'`);
   s.chess.down = true;
   assert.equal((await b.send("POST", "/api/chess")).status, 200, "a linked account survives Chess.com being down");

@@ -1,11 +1,12 @@
 // A part of the page that grows and shrinks smoothly when what's inside it changes ("Accordion glide" from the owner's library).
 import { reducedMotion } from "./motion";
 
-export function breathe<T extends HTMLElement>(el: T): T {
+/** `opens`: it also slides open from nothing. Leave it out for parts that are only filling in for the first time. */
+export function breathe<T extends HTMLElement>(el: T, opens = false): T {
   let was: number | null = null, now: Animation | null = null;
   new ResizeObserver(() => { if (!now) was = el.offsetHeight; }).observe(el);
   new MutationObserver(() => {
-    if (was === null || !el.isConnected || reducedMotion()) return;
+    if (was === null || (!was && !opens) || !el.isConnected || reducedMotion()) return;
     const from = now ? el.getBoundingClientRect().height : was;
     now?.cancel();
     now = null;

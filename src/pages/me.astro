@@ -15,7 +15,7 @@ import "../styles/pages.css";
       <p class="problem" role="alert" data-problem hidden></p>
       <div data-enter><noscript>Turn on JavaScript to sign in.</noscript></div>
       <Display />
-      <dl class="counts" data-counts></dl>
+      <dl class="counts" data-counts><div aria-hidden="true"><dt>&nbsp;</dt><dd>&nbsp;</dd></div></dl>
       <details class="yours" data-yours>
         <summary>Make it yours</summary>
         <form data-look>
@@ -88,11 +88,12 @@ import "../styles/pages.css";
           <form class="box" data-name-form>
             <label for="name">Username</label>
             <div class="field"><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-describedby="name-help" /><button class="btn" type="submit">Save name</button></div>
+            <p class="meter" aria-hidden="true" data-name-meter><i></i><i></i><i></i><i></i></p>
             <p class="soft small" id="name-help" aria-live="polite" data-name-help>3 to 20 letters, numbers, - or _.</p>
           </form>
           <div>
             <label class="tick"><input type="checkbox" aria-describedby="listed-help" data-listed /><span>Show me in the community</span></label>
-            <p class="soft" id="listed-help">Anyone can then see your username, the month you joined, the openings you play and save, how you've set up your page, and your Chess.com name and rating if you've linked them. Never your email. For players aged 13 and over.</p>
+            <p class="soft" id="listed-help">Anyone can then see your username, the month you joined, the openings you play and save, how you've set up your page, and your Chess.com name and ratings if you've linked them. Never your email. For players aged 13 and over.</p>
             <p class="small" role="status" data-listed-note></p>
             <p class="actions"><a class="link" href={url("/community/")}>Find other players</a><a class="link" data-view hidden>See your page</a></p>
           </div>

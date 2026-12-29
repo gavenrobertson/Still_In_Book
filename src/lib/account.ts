@@ -9,7 +9,7 @@ export interface Playing { job: Job; rank: 1 | 2; slug: string; opening: string 
 export interface SavedOpening { slug: string; moves: string; created: number; opening: string }
 export interface PracticeLine { slug: string; side: Side; moves: string; name: string; box: number; due: number; misses: number; at: number }
 /** A Chess.com account: linked, or waiting for its code to show up. */
-export interface Linked { name: string; linked: boolean; code: string | null; rating: number | null; pace: string | null; checked: number | null }
+export interface Linked { name: string; linked: boolean; code: string | null; ratings: Partial<Record<"bullet" | "blitz" | "rapid" | "daily", number>>; checked: number | null }
 export interface Account {
   /** Which ways in are switched on besides email and password. */
   google: boolean; resets: boolean;

@@ -5,7 +5,8 @@
 .person:hover { color: inherit; background: var(--red-wash); }
 .person:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.12em; }
 .person .diagram { grid-row: span 2; }
-.person .name { display: block; font: 800 var(--text-l)/1.1 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.person .name { display: block; font: 800 var(--text-l)/1.1 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; font-size: min(var(--text-l), 100cqi / (var(--len, 8) * 0.62)); }
+.person .words { container-type: inline-size; min-width: 0; }
 .person .chess, .person .both { display: block; margin-top: var(--space-1); font: 500 var(--text-s)/1.4 var(--font-display); color: var(--ink-soft); }
 .person .both { font-weight: 700; color: var(--red-deep); }
 .person .plays { grid-column: 2; display: grid; gap: var(--space-2); align-content: start; }
@@ -21,6 +22,9 @@
 .crumb a, .own a { display: inline-flex; align-items: center; min-height: var(--control); }
 .own { padding-top: var(--space-4); max-width: var(--page); }
 .page-head h1[data-name] { overflow-wrap: anywhere; }
+/* A long username gets smaller until it fits on one line, as on the Me page. */
+.page-head .fits { font-size: min(var(--text-2xl), 100cqi / (var(--len) * 0.62)); }
+.door > div:has(> .fits) { container-type: inline-size; min-width: 0; }
 @media (min-width: 640px) { .person { grid-template-columns: 132px minmax(0, 1fr); } }
 @media (min-width: 900px) {
   .person { grid-template-columns: 148px minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: none; gap: var(--space-5); }

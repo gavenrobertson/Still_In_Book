@@ -105,8 +105,11 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Me page: your pieces are solid. They hover a little over their squares and turn slowly; the knight looks from side to side instead, because he's thin end-on. The piece you tapped is ringed until you pick its square. Drag one to another square, or drag the board to turn it. "Keep them still" stops the hovering. The board stops drawing when it's off screen.
 - A picked choice (Openings or Named lines, Watch it, Learn it or Try replies, White or Black) is a paper square that glides to the one you press.
 - A tick draws itself once, when something you asked for is saved or a username is free.
-- Forms: a pressed button fills from the left while a small square laps a four-square board beside a word for what it's doing. When the account confirms, the fill finishes in ink, a tick draws, and only then does the form move on. It shows for at least half a second, so it never flickers. Something to put right in the form is said at once instead, and a red line is ruled under its box.
+- Forms: a pressed button fills from the left while a small square laps a four-square board beside a word for what it's doing. When the account confirms, the fill finishes in ink, one ring pulses out, a tick draws on its seal, and only then does the form move on. A button that sends a message has a paper plane instead, which flies off. If the answer is no, the button says so where it was pressed. A button keeps room for everything it will say, so nothing beside it moves. It shows for at least half a second, so it never flickers. Something to put right in the form is said at once instead, and a red line is ruled under its box.
 - Loading the Me page: after 200ms it shows the shape of "Playing now" in pale squares, and the real thing wipes across it.
+- Choosing a username: four bars fill as the name starts right, uses allowed letters, is long enough and is free. A problem is said as what to do next, with a name to press where we can offer one. Save name says why it has nothing to save yet.
+- Long lists show the best known first. The last rows thin out into the page, with "Show more" on their edge. Back returns to the same place, and the row you came from glows once.
+- A row that's pressed turns red at once, while its page is on the way.
 - Me page: a removed opening folds away in 240ms, so a second press can't land on the next one.
 - Menu: the ink square under the current page glides to the link you point at or tab to, and back again. Its front edge leads and its back edge catches up.
 - Five things move that aren't pieces or lines, on purpose:
@@ -141,7 +144,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
 - Falling pieces, loose pieces and an island menu: the owner asked for all three. The island's corners are the same 6px as every control, so it isn't a pill.
-- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide", "Filter reflow", "Accordion glide", "Dark-mode wipe", "Button to progress", "Checkmark draw", "Modal pop" and "Skeleton handoff"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.
+- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide", "Filter reflow", "Accordion glide", "Dark-mode wipe", "Button to progress", "Checkmark draw", "Modal pop", "Skeleton handoff", "Pulse to confirm", "Send button", "Inline validation", "Errors explain the fix", "Explain disabled buttons", "Show progress", "Smart defaults", "Preserve scroll position", "Prefetch on hover" and "Soft carousel edges"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.
 - Solid pieces on the Me page: the owner asked for 3D pieces that hover, turn and can be moved. They are the only 3D on the site.
 - A hard-edged CSS gradient draws the checks. It has no blending: every edge is a square's edge.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.
@@ -161,4 +164,4 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - Save and Remove answer at once and tell the account after. If that fails they go back and say why. Anything about privacy, passwords or who can see you waits for the account to confirm.
 - Links to openings start loading when they're pointed at or touched.
 - When the connection drops, the page keeps trying by itself.
-- No spinners, skeletons or progress bars: nothing here takes long enough to need one.
+- No spinners or progress bars. Work in hand shows on the button that was pressed, and only the Me page has a loading shape, after 200ms.

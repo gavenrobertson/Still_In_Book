@@ -206,6 +206,12 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
 .btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .link { display: inline-flex; align-items: center; background: none; border: 0; padding: 0; min-height: var(--control); font: 600 var(--text-m)/1.2 var(--font-display); text-decoration: underline; text-underline-offset: 0.2em; }
 .link:hover { color: var(--red); }
+/* Pressed, and its page is on the way. Then the one you came back from (lib/list.ts). */
+.cards a.going, .lines a.going { background-color: var(--red); }
+:is(.cards, .lines) a.going :is(.who, .eco, .san, .name, .text, .meta) { color: var(--paper); }
+@media (prefers-reduced-motion: no-preference) { .came { animation: came 1.8s ease-in-out; } }
+@media (prefers-reduced-motion: reduce) { .came { background-color: var(--red-wash); } }
+@keyframes came { from, 40% { background-color: var(--red-square); } }
 
 .on-red { background: var(--red); color: var(--paper); }
 .on-red a:hover, .on-red .link:hover { color: var(--red-soft); }

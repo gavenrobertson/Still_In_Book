@@ -1,5 +1,5 @@
 import { api, file, JOBS, me, onSwitch, signedIn, type Account, type Job } from "../lib/account";
-import { button, el, openingPage, playerPage, ratingText, type Opening, type Player } from "../lib/players";
+import { button, el, fit, openingPage, playerPage, ratingText, type Opening, type Player } from "../lib/players";
 import { drawDiagram } from "../lib/draw";
 import { url } from "../lib/text";
 
@@ -30,7 +30,8 @@ function row(p: Player) {
   const best = p.playing.filter((x) => x.rank === 1), first = best.find((x) => x.slug === opening) ?? best[0] ?? p.playing[0], o = first && find(first.slug);
   a.append(drawDiagram(o?.main ?? [], o?.side === "b"));
   words.append(el("span", "name", p.name));
-  if (p.chess) words.append(el("span", "chess", `${p.chess.name} on Chess.com${p.chess.rating ? `, ${ratingText(p.chess)}` : ""}`));
+  fit(words, p.name);
+  if (p.chess) words.append(el("span", "chess", `${p.chess.name} on Chess.com`), ...(ratingText(p.chess) ? [el("span", "chess", ratingText(p.chess))] : []));
   for (const job of Object.keys(JOBS) as Job[]) {
     const x = p.playing.filter((y) => y.job === job);
     if (!x.length) continue;

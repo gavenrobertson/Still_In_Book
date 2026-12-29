@@ -1,4 +1,5 @@
 // One opening on the board: watch it play, or learn it (follow, then from memory).
+import { cameFrom, grow } from "../lib/list";
 import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
 import { Board } from "../lib/board";
@@ -325,10 +326,32 @@ document.addEventListener("click", (e) => {
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   const moves = a.dataset.load!.split("_");
+  // Back returns to this place in the list, with the line that was on the board.
+  history.replaceState({ y: scrollY, at: a.dataset.load, line: line.map((m) => m.san) } satisfies Left, "");
   load(moves);
-  history.replaceState(null, "", a.href);
+  history.pushState({ line: moves } satisfies Left, "", a.href);
   toBoard();
   if (mode === "watch") $("play").click();
+});
+interface Left { y?: number; at?: string; line: string[] }
+addEventListener("popstate", (e) => {
+  const was = e.state as Left | null;
+  if (!was?.line) return;
+  load(was.line);
+  if (was.y === undefined) return toBoard();
+  requestAnimationFrame(() => {
+    scrollTo({ top: was.y, behavior: "instant" });
+    const row = document.querySelector<HTMLElement>(`[data-groups] a[data-load="${CSS.escape(was.at!)}"]`);
+    row?.focus({ preventScroll: true });
+    cameFrom(row);
+  });
+});
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-open-up]"), list = b?.parentElement!.previousElementSibling as HTMLElement | undefined;
+  if (!list) return;
+  const first = [...list.children].findIndex((x) => !(x as HTMLElement).offsetHeight);
+  grow(list, () => list.classList.remove("short"));
+  list.children[first]?.querySelector<HTMLElement>("summary, a")?.focus({ preventScroll: true });
 });
 const find = document.querySelector<HTMLInputElement>("[data-find]");
 find?.addEventListener("input", () => {

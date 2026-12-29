@@ -1,4 +1,5 @@
 // Rest on a line and a board shows its moves. Rest on a small board and it plays them itself.
+import { prefetch } from "astro:prefetch";
 import { reducedMotion } from "../lib/motion";
 import { replay, settle } from "../lib/replay";
 import type { PeekView } from "../lib/peek-view";
@@ -12,6 +13,16 @@ const load = () => (loading ??= import("../lib/peek-view").then((m) => new m.Pee
 
 const nameOf = (a: HTMLElement) => (a.querySelector(".who") ?? a).textContent!.trim();
 const start = (view: PeekView, a: HTMLElement) => view.play(nameOf(a), a.dataset.peek!.split("_"), (a.dataset.peekSide ?? "w") as Side);
+
+// ---- the page a line leads to starts loading when it's pointed at, touched or reached with the keyboard ("Prefetch on hover").
+// Not the ones that load on the board you're already looking at, and not ones the pointer only passes over.
+let soon = 0;
+for (const [type, rest] of [["pointerover", 70], ["touchstart", 0], ["focusin", 70]] as const) document.addEventListener(type, (e) => {
+  const a = (e.target as HTMLElement).closest?.<HTMLAnchorElement>(LINE);
+  if (!a || a.dataset.load) return;
+  clearTimeout(soon);
+  soon = window.setTimeout(() => prefetch(a.href), rest);
+}, { passive: true });
 
 // ---- the pop-up, for a mouse or the keyboard
 const pop = document.createElement("div");

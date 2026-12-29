@@ -1,5 +1,6 @@
 // Finding other players. Only people who chose to be listed are ever returned, and never their email or account id.
 import { json, note, Problem, visitorKey, type Env, type User } from "./env";
+import { ratingsOf } from "./chess";
 import { lookOf } from "./look";
 import { wrongName } from "./names";
 
@@ -12,12 +13,12 @@ const REASONS = ["rude", "pretend", "personal"];
 const SEEN = "u.listed = 1 AND u.name IS NOT NULL AND NOT EXISTS (SELECT 1 FROM barred b WHERE b.name = u.name)";
 const FROM = "FROM users u LEFT JOIN chess c ON c.user_id = u.id AND c.linked = 1";
 
-interface Found { id: string; name: string; chess: string | null; rating: number | null; pace: string | null }
+interface Found { id: string; name: string; chess: string | null; rating: number | null; pace: string | null; ratings: string | null }
 interface Plays { user_id: string; job: string; rank: number; slug: string }
 /** "Queen's Gambit", "queens gambit" and "Grunfeld defence" should all find what they mean. */
 const fold = (s: string) => s.normalize("NFD").toLowerCase().replace("defence", "defense").replace(/[^a-z0-9]/g, "");
 let folded: [slug: string, name: string][] | null = null;
-const chessOf = (r: Omit<Found, "id" | "name">) => (r.chess ? { name: r.chess, rating: r.rating, pace: r.pace } : null);
+const chessOf = (r: Omit<Found, "id" | "name">) => (r.chess ? { name: r.chess, ratings: ratingsOf(r) } : null);
 
 export async function community(url: URL, env: Env, book: Book) {
   const get = (k: string) => (url.searchParams.get(k) ?? "").trim();
@@ -28,10 +29,10 @@ export async function community(url: URL, env: Env, book: Book) {
   const where = `${SEEN}
     AND (?1 = '' OR instr(lower(u.name), ?1) OR instr(lower(c.name), ?1) OR EXISTS (SELECT 1 FROM playing p WHERE p.user_id = u.id AND +p.slug IN (SELECT value FROM json_each(?2))))
     AND (?3 = '' OR EXISTS (SELECT 1 FROM playing p WHERE p.user_id = u.id AND +p.slug = ?3))
-    AND (?4 < 0 OR c.rating BETWEEN ?4 AND ?5)`;
+    AND (?4 < 0 OR c.rating BETWEEN ?4 AND ?5 OR EXISTS (SELECT 1 FROM json_each(c.ratings) r WHERE r.key <> 'daily' AND r.value BETWEEN ?4 AND ?5))`;
   const args = [q, JSON.stringify(slugs), opening, band ? band[0] : -1, band ? band[1] : 0];
   const [found, count] = await env.DB.batch([
-    env.DB.prepare(`SELECT u.id, u.name, c.name AS chess, c.rating, c.pace ${FROM} WHERE ${where} ORDER BY lower(u.name) = ?1 DESC, EXISTS (SELECT 1 FROM playing p WHERE p.user_id = u.id) DESC, u.listed_at DESC, u.id LIMIT ${PAGE} OFFSET ?6`).bind(...args, from),
+    env.DB.prepare(`SELECT u.id, u.name, c.name AS chess, c.rating, c.pace, c.ratings ${FROM} WHERE ${where} ORDER BY lower(u.name) = ?1 DESC, EXISTS (SELECT 1 FROM playing p WHERE p.user_id = u.id) DESC, u.listed_at DESC, u.id LIMIT ${PAGE} OFFSET ?6`).bind(...args, from),
     env.DB.prepare(`SELECT count(*) AS n ${FROM} WHERE ${where}`).bind(...args),
   ]);
   const people = found.results as Found[], total = (count.results as { n: number }[])[0].n;
@@ -43,7 +44,7 @@ export async function community(url: URL, env: Env, book: Book) {
 }
 
 export async function player(name: string, env: Env, book: Book) {
-  const u = await env.DB.prepare(`SELECT u.id, u.name, u.created, u.look, c.name AS chess, c.rating, c.pace ${FROM} WHERE ${SEEN} AND u.name = ?`).bind(name).first<Found & { created: number; look: string | null }>();
+  const u = await env.DB.prepare(`SELECT u.id, u.name, u.created, u.look, c.name AS chess, c.rating, c.pace, c.ratings ${FROM} WHERE ${SEEN} AND u.name = ?`).bind(name).first<Found & { created: number; look: string | null }>();
   if (!u) throw new Problem(404, "No player in the community has that name.");
   const [playing, saved] = await env.DB.batch([
     env.DB.prepare("SELECT job, rank, slug FROM playing WHERE user_id = ? ORDER BY job DESC, rank").bind(u.id),

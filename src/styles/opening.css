@@ -37,7 +37,7 @@
 
 .score { border-top: 2px solid var(--paper); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
 .score li { display: grid; grid-template-columns: 2.5rem 1fr 1fr; align-items: stretch; border-bottom: 1px solid var(--red-line); font: 600 1.125rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.score .no { padding: var(--space-3) 0; color: var(--red-soft); }
+.score .no { display: flex; align-items: center; color: var(--red-soft); }
 .score .mv { display: flex; align-items: center; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .score button.mv:hover { background: var(--red-deep); }
 .score .mv[aria-current] { background: var(--paper); color: var(--red-deep); }
@@ -65,12 +65,33 @@
 .run .done { background: var(--paper); box-shadow: none; }
 .run .missed { background: var(--hatch), var(--paper); box-shadow: none; }
 .tally { font: 700 var(--text-l)/1.2 var(--font-display); font-variant-numeric: tabular-nums; min-height: 1.2em; }
-.mine { padding-top: var(--space-4); border-top: 1px solid var(--red-line); }
+.mine { padding-top: var(--space-2); }
+.opening[data-now="learn"] .mine { padding-top: var(--space-4); border-top: 1px solid var(--red-line); }
 .mine h2 { flex-basis: 100%; font: 700 var(--text-m)/1.2 var(--font-display); }
 .more-on { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: 600 var(--text-m)/1.4 var(--font-display); }
 .more-on a { display: inline-flex; align-items: center; }
 @media (pointer: coarse) { .more-on a { min-height: var(--control); } }
-.facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: 500 var(--text-s)/1.4 var(--font-display); color: var(--red-soft); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-3) var(--space-4); margin: 0; padding-top: var(--space-4); border-top: 2px solid var(--paper); font-family: var(--font-display); }
+.facts dt { font-weight: 500; font-size: var(--text-s); line-height: 1.4; color: var(--red-soft); }
+.facts dd { margin: 0; font-weight: 700; font-size: var(--text-m); line-height: 1.3; }
+/* On a computer the red page takes everything the board doesn't need, and what's on it grows to match. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .opening.spread { grid-template-columns: minmax(0, 1fr) max(50vw, min(58.33vw, 100vh - var(--header) - 200px + 2 * var(--gutter))); }
+  .opening .next { display: flex; flex-direction: column; }
+  .opening .facts { margin-top: auto; }
+}
+@media (min-width: 1200px) and (min-height: 700px) {
+  .opening .fit .big, .opening.spread .head .big { font-size: clamp(2.25rem, 14cqi, 6.5rem); }
+  .opening .blurb { font-size: var(--text-l); line-height: 1.45; max-width: none; }
+  .opening .head .modes button { min-height: 56px; font-size: var(--text-l); }
+  .opening .does, .opening .pick, .opening .pick select, .opening .mine .btn, .opening .more-on, .opening .facts dd { font-size: 1.1875rem; }
+  .opening .pick select, .opening .mine .btn { min-height: 52px; }
+  .opening .score li { grid-template-columns: 3.5rem 1fr 1fr; font-size: var(--text-l); }
+  .opening .score .mv { min-height: 48px; }
+  .opening .mine h2 { font-size: var(--text-l); }
+  .opening .replies button { min-height: 52px; font-size: 1.1875rem; }
+}
+
 
 .note p + p { margin-top: var(--space-1); }
 .note .bad { font-family: var(--font-display); font-weight: 700; color: var(--red); }
@@ -90,9 +111,9 @@
 .up .in-black { --p-fill: var(--ink); --p-line: var(--ink); --p-mark: var(--paper); }
 .up .in-white { --p-fill: var(--paper); --p-line: var(--ink); --p-mark: var(--ink); }
 .up .big { --p-w: 3; }
-.edge { fill: var(--paper); } .squares { fill: var(--red); } .ground { stroke: var(--ink); stroke-width: 3.5; }
+.picture .edge { fill: var(--paper); } .picture .squares { fill: var(--red); } .picture .ground { stroke: var(--ink); stroke-width: 3.5; }
 /* It rises from behind its ground line once, like a page in a pop-up book. */
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .up { transition: translate 800ms var(--ease-out); }
   .js .picture:not(.played) .up { translate: 0 256px; }
 }
@@ -133,6 +154,13 @@
 .groups [open] > summary .n::after { content: "–"; }
 .groups [open] > summary { border-bottom: 2px solid var(--ink); }
 .groups .rows { border-top: 0; }
+/* The best known first. The next one thins out, with a button on its edge for the rest. Searching shows everything. */
+.js .groups.short:not(.finding) > :nth-child(n + 9), .js .groups:not(.finding) .rows.short > :nth-child(n + 10) { display: none; }
+.js .groups.short:not(.finding), .js .groups:not(.finding) .rows.short { mask: linear-gradient(#000 calc(100% - 76px), transparent); }
+.js .groups.short:has(> :last-child :focus-visible, > :nth-child(8) :focus-visible), .js .groups .rows.short:has(> :nth-child(9) :focus-visible) { mask: none; }
+.open-up { display: none; }
+.js .short + .open-up { display: block; position: relative; margin-top: calc(-1 * var(--space-2)); padding-bottom: var(--space-4); text-align: center; }
+.js .groups.finding .open-up, .js .groups.finding + .open-up { display: none; }
 .groups details .rows { padding-left: var(--space-4); }
 /* Rings go inside the row, or the sliding group would cut them off. */
 .groups .rows a:focus-visible, .fold .rows a:focus-visible { outline-offset: -3px; }

@@ -2,7 +2,7 @@ import { api, dialog, file, me, onSwitch, para, signedIn, type SavedOpening } fr
 import { pressed } from "../lib/press";
 import { display, printPage } from "../lib/display";
 import { fresh, type Look } from "../lib/look";
-import { button, el, jobColumns, ratingText, savedLink, type Opening, type Player } from "../lib/players";
+import { button, el, fit, jobColumns, ratingRow, ratingText, savedLink, type Opening, type Player } from "../lib/players";
 import { askToSignIn } from "../lib/signin";
 
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
@@ -25,6 +25,8 @@ async function start() {
   const find = (slug: string) => openings.find((o) => o.slug === slug), names = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   document.title = `${p.name} | Still in Book`;
   $("name").textContent = p.name;
+  fit($("name"), p.name);
+  $("name").classList.add("fits");
   // Anyone can play with the pieces here. Only their owner's changes are kept.
   const look = p.look ?? fresh();
   printPage($("profile"), look.page);
@@ -35,7 +37,8 @@ async function start() {
     const a = el("a", "", p.chess.name);
     a.href = `https://www.chess.com/member/${p.chess.name}`;
     a.rel = "noopener noreferrer nofollow";
-    lead.append(" On Chess.com as ", a, p.chess.rating ? `, ${ratingText(p.chess)}.` : ".");
+    lead.append(" On Chess.com as ", a, ".");
+    if (ratingText(p.chess)) { $("ratings").replaceChildren(...ratingRow(p.chess)); $("ratings").hidden = false; }
   }
   $("jobs").replaceChildren(...jobColumns(p.playing, find));
   const draw = (all: boolean) => {
@@ -62,7 +65,10 @@ async function start() {
         $("reported").textContent = "Thanks, your report is in. We don't tell them who sent it.";
         $("reported").tabIndex = -1;
         $("reported").focus();
-      }); } catch (e) { bad.textContent = (e as Error).message; }
+      }); } catch (e) {
+        const say = (e as Error).message;
+        if (d.open) bad.textContent = say; else $("reported").textContent = say;
+      }
     });
     why.append(el("legend", "vh", "What's wrong with it?"), ...[["rude", "It's rude or hateful"], ["pretend", "It pretends to be someone else"], ["personal", "It gives away someone's private details"]].map(([value, text]) => {
       const l = el("label", "tick"), i = el("input");

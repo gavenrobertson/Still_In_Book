@@ -2,7 +2,7 @@
 // It never scolds anyone mid-word: a problem shows once the box is left, and goes the moment it's put right.
 import { para } from "./account";
 
-/** What to say about what's in the box. `fix` is offered as something to press. */
+/** What to say about what's in the box. `fix` is offered as something to press, after `bad` if there is one. */
 export interface Said { bad?: string; ok?: string; fix?: string }
 const TICK = `<svg class="tick-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`;
 
@@ -32,6 +32,14 @@ export function live(input: HTMLInputElement, host: HTMLElement, check: (value: 
     says.replaceChildren();
     describe(false);
   }
+  function offered(fix: string) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "link";
+    b.textContent = fix;
+    b.addEventListener("click", () => { input.value = fix; input.focus(); input.dispatchEvent(new Event("input", { bubbles: true })); look(false); });
+    return b;
+  }
   /** `kindly` keeps a new problem to itself while someone is still typing. */
   async function look(kindly: boolean) {
     const mine = ++turn, value = tidy(input.value);
@@ -44,14 +52,10 @@ export function live(input: HTMLInputElement, host: HTMLElement, check: (value: 
       host.dataset.state = "bad";
       input.setAttribute("aria-invalid", "true");
       says.textContent = said.bad;
+      if (said.fix) says.append(" Try ", offered(said.fix), ".");
       describe(true);
     } else if (said.fix) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "link";
-      b.textContent = said.fix;
-      b.addEventListener("click", () => { input.value = said.fix!; input.focus(); look(false); });
-      says.append("Did you mean ", b, "?");
+      says.append("Did you mean ", offered(said.fix), "?");
     } else {
       host.dataset.state = "ok";
       says.textContent = said.ok ?? "";

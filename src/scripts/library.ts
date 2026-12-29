@@ -1,4 +1,5 @@
 // The library: every filter narrows the static list in place, and the address keeps up so a view can be shared.
+import { cameFrom, goingTo, grow, plainPress } from "../lib/list";
 import { reducedMotion } from "../lib/motion";
 import { moveText, movesParam, url } from "../lib/text";
 
@@ -21,6 +22,16 @@ const byIndex = [...items].sort((a, b) => a.i - b.i);
 const boxes = [...form.querySelectorAll<HTMLInputElement>("input")];
 let view: "openings" | "lines" = "openings";
 let page = 1;
+/** How many named lines show at first, and how many more each time. */
+const START = 12, STEP = 40;
+/** How many named lines grow out of each one, and the line each opening starts with. */
+const branches = new Map<string, number>(), starts = new Set<Row>();
+const COMMON = { main: 0, side: 1, rare: 2 };
+/** Best known first: the openings you'll meet most, then the lines inside them that the most others grow out of. */
+function known(a: Row, b: Row) {
+  const [x, y] = [byIndex[a[3]], byIndex[b[3]]];
+  return COMMON[x.common[0] as "main"] - COMMON[y.common[0] as "main"] || +starts.has(b) - +starts.has(a) || (starts.has(a) ? y.n - x.n : 0) || branches.get(b[2])! - branches.get(a[2])! || a[2].length - b[2].length;
+}
 let rows: Row[] | null = null, wanted: Promise<void> | null = null, failed = false;
 
 function plain(s: string) { return s.normalize("NFD").replace(/[\u0300-\u036f'’.]/g, "").toLowerCase(); }
@@ -179,7 +190,7 @@ function distance(a: string, b: string) {
 
 function drawLines(found: Row[], lines: boolean, searching: boolean) {
   const box = $("named"), more = $<HTMLButtonElement>("more");
-  const size = lines ? page * 100 : 8;
+  const size = lines ? START + (page - 1) * STEP : 8;
   box.hidden = !(lines || searching) || (!found.length && !failed);
   if (box.hidden) return;
   $("named-title").textContent = failed ? "The named lines didn't load. Check your connection and reload." : `${found.length.toLocaleString("en")} named ${found.length === 1 ? "line matches" : "lines match"}`;
@@ -200,7 +211,8 @@ function drawLines(found: Row[], lines: boolean, searching: boolean) {
   }));
   document.dispatchEvent(new Event("rows"));
   more.hidden = found.length <= size;
-  more.textContent = lines ? `Show ${Math.min(100, found.length - size)} more` : `See all ${found.length.toLocaleString("en")} lines`;
+  $("lines").classList.toggle("fades", !more.hidden);
+  more.textContent = lines ? `Show ${Math.min(STEP, found.length - size)} more` : `See all ${found.length.toLocaleString("en")} lines`;
 }
 
 function chips(active: HTMLInputElement[]) {
@@ -242,10 +254,16 @@ let glide = false;
 function loadRows() {
   wanted ??= fetch(url("/data/lines.json"))
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-    .then((data: Row[]) => { rows = data; })
+    .then((data: Row[]) => {
+      for (const [, , moves] of data) { let at = ""; for (const m of moves.split(" ")) { at += (at && " ") + m; branches.set(at, (branches.get(at) ?? 0) + 1); } }
+      const first = new Map<number, Row>();
+      for (const r of data) if (r[1] === byIndex[r[3]].name && !(first.get(r[3]) && first.get(r[3])![2].length <= r[2].length)) first.set(r[3], r);
+      first.forEach((r) => starts.add(r));
+      rows = data.sort(known);
+    })
     .catch(() => { failed = true; })
     // They come in the same way when someone has just asked for the list.
-    .then(() => { if (glide && view === "lines") reflow(() => update(false)); else update(false); glide = false; });
+    .then(() => { if (glide && view === "lines") reflow(() => update(false)); else update(false); glide = false; back(); });
 }
 
 const retry = () => { if (failed) { failed = false; wanted = null; } };
@@ -261,6 +279,25 @@ function save(want: Record<Group, string[]>) {
   const s = p.toString().replaceAll("%2C", ",");
   history.replaceState(null, "", s ? `?${s}` : location.pathname);
 }
+// ---- coming back to the list: the same view, as far open as it was, at the same place
+interface Left { page: number; y: number; at: string }
+let left: Left | null = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "back_forward" ? history.state : null;
+if (left && typeof left.y !== "number") left = null;
+if (left) { history.scrollRestoration = "manual"; page = left.page; }
+function back() {
+  if (!left || (view === "lines" && !rows && !failed)) return;
+  const { y, at } = left;
+  left = null;
+  scrollTo({ top: y, behavior: "instant" });
+  cameFrom([...results.querySelectorAll("a")].find((a) => a.getAttribute("href") === at));
+  history.scrollRestoration = "auto";
+}
+results.addEventListener("click", (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>(".cards a, .lines a");
+  if (!a || !plainPress(e)) return;
+  history.replaceState({ page, y: scrollY, at: a.getAttribute("href")! } satisfies Left, "");
+  goingTo(a);
+});
 function restore() {
   const p = new URLSearchParams(location.search);
   q.value = p.get("q") ?? "";
@@ -281,7 +318,13 @@ document.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => {
   if (b.dataset.view === "lines") for (const type of ["pointerenter", "focus"]) b.addEventListener(type, () => { if (!rows && !failed) loadRows(); }, { once: true });
 });
 document.querySelectorAll<HTMLElement>("[data-try]").forEach((b) => b.addEventListener("click", () => { q.value = b.dataset.try!; page = 1; update(); }));
-$("more").addEventListener("click", () => { if (view === "lines") page++; else { view = "lines"; page = 1; lib.scrollIntoView(); } update(); });
+$("more").addEventListener("click", () => {
+  if (view !== "lines") { view = "lines"; page = 1; lib.scrollIntoView(); return update(); }
+  const first = $("lines").children.length;
+  page++;
+  grow($("lines"), () => update());
+  $("lines").children[first]?.querySelector("a")!.focus({ preventScroll: true });
+});
 $("clear").addEventListener("click", () => { q.value = ""; boxes.forEach((b) => { b.checked = false; }); page = 1; reflow(update); });
 
 $("suggest").addEventListener("click", () => { q.value = $("suggest").textContent!; page = 1; update(); q.focus({ preventScroll: true }); });
@@ -295,3 +338,4 @@ $("apply").addEventListener("click", () => { filters.open = false; lib.scrollInt
 restore();
 arrange();
 update(false);
+back();

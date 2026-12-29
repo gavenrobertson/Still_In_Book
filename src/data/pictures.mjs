@@ -44,7 +44,7 @@ const samovar = P("M112 88Q96 100 98 136Q100 176 134 190H186Q220 176 222 136Q224
 
 const berlin = R(40, 112, 240, 26) + R(56, 90, 208, 22, "r") + each(8, (i) => L(`M${76 + i * 24} 92V110`, "l light")) + each(6, (i) => R(52 + i * 40, 138, 18, 90) + L(`M${61 + i * 40} 144V222`, "l thin") + R(48 + i * 40, 134, 26, 8, "s")) + R(40, 228, 240, 12, "s") + R(120, 78, 80, 12, "i") + man("n", 125, 76, "black", 80);
 
-const longship = L("M160 172V26") + P("M92 44Q160 28 228 44Q214 96 228 144Q160 128 92 144Q106 96 92 44Z") + P("M119 39Q132 88 119 138Q106 140 92 144Q106 96 92 44Q106 41 119 39ZM146 36.500Q158 86 146 135.500Q158 135 173 135.500Q186 86 173 36.500Q158 35 146 36.500ZM201 39Q214 40 228 44Q214 96 228 144Q214 140 201 138Q212 88 201 39Z", "r")
+const longship = L("M160 196V26") + P("M92 44Q160 28 228 44Q214 96 228 144Q160 128 92 144Q106 96 92 44Z") + P("M119 39Q132 88 119 138Q106 140 92 144Q106 96 92 44Q106 41 119 39ZM146 36.500Q158 86 146 135.500Q158 135 173 135.500Q186 86 173 36.500Q158 35 146 36.500ZM201 39Q214 40 228 44Q214 96 228 144Q214 140 201 138Q212 88 201 39Z", "r")
   + P("M34 176Q160 206 286 176Q276 240 218 240H102Q44 240 34 176Z", "i") + P("M36 182Q18 150 36 118Q30 104 14 106Q20 88 40 90Q62 94 58 118Q48 146 58 186Z", "i") + C(38, 102, 3, "w n") + P("M284 182Q302 152 288 128Q276 122 278 112Q300 110 304 128Q312 156 292 184Z", "i")
   + each(6, (i) => C(78 + i * 33, 196 + (i > 0 && i < 5 ? 5 : 0), 14, i % 2 ? "w" : "r") + C(78 + i * 33, 196 + (i > 0 && i < 5 ? 5 : 0), 3, "i")) + P("M0 240V230Q16 218 32 230T64 230T96 230T128 230T160 230T192 230T224 230T256 230T288 230T320 230V240Z", "s");
 
@@ -54,7 +54,7 @@ const radio = P("M82 240V122A78 78 0 0 1 238 122V240Z", "r") + P("M104 170V126A5
   + L("M58 96Q40 126 58 156M38 80Q12 126 38 172M262 96Q280 126 262 156M282 80Q308 126 282 172", "l red");
 
 const elephant = R(128, 190, 24, 50, "s") + R(206, 190, 24, 50, "s") + P("M96 150Q94 108 140 108H214Q262 110 264 160V240H230V204Q200 216 176 208V240H142V202Q104 192 96 150Z") + P("M264 146Q280 160 274 188") + P("M118 108Q74 88 50 112Q32 130 34 170Q34 204 18 206Q8 206 10 196L-2 198Q0 224 22 224Q52 222 54 178Q92 190 116 166Z", "w") + P("M94 104Q134 96 138 132Q138 168 108 166Q88 150 94 104Z", "s") + C(66, 132, 3.5, "i") + P("M54 164Q58 184 40 190Q62 196 72 168Z", "w")
-  + P("M142 104H226V150Q184 162 142 150Z", "r") + L("M142 138Q184 150 226 138", "l light") + R(150, 96, 68, 12, "i") + man("r", 152, 66, "white", 98) + L("M146 232H172M234 232H260", "l thin");
+  + P("M142 104H226V150Q184 162 142 150Z", "r") + L("M142 138Q184 150 226 138", "l light") + R(150, 96, 68, 12, "i") + man("b", 152, 66, "white", 98) + L("M146 232H172M234 232H260", "l thin");
 
 const onion = (x, y, w, c, h = w * 1.05) => P(`M${x - w * 0.34} ${y}Q${x - w * 0.72} ${y - h * 0.42} ${x - w * 0.2} ${y - h * 0.8}Q${x - 3} ${y - h * 0.95} ${x} ${y - h * 1.2}Q${x + 3} ${y - h * 0.95} ${x + w * 0.2} ${y - h * 0.8}Q${x + w * 0.72} ${y - h * 0.42} ${x + w * 0.34} ${y}Z`, c) + L(`M${x - w * 0.42} ${y - h * 0.22}Q${x} ${y - h * 0.5} ${x + w * 0.32} ${y - h * 0.68}M${x - w * 0.1} ${y - h * 0.06}Q${x + w * 0.24} ${y - h * 0.2} ${x + w * 0.45} ${y - h * 0.4}`, c === "w" ? "l red" : "l light");
 const moscow = R(70, 150, 34, 90) + R(216, 150, 34, 90) + onion(87, 150, 44, "r") + onion(233, 150, 44, "i") + R(104, 134, 34, 106, "s") + R(182, 134, 34, 106, "s") + onion(121, 134, 40, "w") + onion(199, 134, 40, "r") + R(136, 122, 48, 118) + P("M136 122L154 50H166L184 122Z", "r") + L("M142 100H178M148 76H172", "l light") + onion(160, 50, 24, "i") + R(40, 196, 240, 44, "r") + each(7, (i) => arch(52 + i * 33, 240, 18, 30, i % 2 ? "i" : "w")) + L("M40 204H280", "l light") + each(3, (i) => arch([80, 153, 226][i], 184, 14, 26));
@@ -80,7 +80,7 @@ export const pictures = {
   "scandinavian-defense": ["A longship, for the Scandinavian players who brought it back.", longship],
   "queens-gambit": ["On paper around 1500, on television in 2020.", television],
   "semi-slav-defense": ["The moves of Botvinnik's win over Denker in 1945 were sent by radio.", radio],
-  "indian-defense": ["Before there were bishops, their place on the board was an elephant's.", elephant],
+  "indian-defense": ["An elephant, for Moheschunder Bannerjee of Bengal. In old Indian chess it stood where the bishop does.", elephant],
   "kings-indian-defense": ["St. Basil's in Moscow, for the Soviet players who showed how much punch it has.", moscow],
   "catalan-opening": ["The Sagrada Família was still being built when Barcelona held its tournament in 1929.", barcelona],
   "dutch-defense": ["A windmill, for Elias Stein of The Hague.", windmill],

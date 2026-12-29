@@ -38,8 +38,14 @@ const replies = f.replies.map((r) => {
   };
 });
 const links = (list: Family["into"]) => list.map((l) => ({ href: url(`/openings/${l.slug}/`), san: "", name: l.name, more: moveText(l.moves), moves: l.moves }));
+/** How many of this opening's named lines grow out of each one: the best known ones come first. */
+const keys = f.lines.map((l) => `${l.moves.join("_")}_`), grown = keys.map((k) => keys.filter((x) => x.startsWith(k)).length);
+const known = (ids: number[]) => [...ids].sort((a, b) => grown[b] - grown[a] || f.lines[a].moves.length - f.lines[b].moves.length);
+const best = f.count > 12 ? known(f.lines.map((_, i) => i)).filter((i) => f.lines[i].v && f.lines[i].moves.length > start).slice(0, 6) : [];
+const GROUPS = 7, ROWS = 8;
 const nextToMove = start % 2 === 0 ? "White" : "Black";
-const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLES[s as keyof typeof STYLES]).join(", "), LEVELS[f.level], COMMON[f.common], `ECO ${f.eco}`];
+const style = f.style.map((s) => STYLES[s as keyof typeof STYLES].toLowerCase()).join(", ");
+const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style", style[0].toUpperCase() + style.slice(1)], ["Level", LEVELS[f.level]], ["How common", COMMON[f.common]], ["ECO code", f.eco]];
 ---
 <Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
   <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} data-jobs={f.jobs.join(" ")} data-from={f.start.length} data-plan={f.side === "w" ? f.white : f.black} aria-label={`${f.name} on the board`}>
@@ -99,6 +105,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
           <label for="line">Line</label>
           <select id="line" data-line>
             <option value={f.main.join("_")}>Main line</option>
+            {!!best.length && <optgroup label="Best known">{best.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v}</option>)}</optgroup>}
             {f.groups.map((g) => (
               <optgroup label={g.name === "Main line" ? f.name : g.name}>
                 {g.ids.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v || f.name} ({Math.ceil(f.lines[i].moves.length / 2)})</option>)}
@@ -147,7 +154,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         <p class="soft" data-mine-note aria-live="polite" hidden></p>
       </div>
       <p class="more-on"><a href="#story">The story behind it</a> <a href={url(`/community/?opening=${f.slug}`)} data-who-plays>See who plays this</a></p>
-      <p class="facts">{facts.map((x) => <span>{x}</span>)}</p>
+      <dl class="facts">{facts.map(([what, is]) => <div><dt>{what}</dt><dd>{is}</dd></div>)}</dl>
     </div>
   </section>
 
@@ -215,16 +222,19 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
           <div class="find"><label for="find">Find a line</label><input id="find" type="search" placeholder="Name or moves" data-find autocomplete="off" /><p class="soft" data-found aria-live="polite"></p></div>
         )}
       </div>
-      <div class="groups" data-groups>
+      <div>
+      <div class:list={["groups", { short: f.groups.length > GROUPS + 1 }]} data-groups>
         {f.groups.map((g) => {
-          const items = g.ids.map((i) => f.lines[i]);
+          const items = known(g.ids).map((i) => f.lines[i]), long = items.length > ROWS + 2;
           const li = (l: Family["lines"][number]) => (
             <li><a href={lineHref(l.moves)} data-load={l.moves.join("_")} data-peek={l.moves.join("_")} data-peek-side={f.side}><span class="who">{(l.v.startsWith(g.name) ? l.v.slice(g.name.length).replace(/^,\s*/, "") : l.v) || (g.name === "Main line" ? f.name : g.name)}</span><span class="more">{moveText(l.moves)}</span></a></li>
           );
           return items.length > 1 && f.count > 8
-            ? <details><summary><span>{g.name === "Main line" ? f.name : g.name}</span><span class="n">{items.length}</span></summary><ul class="rows plain">{items.map(li)}</ul></details>
+            ? <details><summary><span>{g.name === "Main line" ? f.name : g.name}</span><span class="n">{items.length}</span></summary><ul class:list={["rows plain", { short: long }]}>{items.map(li)}</ul>{long && <p class="open-up"><button class="btn" type="button" data-open-up>Show {items.length - ROWS} more</button></p>}</details>
             : <ul class="rows plain single">{items.map(li)}</ul>;
         })}
+      </div>
+      {f.groups.length > GROUPS + 1 && <p class="open-up"><button class="btn" type="button" data-open-up>Show {f.groups.slice(GROUPS).reduce((n, g) => n + g.ids.length, 0)} more lines</button></p>}
       </div>
     </div>
   </section>

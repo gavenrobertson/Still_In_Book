@@ -854,6 +854,140 @@ test("a button shows it's working, sends once, ends on a tick, and goes back if 
   assert.deepEqual([await save.innerText(), await save.getAttribute("aria-disabled"), await page.locator("h1").innerText()], ["Save name", null, "patient_one"]);
 });
 
+test("closing a pop-up early never hides a failure, never leaves for Google, and keeps the keyboard's place", async () => {
+  const page = await visitor("/me/", { reducedMotion: "no-preference" });
+  await signIn(page, "hasty");
+  let broken = true;
+  const slowly = (method) => async (r) => { if (r.request().method() !== method) return r.continue(); await new Promise((x) => setTimeout(x, 700)); return broken ? r.abort() : r.continue(); };
+  await page.route("**/api/playing", slowly("PUT"));
+  await page.route("**/api/auth/link", slowly("POST"));
+  const slot = page.getByRole("button", { name: "Choose your primary opening as White" });
+  await slot.click();
+  await page.locator(".ask .primary").click();
+  assert.deepEqual([await page.locator(".ask .bad").innerText(), await page.locator(".ask select").getAttribute("aria-invalid")], ["Choose an opening first.", "true"]);
+  await page.locator(".ask select").selectOption("london-system");
+  assert.equal(await page.locator(".ask select").getAttribute("aria-invalid"), null);
+  await page.locator(".ask .primary").click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-problem]:visible", { hasText: /\w/ }).waitFor();
+  broken = false;
+  await slot.click();
+  await page.locator(".ask select").selectOption("london-system");
+  await page.locator(".ask .primary").click();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-slot="white1"]', { hasText: "London System" }).waitFor();
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest("[data-jobs]")), "the keyboard is still in the list");
+  await page.getByRole("button", { name: "Add Google" }).click();
+  if (await page.locator(".ask input").count()) await page.locator(".ask input").fill(PASSWORD);
+  await page.getByRole("button", { name: "Go to Google" }).click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(2200);
+  assert.equal(new URL(page.url()).pathname, "/me/");
+  assert.equal(await page.locator("[data-in]:visible").count(), 1);
+});
+
+test("a long username stays on one line, here and in the community", async () => {
+  for (const [width, name] of [[1440, "GavenRobertson"], [375, "WWWWWWWWWWWWWWWWWWW1"], [1000, "a_really_long_name20"]]) {
+    const page = await visitor("/", { viewport: { width, height: 800 } }), player = { name, since: "2026-12", look: null, chess: null, playing: [], saved: [] };
+    await page.route("**/api/players/**", (r) => r.fulfill({ json: player }));
+    await page.route("**/api/community?**", (r) => r.fulfill({ json: { total: 1, more: false, players: [player] } }));
+    const lines = (at) => page.locator(at).evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size; });
+    await page.goto(`${s.site}/players/${name}/`);
+    await page.locator("[data-found]:visible").waitFor();
+    assert.equal(await lines("h1"), 1, `${name} at ${width}`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.goto(`${s.site}/community/`);
+    await page.locator(".person .name").waitFor();
+    assert.equal(await lines(".person .name"), 1, `${name} in the list at ${width}`);
+  }
+});
+
+test("the username form says what to do next, offers a fix, and only saves something new", async () => {
+  const first = await visitor("/me/");
+  await signIn(first, "taker");
+  await first.fill("#name", "gambiteer");
+  await first.getByRole("button", { name: "Save name" }).click();
+  await first.locator("h1", { hasText: "gambiteer" }).waitFor();
+  const page = await visitor("/me/", { viewport: { width: 375, height: 667 } });
+  await signIn(page, "chooser");
+  const save = page.getByRole("button", { name: "Save name" }), help = page.locator("[data-name-help]"), now = page.locator("[data-name-form] .now"), bars = () => page.locator("[data-name-meter] .met").count();
+  assert.deepEqual([await save.getAttribute("aria-disabled"), await bars()], ["true", 0]);
+  await save.click({ force: true });
+  assert.deepEqual([await help.innerText(), await page.evaluate(() => document.activeElement.id)], ["Type a username first.", "name"]);
+  await page.fill("#name", "ab");
+  assert.equal(await bars(), 2);
+  await save.click({ force: true });
+  assert.equal(await help.innerText(), "Add 1 more letter or number.");
+  await page.fill("#name", "king pawn");
+  assert.equal(await help.innerText(), "We'll save it as king-pawn.");
+  await page.fill("#name", "king!pawn");
+  await page.locator("#name").blur();
+  await now.filter({ hasText: "Take out the “!”." }).waitFor();
+  await now.getByRole("button", { name: "kingpawn" }).click();
+  await page.locator('[data-name-form][data-state="ok"]').waitFor();
+  assert.equal(await bars(), 4);
+  await page.fill("#name", "gambiteer");
+  await page.locator("#name").blur();
+  await now.getByRole("button", { name: "gambiteer64" }).click();
+  await page.locator('[data-name-form][data-state="ok"]').waitFor();
+  await save.click();
+  await page.locator("h1", { hasText: "gambiteer64" }).waitFor();
+  assert.deepEqual([await help.innerText(), await save.getAttribute("aria-disabled"), await bars()], ["Saved.", "true", 4]);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(page.errors, []);
+});
+
+test("Check says what it found where you pressed it, and nothing around it moves", async () => {
+  s.chess.steady = { name: "Steady", id: 9100, location: "", stats: { chess_rapid: { last: { rating: 319 } }, chess_blitz: { last: { rating: 402 } }, chess_bullet: { last: { rating: 288 } } }, months: {} };
+  for (const width of [375, 1280]) {
+    const page = await visitor("/me/", { reducedMotion: "no-preference", viewport: { width, height: 800 } });
+    await signIn(page, `steady${width}`);
+    await page.route("**/api/chess", async (r) => { await new Promise((x) => setTimeout(x, 500)); r.continue(); });
+    await page.fill("#chess-name", "steady");
+    await page.getByRole("button", { name: "Link it" }).click();
+    const check = page.locator("[data-chess] .actions .btn");
+    await check.filter({ hasText: /^Check$/ }).waitFor();
+    await page.waitForTimeout(700);
+    const where = () => page.evaluate(() => JSON.stringify([".actions .btn", ".actions .link", ".todo", ".heard"].map((q) => { const b = document.querySelector(`[data-chess] ${q}`).getBoundingClientRect(); return [b.x, b.y + scrollY, b.width, b.height].map(Math.round); }).concat(document.documentElement.scrollHeight)));
+    await check.scrollIntoViewIfNeeded();
+    const still = await where();
+    await check.click();
+    await page.locator('[data-chess] [data-work="busy"]', { hasText: "Looking" }).waitFor();
+    assert.equal(await where(), still, "while it looks");
+    await page.locator('[data-chess] [data-work="no"]', { hasText: "Not there yet" }).waitFor();
+    assert.equal(await where(), still, "when it isn't there");
+    await page.locator(".heard", { hasText: "Last checked at" }).waitFor();
+    await check.filter({ hasText: /^Check$/ }).waitFor();
+    assert.equal(await where(), still, "afterwards");
+    s.chess.steady.location = await page.locator("[data-chess] .code").innerText();
+    await check.click();
+    await page.locator('[data-chess] [data-work="done"]', { hasText: "Linked" }).waitFor();
+    await page.locator(".sure", { hasText: "Steady is linked" }).waitFor();
+    assert.deepEqual(await page.locator("[data-chess] .ratings dd").allInnerTexts(), ["288", "402", "319"]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(page.errors, []);
+    s.chess.steady.location = "";
+  }
+});
+
+test("the community tick box never takes the keyboard back", async () => {
+  const page = await visitor("/me/", { reducedMotion: "no-preference" });
+  await signIn(page, "typist");
+  await page.fill("#name", "typist");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await page.locator("h1", { hasText: "typist" }).waitFor();
+  await page.route("**/api/me/listed", async (r) => { await new Promise((x) => setTimeout(x, 400)); r.continue(); });
+  const box = page.locator("[data-listed]"), note = page.locator("[data-listed-note]");
+  await box.scrollIntoViewIfNeeded();
+  await box.click();
+  assert.equal(await box.evaluate((b) => document.activeElement === b), true);
+  await box.click({ force: true });
+  assert.equal(await box.isChecked(), true);
+  await page.locator("#name").focus();
+  await note.filter({ hasNotText: "Saving" }).filter({ hasText: /\w/ }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "name");
+});
+
 test("a slow account shows the shape of the page, and a quick one never does", async () => {
   const page = await visitor("/me/", { reducedMotion: "no-preference" });
   await signIn(page, "waiting");

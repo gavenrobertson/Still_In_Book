@@ -81,9 +81,9 @@ test("library filters combine, stay in the address and clear", async () => {
   await page.click("[data-clear]");
   assert.equal(await shown(), 103);
   await page.click('[data-view="lines"]');
-  assert.equal(await page.locator("[data-lines] li").count(), 100);
+  assert.equal(await page.locator("[data-lines] li").count(), 12);
   await page.click("[data-more]");
-  assert.equal(await page.locator("[data-lines] li").count(), 200);
+  assert.equal(await page.locator("[data-lines] li").count(), 52);
   assert.deepEqual(page.errors, []);
 });
 
@@ -1009,4 +1009,54 @@ test("the best known openings have a picture that rises once, with a caption, an
   assert.equal(await page.locator(".picture").count(), 0);
   const still = await open("/openings/french-defense/");
   assert.equal(await still.locator(".picture .up").evaluate((el) => getComputedStyle(el).translate), "none");
+});
+
+test("the named lines start with the best known, load when pointed at, and Back returns to the same place", async () => {
+  const page = await open("/openings/?view=lines");
+  await page.locator("[data-lines] li").first().waitFor();
+  const names = await page.locator("[data-lines] .who").allInnerTexts();
+  assert.deepEqual(names.slice(0, 3), ["Sicilian Defense", "Ruy Lopez", "French Defense"]);
+  await page.click("[data-more]");
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll("[data-lines] a")].indexOf(document.activeElement)), 12, "the keyboard moves on to the first new one");
+  const row = page.locator("[data-lines] a").nth(40);
+  await row.scrollIntoViewIfNeeded();
+  const asked = page.waitForRequest((r) => r.url().includes("?m="));
+  await row.hover();
+  await asked;
+  const [y, href] = [await page.evaluate(() => scrollY), await row.getAttribute("href")];
+  await row.click();
+  await page.waitForURL((u) => u.pathname + u.search === href);
+  await page.locator("[data-play]").waitFor();
+  await page.goBack();
+  await page.waitForFunction((want) => Math.abs(scrollY - want) < 3 && document.querySelectorAll("[data-lines] li").length === 52, y);
+  assert.equal(await page.locator(".going").count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("an opening's long list opens a part at a time, and Back returns to the line you pressed", async () => {
+  for (const width of [1280, 375]) {
+    const page = await open("/openings/french-defense/", { viewport: { width, height: 800 } });
+    const visible = () => page.locator("[data-groups] > :visible").count();
+    const few = await visible();
+    await page.locator("[data-groups] + p [data-open-up]").click();
+    assert.ok(few < 9 && await visible() > few);
+    const group = page.locator("[data-groups] details").nth(1);
+    await group.locator("summary").click();
+    const rows = () => group.locator("li:visible").count();
+    assert.equal(await rows(), 9);
+    await group.locator("[data-open-up]").click();
+    assert.ok(await rows() > 40);
+    const a = group.locator("li a").nth(20), before = page.url();
+    await a.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => scrollY), line = await page.inputValue("[data-line]");
+    await a.click();
+    assert.notEqual(page.url(), before);
+    assert.equal(await page.inputValue("[data-line]"), await a.getAttribute("data-load"));
+    await page.goBack();
+    await page.waitForFunction((want) => Math.abs(scrollY - want) < 3, y);
+    assert.deepEqual([page.url(), await page.inputValue("[data-line]"), await a.evaluate((el) => document.activeElement === el)], [before, line, true]);
+    await page.goForward();
+    await page.waitForFunction((want) => document.querySelector("[data-line]").value === want, await a.getAttribute("data-load"));
+    assert.deepEqual(page.errors, []);
+  }
 });

@@ -14,7 +14,7 @@ async function gently(req: Request, env: Env) {
 }
 
 interface Profile { username: string; url: string; player_id: number; location?: string }
-interface Row { name: string; player: number; code: string | null; begun: number; linked: number; rating: number | null; pace: string | null; checked: number | null }
+interface Row { name: string; player: number; code: string | null; begun: number; linked: number; rating: number | null; pace: string | null; ratings: string | null; checked: number | null }
 /** Null when there's no such player. */
 async function ask<T>(env: Env, path: string): Promise<T | null> {
   const res = await fetch(`${env.CHESS_API ?? "https://api.chess.com/pub"}${path}`, {
@@ -31,15 +31,17 @@ const profile = async (env: Env, name: string) => {
 };
 async function rating(env: Env, name: string) {
   const s = await ask<Record<string, { last?: { rating?: number } }>>(env, `/player/${name.toLowerCase()}/stats`);
-  for (const pace of PACES) { const r = s?.[`chess_${pace}`]?.last?.rating; if (Number.isInteger(r)) return { rating: r!, pace }; }
-  return { rating: null, pace: null };
+  const all = PACES.map((pace) => [pace, s?.[`chess_${pace}`]?.last?.rating] as const).filter(([, r]) => Number.isInteger(r));
+  return { rating: all[0]?.[1] ?? null, pace: all[0]?.[0] ?? null, ratings: JSON.stringify(Object.fromEntries(all)) };
 }
+/** Someone linked before we kept every rating has just the one until it's next looked up. */
+export const ratingsOf = (r: { rating: number | null; pace: string | null; ratings: string | null }): Record<string, number> => (r.ratings ? JSON.parse(r.ratings) : r.rating && r.pace ? { [r.pace]: r.rating } : {});
 /** The profile's address keeps the capitals the player chose. */
 const written = (p: Profile) => { const n = p.url?.split("/").at(-1) ?? ""; return n.toLowerCase() === p.username.toLowerCase() ? n : p.username; };
 
-export const chessRow = (env: Env, id: string) => env.DB.prepare("SELECT name, player, code, begun, linked, rating, pace, checked FROM chess WHERE user_id = ?").bind(id);
+export const chessRow = (env: Env, id: string) => env.DB.prepare("SELECT name, player, code, begun, linked, rating, pace, ratings, checked FROM chess WHERE user_id = ?").bind(id);
 /** What the player's own page shows. A code that has run out counts as nothing. */
-export const chessView = (r: Row | null | undefined) => (!r || (!r.linked && r.begun < now() - LASTS) ? null : { name: r.name, linked: !!r.linked, code: r.linked ? null : r.code, rating: r.rating, pace: r.pace, checked: r.checked });
+export const chessView = (r: Row | null | undefined) => (!r || (!r.linked && r.begun < now() - LASTS) ? null : { name: r.name, linked: !!r.linked, code: r.linked ? null : r.code, ratings: ratingsOf(r), checked: r.ratings ? r.checked : null });
 
 /** Names the account and gives out the code. */
 export async function claimChess(req: Request, env: Env, user: User, name: unknown) {
@@ -61,7 +63,7 @@ export async function claimChess(req: Request, env: Env, user: User, name: unkno
 export async function checkChess(req: Request, env: Env, user: User) {
   const row = await chessRow(env, user.id).first<Row>();
   if (!row || !chessView(row)) throw new Problem(400, "That code has run out. Enter your username again for a new one.");
-  if (row.linked && (row.checked ?? 0) > now() - 3600) return json({ chess: chessView(row) });
+  if (row.linked && row.ratings && (row.checked ?? 0) > now() - 3600) return json({ chess: chessView(row) });
   await gently(req, env);
   if (row.linked) {
     const p = await profile(env, row.name).catch(() => null);
@@ -80,7 +82,7 @@ export async function checkChess(req: Request, env: Env, user: User) {
   }
   // Being linked doesn't wait on the rating.
   const r = await rating(env, row.name).catch(() => null);
-  if (r) await env.DB.prepare("UPDATE chess SET rating = ?, pace = ?, checked = ? WHERE user_id = ? AND player = ? AND linked = 1").bind(r.rating, r.pace, now(), user.id, row.player).run();
+  if (r) await env.DB.prepare("UPDATE chess SET rating = ?, pace = ?, ratings = ?, checked = ? WHERE user_id = ? AND player = ? AND linked = 1").bind(r.rating, r.pace, r.ratings, now(), user.id, row.player).run();
   return json({ chess: chessView(await chessRow(env, user.id).first<Row>()) });
 }
 /** The linked player's games, handed straight on to their own page: which months there are, or one month's games. We never read or keep them.
