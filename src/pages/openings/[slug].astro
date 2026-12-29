@@ -46,6 +46,7 @@ const best = f.count > 12 ? f.groups.filter((g) => g.name !== "Main line" && g.i
 const GROUPS = 7, ROWS = 8;
 const nextToMove = start % 2 === 0 ? "White" : "Black";
 const style = f.style.map((s) => STYLES[s as keyof typeof STYLES].toLowerCase()).join(", ");
+const them = SIDES[f.side === "w" ? "b" : "w"];
 const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style", style[0].toUpperCase() + style.slice(1)], ["Level", LEVELS[f.level]], ["How common", COMMON[f.common]], ["ECO code", f.eco]];
 ---
 <Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
@@ -63,7 +64,7 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
       <div class="does">
         <p data-for="watch">See every move, and the reason for it.</p>
         <p data-for="learn" hidden>Follow the arrows, then play it from memory.</p>
-        <p data-for="reply" hidden><span class="wide-only">You move {SIDES[f.side === "w" ? "b" : "w"]}. The board shows how to answer.</span><span class="phone" data-try-answer></span></p>
+        <p data-for="reply" hidden><span class="wide-only">Pick a move for {them}. We'll show how {SIDES[f.side]} answers.</span><span class="phone" data-try-answer></span></p>
       </div>
     </div>
 
@@ -84,8 +85,15 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
             <button class="btn" type="button" data-hint>Show me</button>
             <button class="btn" type="button" data-again>Start again</button>
           </div>
+          {/* On phones the list is a long way down, so its first few moves are here too. */}
+          <div class="quick" data-for="reply" role="group" aria-label={`Moves for ${them}`} hidden>
+            <button class="btn" type="button" data-try-undo aria-label="Take it back" disabled><Icon name="back" /></button>
+            <span data-try-says></span>
+            <div data-try-quick></div>
+          </div>
           <div class="controls" data-for="reply" hidden>
             <button class="btn grow" type="button" data-try-back>Take it back</button>
+            <button class="btn grow" type="button" data-try-again>Start again</button>
             <button class="btn grow" type="button" data-try-first>From move 1</button>
             <button class="btn" type="button" data-flip aria-label="Flip the board"><Icon name="flip" /></button>
           </div>
@@ -130,15 +138,16 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
       </div>
 
       <div class="tries" data-for="reply" data-tries tabindex="-1" hidden>
-        <p class="said-line" data-try-line></p>
-        <div data-try-next>
-          <h2 data-try-next-title>Book moves</h2>
-          <ul class="replies" data-try-moves></ul>
+        <div class="turn">
+          <svg viewBox="0 0 140 140" class={f.side === "w" ? "b" : "w"} data-try-king aria-hidden="true"><use href="#k"></use></svg>
+          <p class="step"><strong id="turn" data-try-turn>What does {them} play?</strong> <span data-try-does></span></p>
         </div>
-        <div data-try-other hidden>
-          <h2>You could also answer</h2>
+        <div data-try-next><ul class="replies" data-try-moves aria-labelledby="turn"></ul></div>
+        <details class="others" data-try-other hidden>
+          <summary>Other ways {SIDES[f.side]} could have answered</summary>
           <ul class="replies" data-try-others></ul>
-        </div>
+        </details>
+        <p class="so-far"><span>Moves so far</span> <span class="said-line" data-try-line></span></p>
         <p><a class="link" data-try-read hidden href={url("/openings/")}>Read about it</a></p>
       </div>
 

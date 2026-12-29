@@ -14,3 +14,8 @@ Goes live only when every box is ticked.
 - [x] Named lines: most popular first, a soft edge with "Show more", loading on hover, an instant response, and Back returns to the same place
 - [x] All of it checked at phone size
 - [x] Merged to `main` and checked on the live site
+
+## After that
+- [x] Opening pages back in the middle at their earlier size, with a tidier left side
+- [x] Missing Chess.com ratings filled in by the server
+- [x] Try replies made easier to follow: one question at a time, side names instead of "you", choices that wait while the board answers, "Start again", and moves right under the board on phones

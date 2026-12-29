@@ -876,7 +876,9 @@ test("Try replies: you move the other side, the name follows, and the board answ
   await tap(page, "g8", "f6");
   await page.locator("[data-try-variation]", { hasText: "Two Knights Defense" }).waitFor();
   assert.equal(await title.innerText(), "Italian Game");
-  assert.match(await note.innerText(), /You answer 4\./);
+  assert.match(await note.innerText(), /Black played 3\.\.\.Nf6[\s\S]*White answers 4\./);
+  assert.equal(await text(page, "[data-try-turn]"), "What does Black play next?");
+  assert.ok(!/\byou\b/i.test(await note.innerText()), "it names the side, never \"you\"");
   await page.click("[data-try-first]");
   await tap(page, "c7", "c5");
   await title.getByText("Sicilian Defense").waitFor();
@@ -887,6 +889,8 @@ test("Try replies: you move the other side, the name follows, and the board answ
   await page.click("[data-try-back]");
   assert.equal(await text(page, "[data-try-line]"), "1.e4 c5 2.Nf3");
   // Another answer, and a book move from the list.
+  await tap(page, "d7", "d6");
+  await page.locator("[data-try-other] summary").click();
   await page.locator("[data-try-others] button").first().click();
   await page.locator("[data-try-moves] button").first().click();
   await page.locator("[data-try-line]", { hasText: "3." }).waitFor();
@@ -964,18 +968,50 @@ test("the red page is a whole number of squares tall, level with the board", asy
   }));
 });
 
+test("Try replies: a second click never lands on something else, and Start again goes back to the opening", async () => {
+  const page = await open("/openings/italian-game/?try", { reducedMotion: "no-preference", viewport: { width: 1860, height: 1164 } }), row = page.locator("[data-try-moves] button");
+  await row.first().waitFor();
+  const save = () => page.evaluate(() => document.querySelector(".next .mine").getBoundingClientRect().top), before = await save();
+  assert.ok(await page.locator("[data-try-back]").isDisabled(), "nothing to take back yet");
+  const at = await row.nth(2).boundingBox(), x = at.x + 40, y = at.y + 10;
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(140);
+  assert.ok(await page.locator(".opening.answering").count(), "it's answering");
+  await page.mouse.click(x, y);
+  assert.ok(Math.abs(await save() - before) < 1, "nothing moved");
+  await page.waitForFunction(() => !document.querySelector(".opening.answering"));
+  assert.ok(await save() >= before - 1, "nothing jumped up");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.ok(!page.url().includes("#"));
+  await page.click("[data-try-first]");
+  await page.click("[data-try-again]");
+  assert.equal(await text(page, "[data-try-line]"), "1.e4 e5 2.Nf3 Nc6 3.Bc4");
+  assert.deepEqual(page.errors ?? [], []);
+});
+
+test("Try replies: every opening starts with something to pick, and never calls either side \"you\"", async () => {
+  const slugs = JSON.parse(await readFile("src/data/generated/families.json", "utf8")).map((f) => f.slug), page = await open("/openings/italian-game/"), wrong = [];
+  for (const slug of slugs) {
+    await page.goto(`${SITE}/openings/${slug}/?try`);
+    await page.waitForFunction(() => document.querySelector("[data-try-moves] button") || /end of this|Out of book/.test(document.querySelector("[data-try-turn]").textContent), null, { timeout: 8000 }).catch(() => {});
+    const { rows, words } = await page.evaluate(() => ({ rows: document.querySelectorAll("[data-try-moves] button").length, words: document.querySelector("[data-note]").textContent }));
+    if ((!rows && !/where the book ends/.test(words)) || /\byou/i.test(words)) wrong.push(`${slug}: ${rows} ${words}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test("Try replies on a phone: a move picked from the list brings the board and its answer into view", async () => {
   const page = await open("/openings/caro-kann-defense/?try", { viewport: { width: 375, height: 667 } });
   await page.locator("[data-try-moves] button").first().waitFor();
-  assert.ok(await page.evaluate(() => document.querySelector(".controls:not([hidden])").getBoundingClientRect().bottom <= innerHeight), "the buttons fit");
-  assert.match(await text(page, "[data-try-answer]"), /You answer 1\.\.\.c6\. Now move White/);
-  assert.ok(!(await page.locator("[data-try-others]").innerText()).includes("one move deeper"));
+  assert.ok(await page.evaluate(() => document.querySelector(".quick button").getBoundingClientRect().bottom <= innerHeight + 2), "the moves to pick fit under the board");
+  assert.match(await text(page, "[data-try-answer]"), /Pick a move for White\. Black answers\./);
+  assert.ok(!(await page.locator("[data-try-others]").textContent()).includes("one move deeper"));
   await page.locator("[data-try-moves] button").first().click();
   await page.waitForFunction(() => { const b = document.querySelector("[data-board]").getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; });
-  await page.locator("[data-note]", { hasText: "You answer 2" }).waitFor();
+  await page.locator("[data-note]", { hasText: "Black answers 2" }).waitFor();
   assert.ok(await page.evaluate(() => document.querySelector("[data-tries]").contains(document.activeElement) && document.activeElement.matches("button")), "the keyboard is back on the list");
   await tap(page, "h2", "h4");
-  assert.match(await text(page, "[data-note]"), /Your move: play Black's answer yourself/);
+  assert.match(await text(page, "[data-note]"), /Play Black's answer yourself/);
 });
 
 test("the marked link and the red button stand clear of the bar's edges", async () => {

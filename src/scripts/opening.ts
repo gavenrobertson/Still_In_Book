@@ -280,7 +280,7 @@ function setMode(next: Mode) {
   root.querySelectorAll<HTMLElement>("[data-for]").forEach((el) => { el.hidden = el.dataset.for !== mode; });
   if (mode === "learn") return begin("follow");
   board.flip(home === "b");
-  if (mode === "reply") other.enter(line.slice(0, at).map((m) => m.san)); else go(0);
+  if (mode === "reply") other.enter((at || select.selectedIndex === 0 ? line.slice(0, at) : line).map((m) => m.san)); else go(0);
 }
 /** On a phone the board sits above the buttons, so bring it back into view. */
 function toBoard() {

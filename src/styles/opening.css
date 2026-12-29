@@ -46,13 +46,38 @@
 
 /* "Try replies": the name above follows the moves, so the line picker steps aside. */
 .opening[data-now="reply"] .pick, .opening[data-now="reply"] .head .blurb, .opening[data-now="reply"] .blurb.phone { display: none; }
-.now-in { font: 700 var(--text-l)/1.2 var(--font-display); }
+.now-in { min-height: 1.2em; font: 700 var(--text-l)/1.2 var(--font-display); }
 /* The board is under the name here, so both keep to one line and the board never moves. */
 @media (max-width: 899px) {
   .opening[data-now="reply"] .head .big { font-size: min(11cqi, 100cqi / (var(--len, 10) * 0.56)); line-height: calc(11cqi * 0.96); white-space: nowrap; }
   .now-in { min-height: 1.2em; overflow: hidden; font-size: var(--text-m); white-space: nowrap; text-overflow: ellipsis; }
 }
-.tries { display: grid; gap: var(--space-5); }
+.tries { display: grid; align-content: start; gap: var(--space-4); padding-top: var(--space-4); border-top: 2px solid var(--paper); }
+.turn { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-3); align-items: center; min-height: 5.5rem; }
+.tries .replies { margin-top: 0; }
+.tries .replies small { display: block; margin-top: 2px; font: 500 var(--text-s)/1.3 var(--font-display); color: var(--red-soft); }
+.tries .replies button:is(:hover, :focus-visible) small { color: inherit; }
+.others summary { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: var(--control); cursor: pointer; list-style: none; font: 600 var(--text-m)/1.3 var(--font-display); }
+.others summary::-webkit-details-marker { display: none; }
+.others summary::after { content: "+"; font-weight: 900; }
+.others[open] summary::after { content: "–"; }
+.others summary:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.so-far > span:first-child { display: block; font: 500 var(--text-s)/1.4 var(--font-display); color: var(--red-soft); }
+/* Its old choices wait here, out of reach, until the answer brings new ones. Nothing jumps up under a second click. */
+.answering :is(.tries .replies, .others, .quick .btn) { opacity: 0.5; cursor: default; }
+.answering .tries .replies button:is(:hover, :focus-visible) { background: none; color: inherit; cursor: default; }
+.quick { display: none; }
+@media (max-width: 899px) {
+  .quick:not([hidden]) { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control); font: 700 var(--text-m)/1.2 var(--font-display); white-space: nowrap; }
+  .quick > span { margin-right: auto; }
+  .quick > div { display: flex; gap: var(--space-2); }
+  .quick .btn { min-width: 3.75rem; padding-inline: var(--space-2); }
+  .quick > .btn { min-width: var(--control); }
+  [data-try-back] { display: none; } /* It's in the row above, beside the moves. */
+}
+@media (max-width: 479px) {
+  .quick div .btn:nth-child(3) { display: none; }
+}
 .tries:focus { outline: 0; } /* It only holds the keyboard while the board answers. */
 .coach { display: grid; gap: var(--space-4); }
 .coach { padding-top: var(--space-4); border-top: 2px solid var(--paper); }
