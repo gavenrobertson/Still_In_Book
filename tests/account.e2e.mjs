@@ -784,3 +784,29 @@ test("boxes are checked as you leave them, and typing mistakes are offered a fix
   await page.getByText("easy to guess").waitFor();
   assert.deepEqual(page.errors, []);
 });
+
+test("a piece taken off the board stays off, and the last choice is the one that's kept", async () => {
+  const page = await visitor("/me/");
+  await signIn(page, "quickhands");
+  await page.locator(".display.ready").waitFor();
+  const look = async () => (await page.evaluate(async () => (await fetch("/api/me")).json())).user.look, note = page.locator("[data-look-note]");
+  await page.locator('[data-kind="n"]').click();
+  await page.getByText("Make it yours").click();
+  await page.locator("[name=piece][value=n]").uncheck();
+  const b = await page.locator("[data-plinth] canvas").boundingBox();
+  for (const [x, y] of [[0.5, 0.75], [0.35, 0.6], [0.6, 0.5]]) await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
+  await note.getByText("Saved.").waitFor();
+  assert.equal((await look()).set.n, undefined);
+  assert.equal(await page.locator("[name=piece][value=n]").isChecked(), false);
+  assert.equal(await page.locator(".hold").count(), Object.keys((await look()).set).length);
+  // The first save is slow and fails; the one after it is what counts.
+  let first = true;
+  await page.route("**/api/me/look", async (r) => { if (!first) return r.continue(); first = false; await new Promise((go) => setTimeout(go, 1500)); await r.fulfill({ status: 500, json: { error: "Slow and wrong." } }); });
+  await page.locator("[name=page][value=ink]").check();
+  await page.waitForTimeout(900);
+  await page.locator("[name=page][value=paper]").check();
+  await note.getByText("Saved.").waitFor();
+  assert.equal((await look()).page, "paper");
+  assert.equal(await page.locator("[data-profile]").getAttribute("data-page"), "paper");
+  assert.deepEqual(page.errors, []);
+});

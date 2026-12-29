@@ -42,7 +42,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
 <Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
   <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} data-jobs={f.jobs.join(" ")} data-from={f.start.length} data-plan={f.side === "w" ? f.white : f.black} aria-label={`${f.name} on the board`}>
     <div class="head on-red fit">
-      <p class="crumb"><a href={url("/openings/")}>Openings</a></p>
+      <p class="crumb wide-only"><a href={url("/openings/")}>Openings</a></p>
       <h1 class="big" data-title aria-live="polite">{f.name}</h1>
       <p class="now-in" data-try-variation hidden></p>
       <p class="blurb wide-only">{f.blurb}</p>
@@ -51,10 +51,10 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         <button type="button" data-mode="learn" aria-pressed="false">Learn it</button>
         <button type="button" data-mode="reply" aria-pressed="false">Try replies</button>
       </div>
-      <div class="does wide-only">
+      <div class="does">
         <p data-for="watch">See every move, and the reason for it.</p>
-        <p data-for="learn" hidden>Play it yourself: first with arrows, then from memory.</p>
-        <p data-for="reply" hidden>You move {SIDES[f.side === "w" ? "b" : "w"]}. The board shows how to answer.</p>
+        <p data-for="learn" hidden>Follow the arrows, then play it from memory.</p>
+        <p data-for="reply" hidden><span class="wide-only">You move {SIDES[f.side === "w" ? "b" : "w"]}. The board shows how to answer.</span><span class="phone" data-try-answer></span></p>
       </div>
     </div>
 
@@ -119,7 +119,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
         </ol>
       </div>
 
-      <div class="tries" data-for="reply" data-tries hidden>
+      <div class="tries" data-for="reply" data-tries tabindex="-1" hidden>
         <p class="said-line" data-try-line></p>
         <div data-try-next>
           <h2 data-try-next-title>Book moves</h2>
@@ -139,7 +139,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
       </div>
 
       <div class="mine" data-mine>
-        <h2>Add it to your Me page</h2>
+        <h2>Add the {f.name.replace(/^The /, "")} to your Me page</h2>
         <button class="btn" type="button" data-keep aria-pressed="false">Save opening</button>
         <button class="btn" type="button" data-claim>I play this</button>
         <p class="soft" data-mine-note aria-live="polite" hidden></p>

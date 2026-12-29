@@ -168,7 +168,8 @@ main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--pag
 .plinth canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 .plinth canvas:active { cursor: grabbing; }
 .hold { position: absolute; padding: 0; border: 0; background: none; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
-.hold:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+/* Two rings, one in each ink: the board under it is part white and part red, on a page of any color. */
+.hold:focus-visible, .hold.picked { outline: 3px solid var(--ink); box-shadow: 0 0 0 6px var(--paper); border-radius: var(--radius-control); }
 .holding, .holding * { cursor: grabbing !important; }
 .handy { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); font: 500 var(--text-s)/1.4 var(--font-display); }
 .handy span { flex: 1 1 16rem; }
@@ -204,6 +205,14 @@ main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--pag
   .signed-in .profile:has(.counts):not(.bare) .door { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto auto 1fr; }
   .signed-in .profile:has(.counts):not(.bare) .display { grid-column: 2; grid-row: 1 / 5; position: sticky; top: var(--header); }
   .signed-in .profile:has(.counts):not(.bare) .problem { grid-column: 1; }
+}
+/* A player's page has as big a board as yours. */
+@media (min-width: 1000px) {
+  .profile:not(:has(.counts), .bare) .door { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  /* Before signing in: the board is there to play with, under the words and beside the form. */
+  :root:not(.signed-in) .profile:has(.counts):not(.bare) .display { display: block; grid-column: 1; grid-row: 2; }
+  :root:not(.signed-in) .profile:has(.counts) [data-enter] { grid-column: 2; grid-row: 1 / 3; }
+  :root:not(.signed-in) .profile:has(.counts) .problem { grid-row: 3; }
 }
 /* The board stays in sight while it's being changed. */
 @media (max-width: 999px) {

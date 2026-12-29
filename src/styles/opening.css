@@ -1,6 +1,7 @@
 .opening .head { display: grid; gap: var(--space-3); align-content: start; }
 .opening .crumb { font: 600 var(--text-s)/1.2 var(--font-display); }
-.opening .crumb a { display: inline-block; padding-block: var(--space-1); }
+.opening .crumb a { position: relative; display: inline-block; padding-block: var(--space-1); }
+.opening .crumb a::after { content: ""; position: absolute; inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); }
 .opening .blurb { font-size: var(--text-m); color: var(--red-soft); max-width: 44ch; }
 @media (min-width: 900px) { .opening .head { padding-block: var(--space-5) var(--space-5); } .opening .blurb { font-size: 1.1875rem; line-height: 1.5; } }
 
@@ -20,6 +21,10 @@
 .modes button:disabled { opacity: 0.55; cursor: default; background: transparent; }
 @media (prefers-reduced-motion: no-preference) { .modes::before { transition: translate 460ms var(--ease-settle); } .modes button { transition: color var(--dur-fast); } }
 .does { font-size: var(--text-m); color: var(--red-soft); }
+/* On phones there's one line for this, so the board still fits. In Try replies it gives the board's answer. */
+@media (max-width: 599px) { .does { font: 600 var(--text-s)/1.4 var(--font-display); } .does p { min-height: 1.4em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .now-in { display: none; } }
+/* The board stays beside the list you're reading. */
+@media (min-width: 900px) and (min-height: 600px) { .opening .stage { position: sticky; top: calc(var(--bar) + var(--space-4)); } }
 
 /* What the choice above needs to know, each with its question beside it. */
 .settings { display: grid; gap: var(--space-3); }
@@ -48,6 +53,7 @@
   .now-in { min-height: 1.2em; overflow: hidden; font-size: var(--text-m); white-space: nowrap; text-overflow: ellipsis; }
 }
 .tries { display: grid; gap: var(--space-5); }
+.tries:focus { outline: 0; } /* It only holds the keyboard while the board answers. */
 .coach { display: grid; gap: var(--space-4); }
 .coach { padding-top: var(--space-4); border-top: 2px solid var(--paper); }
 .step { color: var(--red-soft); line-height: 1.45; }

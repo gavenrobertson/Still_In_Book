@@ -93,4 +93,4 @@ export function emailSaid(v: string): Said {
 }
 /** "@king pawn" is king-pawn, and a link to a Chess.com profile is the name at the end of it. */
 export const neatName = (v: string) => v.trim().replace(/^@+/, "").replace(/\s+/g, "-");
-export const neatChess = (v: string) => v.trim().replace(/^(https?:\/\/)?(www\.)?chess\.com\/member\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "");
+export const neatChess = (v: string) => (v.match(/^\s*(?:https?:\/\/)?(?:www\.)?chess\.com\/(?:member\/|@)([\w-]+)/i)?.[1] ?? v.trim()).replace(/^@+/, "");

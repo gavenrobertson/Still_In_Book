@@ -37,9 +37,12 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
   const label = (kind: Kind) => buttons.get(kind)?.setAttribute("aria-label", `${NAMES[kind]} on ${squareName(look.set[kind]!)}`);
   /** What's drawn. Someone who has asked for less motion always gets it still. */
   const shown = () => (reducedMotion() ? { ...look, still: true } : look);
+  /** The piece a tap on a square will send there. */
+  function pick(kind: Kind | null) { picked = kind; for (const [k, b] of buttons) b.classList.toggle("picked", k === kind); }
   function place(kind: Kind, to: number) {
-    const from = look.set[kind]!, there = KINDS.find((k) => k !== kind && look.set[k] === to);
-    picked = null;
+    const from = look.set[kind], there = KINDS.find((k) => k !== kind && look.set[k] === to);
+    pick(null);
+    if (from === undefined) return; // It was taken off the board in the meantime.
     if (from !== to) {
       look = { ...look, set: { ...look.set, [kind]: to, ...(there ? { [there]: from } : {}) } };
       label(kind);
@@ -55,10 +58,10 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
     b.type = "button";
     b.className = "hold";
     b.dataset.kind = kind;
-    let from: { x: number; y: number } | null = null, held: ReturnType<Scene["lift"]> | null = null, to = 0, dragged = false;
-    b.addEventListener("pointerdown", (e) => { if (e.button || !e.isPrimary) return; b.setPointerCapture(e.pointerId); from = { x: e.clientX, y: e.clientY }; dragged = false; });
+    let from: { x: number; y: number; id: number } | null = null, held: ReturnType<Scene["lift"]> | null = null, to = 0, dragged = false;
+    b.addEventListener("pointerdown", (e) => { if (e.button || !e.isPrimary) return; b.setPointerCapture(e.pointerId); from = { x: e.clientX, y: e.clientY, id: e.pointerId }; dragged = false; });
     b.addEventListener("pointermove", (e) => {
-      if (!from || !scene) return;
+      if (!from || !scene || e.pointerId !== from.id) return;
       if (!held && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) return;
       held ??= scene.lift(kind, from.x, from.y);
       dragged = true;
@@ -66,9 +69,9 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
       to = held.to(e.clientX, e.clientY);
     });
     const end = (keep: boolean) => { from = null; if (!held) return; held.drop(); held = null; root.classList.remove("holding"); place(kind, keep ? to : look.set[kind]!); };
-    b.addEventListener("pointerup", () => end(true));
-    b.addEventListener("pointercancel", () => end(false));
-    b.addEventListener("click", () => { if (dragged) { dragged = false; return; } picked = kind; if (!reducedMotion()) scene?.twirl(kind); });
+    b.addEventListener("pointerup", (e) => { if (e.pointerId === from?.id) end(true); });
+    b.addEventListener("pointercancel", (e) => { if (e.pointerId === from?.id) end(false); });
+    b.addEventListener("click", () => { if (dragged) { dragged = false; return; } pick(picked === kind ? null : kind); if (!reducedMotion()) scene?.twirl(kind); });
     b.addEventListener("keydown", (e) => {
       const go = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
       if (!go || !scene) return;
@@ -86,7 +89,8 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
       Object.assign(b.style, { left: `${s.left}px`, top: `${s.top}px`, width: `${s.width}px`, height: `${s.height}px`, zIndex: `${Math.round((1 - s.depth) * 1e5)}` });
     }
   }
-  function draw(at_once = false) {
+  function draw(at_once = reducedMotion()) {
+    if (picked && look.set[picked] === undefined) pick(null);
     for (const kind of KINDS) {
       const on = look.set[kind] !== undefined;
       if (!on) { buttons.get(kind)?.remove(); buttons.delete(kind); }
@@ -96,30 +100,29 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
       if (b && scene instanceof Flat) b.innerHTML = `<svg viewBox="0 0 140 140" class="in-${inkOf(kind, look.paint)}" aria-hidden="true"><use href="#${kind}"/></svg>`;
     }
     still.textContent = look.still ? "Let them move" : "Keep them still";
-    still.hidden = reducedMotion();
+    still.hidden = reducedMotion() || scene instanceof Flat;
     scene?.dress(shown(), look.page, at_once);
   }
 
   // The board itself: drag it round, or tap a square to send the piece you last tapped there.
-  let turning: { x: number; y: number; moved: boolean } | null = null;
-  canvas.addEventListener("pointerdown", (e) => { if (e.button || !e.isPrimary) return; canvas.setPointerCapture(e.pointerId); turning = { x: e.clientX, y: e.clientY, moved: false }; });
+  let turning: { x: number; y: number; id: number; moved: boolean } | null = null;
+  canvas.addEventListener("pointerdown", (e) => { if (e.button || !e.isPrimary) return; canvas.setPointerCapture(e.pointerId); turning = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; });
   canvas.addEventListener("pointermove", (e) => {
-    if (!turning || (!turning.moved && Math.abs(e.clientX - turning.x) < 6)) return;
+    if (turning?.id !== e.pointerId || (!turning.moved && Math.abs(e.clientX - turning.x) < 6)) return;
     scene?.turnBy((e.clientX - turning.x) * 0.009, true);
-    turning = { x: e.clientX, y: e.clientY, moved: true };
+    turning = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: true };
   });
-  canvas.addEventListener("pointerup", (e) => { const tap = turning && !turning.moved, at = tap ? scene?.square(e.clientX, e.clientY) : null; turning = null; if (picked && at !== null && at !== undefined) place(picked, at); });
-  canvas.addEventListener("pointercancel", () => { turning = null; });
+  canvas.addEventListener("pointerup", (e) => { if (turning?.id !== e.pointerId) return; const tap = !turning.moved, at = tap ? scene?.square(e.clientX, e.clientY) : null; turning = null; if (picked && at !== null && at !== undefined) place(picked, at); });
+  canvas.addEventListener("pointercancel", (e) => { if (turning?.id === e.pointerId) turning = null; });
   $("turn").addEventListener("click", () => scene?.turnBy(Math.PI / 4, reducedMotion()));
   still.addEventListener("click", () => { look = { ...look, still: !look.still }; draw(); onChange(look); });
 
   // Everything else on the page comes first.
   const start = async () => {
     try { scene = new (await import("./solid")).Solid(canvas); }
-    catch { scene = new Flat(floor); $("turn").hidden = still.hidden = true; root.querySelector(".handy span")!.textContent = "Drag a piece to move it."; }
+    catch { scene = new Flat(floor); $("turn").hidden = true; root.querySelector(".handy span")!.textContent = "Drag a piece to move it."; }
     scene.onPlace = lay;
-    draw(reducedMotion());
-    if (scene instanceof Flat) still.hidden = true;
+    draw();
     root.classList.add("ready");
   };
   if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });

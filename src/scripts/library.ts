@@ -66,7 +66,7 @@ function update(push = true) {
   const visible = new Set(shown);
   for (const it of items) it.el.hidden = !visible.has(it);
   list.hidden = lines;
-  sort.parentElement!.hidden = lines;
+  sort.parentElement!.style.visibility = lines ? "hidden" : ""; // It keeps its room, so nothing below moves.
 
   if ((lines || searching) && !rows && !failed) loadRows();
   const found = rows && (lines || searching) ? rows.filter((r) => fits(byIndex[r[3]], want, undefined, r[0][0]) && hitRow(r, k)) : [];
@@ -124,13 +124,14 @@ function reflow(change: () => void) {
   moving = [];
   ghosts.forEach((g) => g.remove());
   ghosts.clear();
+  results.classList.remove("moving");
   change();
   // A much shorter list can pull the page up, and then nothing is near where it was.
   if (Math.abs(scrollY - y) > 1) return;
   const now = listed(), settle = getComputedStyle(document.documentElement).getPropertyValue("--ease-settle");
   const here = [...now].map(([key, el]) => ({ key, el, at: el.getBoundingClientRect() })).filter(({ at }) => seen(at)).sort((a, b) => a.at.top - b.at.top);
   // New ones wait for whatever stood there to be nearly gone.
-  const swept = [...was].some(([key, { at }]) => !now.has(key) && seen(at)) ? 110 : 0;
+  const swept = [...was].some(([key, { at }]) => !now.has(key) && seen(at)) ? 160 : 0;
   here.forEach(({ key, el, at }, i) => {
     const old = was.get(key), by = old ? Math.max(-tall, Math.min(tall, old.at.top - at.top)) : 0;
     if (old && !by) return;

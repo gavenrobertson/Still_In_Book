@@ -17,7 +17,7 @@ const or = (a: string[]) => (a.length < 2 ? a[0] : `${a.slice(0, -1).join(", ")}
 export function replies(root: HTMLElement, board: Board, { slug, mine, main, from, plan }: { slug: string; mine: Side; main: string[]; from: number; plan: string }) {
   const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const them: Side = mine === "w" ? "b" : "w", game = new Chess(), title = $("title"), own = title.textContent!;
-  let book: Book | null = null, ids: (number | null)[] = [0], timer = 0, on = false, all = false, coding = false;
+  let book: Book | null = null, ids: (number | null)[] = [0], timer = 0, on = false, all = false, coding = false, asked = false, failed = false;
 
   const here = () => ids.at(-1) ?? null;
   const theirs = () => game.turn() === them;
@@ -28,7 +28,7 @@ export function replies(root: HTMLElement, board: Board, { slug, mine, main, fro
     if (book.canFind || coding) return;
     // The same position can come up by another move order. Until this arrives, those just count as out of book.
     coding = true;
-    book.loadCodes().then(() => { if (on && here() === null) { locate(); if (here() !== null) draw(); } }, () => { coding = false; });
+    book.loadCodes().then(() => { if (on && here() === null) { locate(); if (here() !== null) { draw(); respond(); } } }, () => { coding = false; });
   }
   /** What to play from a book position: this opening's own main line, then whatever stays in it, then the book's most travelled move. */
   function answer(id: number) {
@@ -43,8 +43,14 @@ export function replies(root: HTMLElement, board: Board, { slug, mine, main, fro
     all = false;
     locate();
     draw();
-    if (!theirs() && here() !== null && book && answer(here()!)) timer = window.setTimeout(() => play(answer(here()!)!), reducedMotion() ? 0 : 650);
+    respond();
     return true;
+  }
+  /** Answers their move, if the book has an answer. */
+  function respond() {
+    clearTimeout(timer);
+    const id = here(), san = book && !theirs() && id !== null ? answer(id) : undefined;
+    if (san) timer = window.setTimeout(() => play(san), reducedMotion() ? 0 : 650);
   }
   /** This page's own opening keeps its name in the headline, even where the book files it under another. */
   function named(name: string, of: string): [string, string] {
@@ -91,11 +97,14 @@ export function replies(root: HTMLElement, board: Board, { slug, mine, main, fro
 
   function note(hist: Move[]) {
     const n = hist.length, last = hist.at(-1), id = here(), said = (i: number, lead = "") => para(why(hist, i), `${lead}${plyLabel(i)}${hist[i].san}`);
-    if (!book) return [para("Opening the book…")];
+    if (!book) return [para(failed ? "The book didn't load. We'll keep trying." : "Opening the book…")];
+    if (last && (game.isCheckmate() || game.isStalemate())) return [said(n - 1), para(game.isCheckmate() ? `That's checkmate. ${SIDE[last.color]} wins.` : "That's stalemate, so the game is a draw.")];
     if (id === null) {
+      // The plan only holds while your own moves have been this opening's.
+      const kept = hist.every((m) => m.color !== mine || main.includes(m.san)), turn = theirs() ? "" : `Your move: play ${SIDE[mine]}'s answer yourself. `;
       const known = ids.findLastIndex((x) => x !== null), had = [...book.moves(ids[known]!).keys()].slice(0, 3).map((m) => plyLabel(known) + m), tip = loose();
       const text = hist[known].color === mine ? `That's your own idea: the book has ${or(had) ?? "nothing"} here.` : had.length ? `That's out of book. It had ${or(had)}.` : "That's further than the book goes.";
-      return [para(text), para(`${tip ? `${tip} ` : ""}${theirs() ? "Your plan" : "Otherwise your plan"} hasn't changed. ${plan}`)];
+      return [para(text), para(`${turn}${tip ? `${tip} ` : ""}${kept ? `${tip ? "Otherwise your" : "Your"} plan hasn't changed. ${plan}` : ""}`)];
     }
     if (!last || (n === 1 && last.color === mine)) return [para(`Play any move for ${SIDE[them]}. We'll show how ${SIDE[mine]} answers, and why.`)];
     if (!theirs()) return [said(n - 1), ...(book.moves(id).size ? [] : [para(`The book stops here. ${loose()} ${plan}`)])];
@@ -115,34 +124,44 @@ export function replies(root: HTMLElement, board: Board, { slug, mine, main, fro
     return li;
   }
   /** The book's moves from a position, by what each one leads to. */
-  function rows(id: number, press: (san: string) => void, skip = "") {
-    const at = book!.at(id);
+  function rows(id: number, fen: string, press: (san: string) => void, { skip = "", last }: { skip?: string; last?: Move } = {}) {
+    const at = book!.at(skip ? here()! : id);
     return [...book!.moves(id)].filter(([san]) => san !== skip).map(([san, to]) => {
       const p = book!.at(to), [family, sub] = splitName(p.name);
-      return row(san, p.name === at.name ? "Same opening, one move deeper" : p.family === at.family && sub ? sub : sub ? `${family}: ${sub}` : family, () => press(san));
+      return row(san, p.name === at.name ? p.note || describe(new Chess(fen).move(san), last) : p.family === at.family && sub ? sub : sub ? `${family}: ${sub}` : family, () => { press(san); see(); });
     });
+  }
+
+  /** The lists are below the board on small screens, so a move chosen there brings the board back into view. */
+  function see() {
+    const at = root.querySelector("#board")!;
+    if (innerWidth < 900 && at.getBoundingClientRect().top < 0) at.scrollIntoView({ block: "start", behavior: reducedMotion() ? "instant" : "smooth" });
   }
 
   function draw() {
     const hist = game.history({ verbose: true }), last = hist.at(-1), id = here(), known = ids.findLast((x) => x !== null)!;
     board.set(game.fen());
     board.mark(last ? { from: [last.from], to: [last.to] } : {});
-    if (last?.color === mine && hist.length > 1) board.arrow(last.from, last.to); else board.arrow();
+    board.arrow();
     $("note").replaceChildren(...note(hist));
     $<HTMLButtonElement>("try-back").disabled = $<HTMLButtonElement>("try-first").disabled = hist.length <= (mine === "w" ? 1 : 0);
     $("try-line").textContent = hist.length > 8 ? `… ${moveText(hist.slice(-6).map((m) => m.san), hist.length - 6)}` : hist.length ? moveText(hist.map((m) => m.san)) : "Starting position";
+    $("try-answer").textContent = `You move ${SIDE[them]}. The board shows how to answer.`;
     if (!book) return;
     const at = book.at(known), [family, variation] = named(at.name || own, at.slug), link = $<HTMLAnchorElement>("try-read");
     title.textContent = family;
     title.style.setProperty("--len", `${family.length}`);
     $("try-variation").textContent = id === null ? "Out of book. This is the last name it had." : variation;
     $("try-variation").hidden = false;
+    if (id === null) $("try-answer").textContent = theirs() ? "Out of book." : `Out of book. Your move: play ${SIDE[mine]}.`;
+    else if (last?.color === mine && hist.length > 1) $("try-answer").textContent = `You answer ${plyLabel(hist.length - 1)}${last.san}. ${variation || `Now move ${SIDE[them]}.`}`;
+    if (id !== null && family !== own && hist.length) { const p = para(`This is now the ${family.replace(/^The /, "")}.`); p.className = "phone san"; $("note").prepend(p); }
     link.hidden = !at.slug || at.slug === slug;
     link.href = url(`/openings/${at.slug}/`);
     link.textContent = `Read about the ${at.family.replace(/^The /, "")}`;
 
     // What they can do next, and what else you could have done.
-    const next = id !== null && theirs() ? rows(id, play) : [], before = ids.at(-2), other = theirs() && id !== null && hist.length > 1 && before != null ? rows(before, (san) => { clearTimeout(timer); game.undo(); play(san); }, last!.san) : [];
+    const next = id !== null && theirs() ? rows(id, game.fen(), play, { last }) : [], before = ids.at(-2), other = theirs() && id !== null && hist.length > 1 && before != null ? rows(before, last!.before, (san) => { clearTimeout(timer); game.undo(); play(san); }, { skip: last!.san, last: hist.at(-2) }) : [];
     $("try-next").hidden = !next.length;
     $("try-next-title").textContent = `Book moves for ${SIDE[them]}`;
     const shown = all ? next : next.slice(0, SHOWN);
@@ -152,7 +171,9 @@ export function replies(root: HTMLElement, board: Board, { slug, mine, main, fro
     $("try-moves").replaceChildren(...shown);
     $("try-other").hidden = !other.length;
     $("try-others").replaceChildren(...other.slice(0, 3));
-    if (within && !$("tries").contains(document.activeElement)) ($("try-moves").querySelector("button") ?? $("try-back")).focus({ preventScroll: true });
+    // While the board answers there's no list yet, so the panel itself holds the keyboard until there is.
+    const lost = document.activeElement === $("tries") || !$("tries").contains(document.activeElement), waiting = !theirs() && id !== null && !!answer(id);
+    if (within && lost) ($("try-moves").querySelector<HTMLElement>("button") ?? (waiting ? $("tries") : $("try-back"))).focus({ preventScroll: true });
   }
 
   $("try-back").addEventListener("click", back);
@@ -162,12 +183,15 @@ export function replies(root: HTMLElement, board: Board, { slug, mine, main, fro
     /** Starts from a position in the line on the board, or from where this opening begins. */
     enter(line: string[]) {
       on = true;
+      title.style.setProperty("--len", `${own.length}`);
       all = false;
       game.reset();
       for (const san of line.length ? line : main.slice(0, from)) game.move(san);
       if (!theirs()) { const san = main[game.history().length], onMain = game.history().every((m, i) => m === main[i]); if (onMain && san) game.move(san); else game.undo(); }
       if (!theirs()) first(); else { locate(); draw(); }
-      if (!book) keepTrying(loadIt).then((b) => { book = b; if (on) { locate(); draw(); } });
+      if (asked) return;
+      asked = true;
+      keepTrying(loadIt, () => { failed = true; if (on) draw(); }).then((b) => { book = b; if (on) { locate(); draw(); } });
     },
     leave() {
       on = false;

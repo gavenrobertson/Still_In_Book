@@ -48,7 +48,7 @@ function solid(kind: Kind): BufferGeometry {
       parts.push(new ConeGeometry(8, 34, 12).translate(0, 17, 0).rotateZ(-0.2).translate(33, 60, 0).rotateY(a), new SphereGeometry(6.5, 16, 12).translate(40, 94, 0).rotateY(a));
     }
   }
-  if (kind === "k") parts.push(turned(edge("k", 39, [[29, 40], [40, 70], [41, 75], [38, 79], [28, 83], [10, 88], [7, 93], [0, 93]])), new BoxGeometry(14, 34, 12).translate(0, 105, 0), new BoxGeometry(32, 13, 12).translate(0, 107, 0));
+  if (kind === "k") parts.push(turned(edge("k", 39, [[29, 40], [40, 70], [41, 75], [38, 79], [28, 83], [12, 88], [9, 93], [0, 93]])), new BoxGeometry(10, 42, 10).translate(0, 112, 0), new BoxGeometry(36, 10, 10).translate(0, 116, 0), new BoxGeometry(10, 10, 36).translate(0, 116, 0));
   if (kind === "n") {
     parts.push(turned(edge("n", 22, [[36, 23], [0, 24]])));
     const head = new Shape(run(outline("n"), (p) => p.y >= 20));
@@ -150,7 +150,7 @@ export class Solid {
     const shade = new Mesh(new CircleGeometry(37, 40).rotateX(-Math.PI / 2), this.shadeInk);
     shade.position.y = 1.2;
     body.add(new Mesh(shape, skin), new Mesh(husk(shape), rim));
-    return { kind, body, skin, rim, shade, tall: shape.boundingBox!.max.y, x: 0, z: 0, toX: 0, toZ: 0, turn: kind === "n" ? 0.5 : 0.3, spin: 0, lift: LIFT, toLift: LIFT, grow: 1 };
+    return { kind, body, skin, rim, shade, tall: shape.boundingBox!.max.y, x: 0, z: 0, toX: 0, toZ: 0, turn: kind === "n" ? 0 : 0.3, spin: 0, lift: LIFT, toLift: LIFT, grow: 1 };
   }
   private static spot = (at: number) => [((at % COLS) - (COLS - 1) / 2) * SQUARE, (Math.floor(at / COLS) - (ROWS - 1) / 2) * SQUARE] as const;
 
@@ -169,7 +169,7 @@ export class Solid {
       p.toX = x;
       p.toZ = z;
       if (!had) { this.pieces.set(kind, p); this.table.add(p.body, p.shade); p.x = x; p.z = z; p.lift = at_once ? LIFT : 240; p.toLift = LIFT; }
-      if (at_once) { p.x = x; p.z = z; }
+      if (at_once) { p.x = x; p.z = z; p.lift = p.toLift; }
     }
     this.still = look.still;
     this.wake();
@@ -211,7 +211,7 @@ export class Solid {
       const x = near(p.x, p.toX, 14), z = near(p.z, p.toZ, 14), lift = near(p.lift, p.toLift, 9), spin = near(p.spin, 0, 2.6);
       if (x !== p.x || z !== p.z) busy = placed = true;
       if (lift !== p.lift || spin !== p.spin) busy = true;
-      p.turn += p.spin - spin + (this.still ? 0 : dt * 0.32);
+      if (!this.still) p.turn += dt * (p.kind === "n" ? 0.6 : 0.32);
       Object.assign(p, { x, z, lift, spin });
     }
     this.draw();
@@ -226,7 +226,8 @@ export class Solid {
       // Each piece floats a little out of step with the others.
       const float = p.lift + Math.sin(this.clock * 1.3 + KINDS.indexOf(p.kind) * 1.7) * 5, size = Math.max(0.55, 1 - float / 320);
       p.body.position.set(p.x, float, p.z);
-      p.body.rotation.y = p.turn;
+      // The knight is thin end-on, so he looks from side to side instead of going all the way round.
+      p.body.rotation.y = (p.kind === "n" ? 0.4 + Math.sin(p.turn) * 0.6 : p.turn) + p.spin;
       p.shade.position.set(p.x, 1.2 + i++ * 0.02, p.z);
       p.shade.scale.setScalar(size);
     }

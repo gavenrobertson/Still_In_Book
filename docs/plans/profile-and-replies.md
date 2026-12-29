@@ -25,7 +25,7 @@ Make an opening easier to understand (what to choose, where it comes from, what 
 - The history was checked against search results, not against the full text of the sources.
 
 ## Done when
-- [ ] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
-- [ ] `scripts/slop-scan.sh` clean
-- [ ] Defaults and bans checked by eye
-- [ ] Real copy in
+- [x] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
+- [x] `scripts/slop-scan.sh` clean
+- [x] Defaults and bans checked by eye
+- [x] Real copy in

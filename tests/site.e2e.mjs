@@ -926,3 +926,45 @@ test("the menu's links keep their distance and stay inside the bar", async () =>
     assert.ok(Math.min(...gaps) >= (width < 360 ? -0.5 : 3.5), `${width}: ${gaps}`);
   }));
 });
+
+test("Try replies: a mate ends the game, and a book that doesn't load says so without breaking the page", async () => {
+  const page = await open("/openings/barnes-opening/?try");
+  await page.locator("[data-try-moves] button").first().waitFor();
+  await tap(page, "e7", "e5");
+  await page.locator("[data-try-line]", { hasText: "2.g4" }).waitFor();
+  await tap(page, "d8", "h4");
+  await page.getByText("That's checkmate. Black wins.").waitFor();
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: "reduce" }), cut = await ctx.newPage();
+  await cut.route(/data\/graph\.json/, (r) => r.abort());
+  await cut.goto(`${SITE}/openings/blumenfeld-countergambit/?try`);
+  await cut.getByText("The book didn't load. We'll keep trying.").waitFor();
+  assert.ok(await cut.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await ctx.close();
+});
+
+test("the red page is a whole number of squares tall, level with the board", async () => {
+  await Promise.all([[1440, 900], [1536, 864], [1366, 768], [1280, 720], [1024, 768], [1920, 1080], [900, 900], [1024, 1366]].map(async ([width, height]) => {
+    const page = await open("/", { viewport: { width, height } });
+    const { rows, sq, words } = await page.evaluate(() => {
+      const el = document.querySelector("[data-board]"), b = el.getBoundingClientRect(), sq = (b.width - 2 * el.clientLeft) / 8, strip = document.querySelector("[data-walk]").getBoundingClientRect().top;
+      return { sq, rows: (strip - b.top - el.clientTop) / sq, words: strip - document.querySelector(".opener .under").getBoundingClientRect().bottom };
+    });
+    assert.ok(Math.abs(rows - Math.round(rows)) * sq < 2, `${width}x${height}: ${rows} rows of ${sq}`);
+    assert.ok(words >= 0, `${width}x${height}: the words under the board are cut by ${-words}`);
+    await page.context().close();
+  }));
+});
+
+test("Try replies on a phone: a move picked from the list brings the board and its answer into view", async () => {
+  const page = await open("/openings/caro-kann-defense/?try", { viewport: { width: 375, height: 667 } });
+  await page.locator("[data-try-moves] button").first().waitFor();
+  assert.ok(await page.evaluate(() => document.querySelector(".controls:not([hidden])").getBoundingClientRect().bottom <= innerHeight), "the buttons fit");
+  assert.match(await text(page, "[data-try-answer]"), /You answer 1\.\.\.c6\. Now move White/);
+  assert.ok(!(await page.locator("[data-try-others]").innerText()).includes("one move deeper"));
+  await page.locator("[data-try-moves] button").first().click();
+  await page.waitForFunction(() => { const b = document.querySelector("[data-board]").getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; });
+  await page.locator("[data-note]", { hasText: "You answer 2" }).waitFor();
+  assert.ok(await page.evaluate(() => document.querySelector("[data-tries]").contains(document.activeElement) && document.activeElement.matches("button")), "the keyboard is back on the list");
+  await tap(page, "h2", "h4");
+  assert.match(await text(page, "[data-note]"), /Your move: play Black's answer yourself/);
+});

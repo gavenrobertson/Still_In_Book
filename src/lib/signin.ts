@@ -30,8 +30,11 @@ export function box(id: string, label: string, attrs: Partial<HTMLInputElement>,
 /** Where a new password stands: how many characters are still to go, then whether it will do. */
 function newPassword({ wrap, input }: ReturnType<typeof box>, email: () => string) {
   const help = wrap.querySelector<HTMLElement>(".small")!, text = help.textContent!;
-  input.addEventListener("input", () => { const n = 10 - [...input.value].length; help.textContent = input.value && n > 0 ? `${n} more ${n === 1 ? "character" : "characters"} to go.` : text; });
-  live(input, wrap, (v) => { const bad = weak(v, email()); return bad ? { bad } : {}; });
+  const short = () => { const n = 10 - [...input.value].length; return input.value && n > 0 ? `${n} more ${n === 1 ? "character" : "characters"} to go.` : ""; };
+  // Once the box has been left it says this in red instead, so it's never there twice.
+  input.addEventListener("input", () => { help.textContent = (wrap.dataset.state !== "bad" && short()) || text; });
+  input.addEventListener("blur", () => { help.textContent = text; });
+  live(input, wrap, (v) => { const bad = short() || weak(v, email()); return bad ? { bad } : {}; });
 }
 const emailBox = ({ wrap, input }: ReturnType<typeof box>) => live(input, wrap, emailSaid, { tidy: neatEmail });
 export { emailBox, newPassword };

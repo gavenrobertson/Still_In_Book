@@ -120,7 +120,7 @@ function counts() {
 /** The board of pieces and the panel that changes it. A change shows at once and is saved a moment later. */
 function dress() {
   const head = $("profile"), panel = $<HTMLFormElement>("look"), note = $("look-note");
-  let kept = account.user!.look, timer = 0;
+  let kept = account.user!.look, timer = 0, sending = false, want: Look | null | undefined;
   const board = display($("display"), kept ?? fresh(), { onChange: (l) => changed(l) });
   const tick = (l: Look) => {
     for (const k of KINDS) { const box = panel.querySelector<HTMLInputElement>(`[value="${k}"]`)!; box.checked = l.set[k] !== undefined; box.disabled = box.checked && Object.keys(l.set).length === 1; }
@@ -130,8 +130,20 @@ function dress() {
   const send = async (l: Look | null) => {
     clearTimeout(timer);
     timer = 0;
-    try { await api("PUT", "/me/look", { look: l }); kept = l; if (!timer) note.textContent = "Saved."; }
-    catch (e) { if (timer) return; board.wear(kept ?? fresh()); tick(board.look); note.textContent = (e as Error).message; $<HTMLDetailsElement>("yours").open = true; }
+    want = l;
+    if (sending) return;
+    // One at a time, so the last choice is always the one that's kept.
+    sending = true;
+    let wrong: Error | null = null;
+    while (want !== undefined) {
+      const next: Look | null = want;
+      want = undefined;
+      try { await api("PUT", "/me/look", { look: next }); kept = next; wrong = null; } catch (e) { wrong = e as Error; }
+    }
+    sending = false;
+    if (timer) return; // Something newer is about to be saved, and that will say how it went.
+    note.textContent = wrong ? wrong.message : "Saved.";
+    if (wrong) { board.wear(kept ?? fresh()); tick(board.look); $<HTMLDetailsElement>("yours").open = true; }
   };
   function changed(l: Look, wait = 700) { tick(l); note.textContent = ""; clearTimeout(timer); timer = window.setTimeout(() => send(l), wait); }
   const wear = (l: Look) => { board.wear(l); changed(l); };
@@ -278,7 +290,7 @@ function chess(focus = false) {
     if (account.chess === c) again();
     return;
   }
-  const name = box("chess-name", "Chess.com username", { autocomplete: "off", autocapitalize: "none", spellcheck: false, maxLength: 25 });
+  const name = box("chess-name", "Chess.com username", { autocomplete: "off", autocapitalize: "none", spellcheck: false, maxLength: 200 });
   const f = form([name.wrap], button("Link it", "btn", () => {}), async () => {
     account.chess = (await api<{ chess: Linked | null }>("PUT", "/chess", { name: neatChess(checkThere(name.input, "Enter your Chess.com username.")) })).chess;
     chess(true);
@@ -363,6 +375,7 @@ async function start() {
     $("enter").replaceChildren(f);
     if (sign && !said) f.querySelector("input")!.focus({ preventScroll: matchMedia("(min-width: 900px)").matches });
     $("out").hidden = false;
+    if (matchMedia("(min-width: 1000px)").matches) display($("display"), fresh());
     return tell();
   }
   try { openings = await early ?? await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
@@ -385,6 +398,8 @@ live(nameBox, $("name-form"), async (name) => {
   try { const { wrong } = await api<{ wrong: string }>("GET", `/me/name?try=${encodeURIComponent(name)}`); return wrong ? { bad: wrong } : { ok: `${name} is free. Press Save name to take it.` }; }
   catch { return {}; } // Saving says so if something's wrong.
 }, { tidy: neatName, soon: true });
+const nameRules = $("name-help").textContent;
+nameBox.addEventListener("input", () => { const help = $("name-help"); if (help.classList.contains("bad")) { help.classList.remove("bad"); help.textContent = nameRules; } });
 $("name-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = nameBox, help = $("name-help");
@@ -394,6 +409,7 @@ $("name-form").addEventListener("submit", async (e) => {
   try {
     account.user!.name = (await api<{ name: string }>("PUT", "/me/name", { name: input.value.trim() })).name;
     account.user!.barred = false;
+    input.dispatchEvent(new Event("told")); // Leaving the box while it saved may have said the name is free.
     help.textContent = "Saved.";
     greet();
     community();
