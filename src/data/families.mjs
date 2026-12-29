@@ -121,7 +121,7 @@ export const families = [
     white: "Chase the knights with d4, d5 and e5 and hope Black gets muddled.",
     black: "Take the knight, stay calm, and give a little back if you need to.",
     tip: "It's unsound. Play it for fun, not for rating points." },
-  { name: "Dresden Opening", side: "w", kind: "opening", style: ["tricky"], level: 2, common: "rare",
+  { name: "Dresden Opening", pull: /^King's Pawn Game: Dresden/, side: "w", kind: "opening", style: ["tricky"], level: 2, common: "rare",
     main: "e4 e5 Nf3 Nc6 c4 Nf6 Nxe5",
     blurb: "White adds c4 to a normal open game. It grips d5 but leaves a hole on d4.",
     white: "Control d5 and develop with d3, Nc3 and Be2.",

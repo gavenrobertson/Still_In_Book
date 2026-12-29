@@ -1,20 +1,19 @@
 ---
 // Who wins with an opening: White, nobody or Black, as one bar cut in three.
 import stats from "../data/generated/stats.json";
-import { ENOUGH, MONTHS, about, games, percents, share, type Results } from "../lib/results";
+import { ENOUGH, MONTHS, SOURCE, about, against, games, percents, share, type Results } from "../lib/results";
 import { SIDES } from "../lib/text";
 import type { Side } from "../lib/types";
 interface Props { results: Results; side: Side; name: string }
 const { results, side, name } = Astro.props;
 const n = games(results), [w, d, b] = percents(results), mine = share(results, side), usual = share(stats.results, side);
-const against = mine === usual ? "the same as" : mine > usual ? "more than" : "less than";
 ---
 <div class="won">
   <h3>Who wins</h3>
-  {n < ENOUGH ? <p>{n ? `Too few people play it to say. We found ${n} ${n === 1 ? "game" : "games"} among ${about(games(stats.results))}.` : "We don't have results for this one. Lichess doesn't count it under this name."}</p> : <>
+  {n < ENOUGH ? <p>{n ? `Too few people play it to say. We found ${n} ${n === 1 ? "game" : "games"} among ${about(games(stats.results))}.` : "We don't have results for this one yet."}</p> : <>
     <div class="won-bar" aria-hidden="true"><i class="w" style={`flex-grow: ${results[0]}`}></i><i class="d" style={`flex-grow: ${results[1]}`}></i><i class="b" style={`flex-grow: ${results[2]}`}></i></div>
     <dl><div class="w"><dt>White</dt><dd>{w}%</dd></div><div class="d"><dt>Draw</dt><dd>{d}%</dd></div><div class="b"><dt>Black</dt><dd>{b}%</dd></div></dl>
-    <p>{SIDES[side]} wins {mine}% of games with the {name.replace(/^The /, "")}, {against} the usual {usual}%.</p>
-    <p class="soft">From {about(n)} {MONTHS}, at every level, on <a href="https://database.lichess.org/">Lichess</a>.</p>
+    <p>{SIDES[side]} wins {mine}% of games with the {name.replace(/^The /, "")}, {against(results, stats.results, side)} the usual {usual}%.</p>
+    <p class="soft">From {about(n)} {SOURCE} on <a href="https://database.lichess.org/">Lichess</a>, {MONTHS}, at every level.</p>
   </>}
 </div>

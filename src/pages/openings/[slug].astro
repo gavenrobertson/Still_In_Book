@@ -115,6 +115,7 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
         <div class="pick">
           <label for="line">Line</label>
           <select id="line" data-line>
+            <Fragment set:html="<button type=button><selectedcontent></selectedcontent></button>" />
             <option value={f.main.join("_")}>Main line</option>
             {!!best.length && <optgroup label="Best known"><legend>Best known</legend>{best.map(({ name, line }) => <option value={line.moves.join("_")}>{name} <span class="long">({Math.ceil(line.moves.length / 2)})</span></option>)}</optgroup>}
             {f.groups.map((g) => (

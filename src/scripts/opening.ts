@@ -63,7 +63,8 @@ function load(moves: string[], start = 0) {
     extra.dataset.extra = "";
     select.append(extra);
   }
-  select.value = value;
+  // Two entries can hold the same moves, so the one that was picked stays picked.
+  if (select.value !== value) select.value = value;
   root.dispatchEvent(new Event("line"));
   for (const s of ["w", "b"] as Side[]) root.querySelector<HTMLButtonElement>(`[data-as="${s}"]`)!.disabled = !own(s);
   if (!own(side)) side = side === "w" ? "b" : "w";

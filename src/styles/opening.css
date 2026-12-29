@@ -42,10 +42,12 @@
 /* It's the browser's own menu, so the keyboard and screen readers work as ever. Browsers that can't style it show their plain one, in the same colors. */
 @supports (appearance: base-select) {
   .pick select, .pick select::picker(select) { appearance: base-select; }
-  .pick select { display: flex; align-items: center; padding-right: var(--space-3); background: var(--paper); overflow: hidden; white-space: nowrap; }
-  .pick select::picker-icon { content: ""; flex: none; width: 0.8em; height: 0.8em; margin-left: auto; background: var(--red); clip-path: polygon(8% 25%, 92% 25%, 50% 83%); }
+  .pick select { display: flex; align-items: center; gap: var(--space-2); padding-right: var(--space-3); background: var(--paper); }
+  .pick select > button { flex: 1; min-width: 0; text-align: left; }
+  .pick selectedcontent { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pick select::picker-icon { content: ""; flex: none; width: 0.8em; height: 0.8em; background: var(--red); clip-path: polygon(8% 25%, 92% 25%, 50% 83%); }
   .pick select:open::picker-icon { rotate: 180deg; }
-  .pick select::picker(select) { width: anchor-size(width); max-height: stretch; min-height: calc-size(max-content, min(size, 14rem)); position-try-order: normal; margin-block: var(--space-1); padding: 0; border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink) var(--paper); }
+  .pick select::picker(select) { width: anchor-size(width); max-height: calc-size(stretch, min(size, 45dvh)); min-height: calc-size(max-content, min(size, 14rem)); position-try-order: normal; margin-block: var(--space-1); padding: 0; border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink) var(--paper); }
   .pick optgroup { padding: 0; }
   .pick legend { width: 100%; padding: var(--space-3) var(--space-3) var(--space-2); font: 800 var(--text-s)/1.2 var(--font-display); }
   .pick option { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control); padding: var(--space-2) var(--space-3); font: 600 var(--text-m)/1.25 var(--font-display); white-space: normal; cursor: pointer; }
@@ -181,10 +183,12 @@
 .tale h3 { margin-bottom: var(--space-3); }
 @media (min-width: 720px) {
   .tale { grid-template-columns: 1fr 1fr; align-items: start; }
-  .tale > .picture { grid-row: 1 / span 3; }
+  .tale > .picture { grid-row: 1 / span 2; max-width: none; }
+  .tale .won { grid-column: 1 / -1; }
 }
 @media (min-width: 1000px) {
   .tale { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tale .won { grid-column: auto; }
   .tale.pictured { grid-template-rows: auto 1fr; }
   .tale.pictured .won { grid-column: 2 / -1; }
 }

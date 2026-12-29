@@ -5,7 +5,7 @@ import data from "../../data/generated/families.json";
 import stats from "../../data/generated/stats.json";
 import type { Family } from "../../lib/types";
 import { COMMON, KINDS, LEVELS, SIDES, STYLES, firstMoveGroup, moveText, url } from "../../lib/text";
-import { ENOUGH, MONTHS, games, share, winShare } from "../../lib/results";
+import { ENOUGH, MONTHS, SOURCE, edge, games, share } from "../../lib/results";
 import "../../styles/library.css";
 
 const all = data as unknown as Family[];
@@ -66,7 +66,7 @@ const facets = [
         <label class="sort"><span>Sort</span> <select data-sort>
           <option value="common">Most common</option>
           <option value="easy">Easiest</option>
-          <option value="wins">Wins the most</option>
+          <option value="wins">Best win rate</option>
           <option value="az">A to Z</option>
           <option value="lines">Most lines</option>
         </select></label>
@@ -77,7 +77,7 @@ const facets = [
         {sorted.map(({ f, i }) => (
           <li
             data-i={i} data-side={f.side} data-first={firstMoveGroup(f)} data-kind={f.kind} data-style={f.style.join(" ")} data-level={f.level}
-            data-wins={games(f.results) >= ENOUGH ? winShare(f.results, f.side) : 0} data-common={f.common} data-eco={f.vols.split("").join(" ")} data-n={f.count} data-moves={f.main.join(" ")} data-aka={f.aka} data-codes={[...new Set(f.lines.map((l) => l.eco))].join(" ")}
+            data-wins={games(f.results) >= ENOUGH ? edge(f.results, stats.results, f.side).toFixed(2) : -100} data-common={f.common} data-eco={f.vols.split("").join(" ")} data-n={f.count} data-moves={f.main.join(" ")} data-aka={f.aka} data-codes={[...new Set(f.lines.map((l) => l.eco))].join(" ")}
           >
             <a data-astro-prefetch href={url(`/openings/${f.slug}/`)}>
               <Diagram moves={f.main} flip={f.side === "b"} label="" animate={false} thumb />
@@ -108,7 +108,7 @@ const facets = [
         <ul class="lines" data-lines></ul>
         <p><button class="btn" type="button" data-more hidden>Show more</button></p>
       </section>
-      <p class="credit" data-credit>Side, style, difficulty and how often you'll meet an opening are our own calls, made for club players. Win rates come from {MONTHS} on Lichess.</p>
+      <p class="credit" data-credit>Side, style, difficulty and how often you'll meet an opening are our own calls, made for club players. Win rates come from {SOURCE} on Lichess, {MONTHS}. White wins more than Black overall, so the best win rates are the ones furthest above the usual for their side. Rarely played openings have none and come last.</p>
     </div>
   </div>
 </Base>

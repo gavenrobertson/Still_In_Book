@@ -93,7 +93,7 @@
 .lines.fades + p { position: relative; margin-top: calc(-1 * var(--space-3)); text-align: center; }
 .lib .credit { margin-top: var(--space-5); font-size: var(--text-s); color: var(--ink-soft); }
 
-@media (min-width: 640px) { .cards a { grid-template-columns: 132px minmax(0, 1fr); } .empty { grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-5); } }
+@media (min-width: 640px) { .cards .meta { display: grid; grid-template-columns: 1fr 1fr; } .cards a { grid-template-columns: 132px minmax(0, 1fr); } .empty { grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-5); } }
 @media (min-width: 1000px) {
   .lib { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: var(--space-6); padding-top: var(--space-5); }
   .rail { position: sticky; top: var(--bar); align-self: start; margin-bottom: 0; max-height: calc(100vh - var(--bar)); overflow-y: auto; overscroll-behavior: contain; margin-top: calc(-1 * var(--space-5)); padding-block: var(--space-4); padding-inline: 3px var(--space-3); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -102,7 +102,7 @@
 }
 @media (min-width: 1160px) {
   .cards a { grid-template-columns: 148px minmax(0, 1fr) 200px; gap: var(--space-5); }
-  .cards .meta { grid-column: auto; display: grid; align-content: start; gap: var(--space-1); }
+  .cards .meta { grid-column: auto; grid-template-columns: none; align-content: start; gap: var(--space-1); }
   .cards .diagram { grid-row: auto; }
   .cards .text { max-width: 52ch; }
   .lines a { grid-template-columns: 3rem minmax(0, 5fr) minmax(0, 7fr); }

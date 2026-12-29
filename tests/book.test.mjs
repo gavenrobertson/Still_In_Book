@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
+import { percents } from "../src/lib/results.ts";
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url)));
 const families = json("src/data/generated/families.json");
@@ -61,6 +62,10 @@ test("win rates come from real games, and every opening's add up", () => {
   assert.ok(placed > all(stats.results) * 0.95, `${placed} of ${all(stats.results)} games belong to an opening`);
   assert.ok(all(stats.results) > 1e6);
   assert.ok(families.filter((f) => all(f.results) >= 300).length > 90);
+  for (const f of families) {
+    const p = percents(f.results);
+    if (all(f.results)) assert.ok(p[0] + p[1] + p[2] === 100 && p.every((x, i) => Math.abs(x - (100 * f.results[i]) / all(f.results)) < 1), `${f.name}: ${p}`);
+  }
   // Nothing in chess wins this much or this little over thousands of games, so more than this means the count is wrong.
   for (const f of families.filter((x) => all(x.results) > 5000)) { const w = f.results[0] / all(f.results); assert.ok(w > 0.3 && w < 0.7, `${f.name}: ${w}`); }
 });

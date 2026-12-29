@@ -988,18 +988,42 @@ test("the Line menu opens, moves by keyboard and picks a line", async () => {
   }
 });
 
+test("a long line name is cut short with dots and never runs under the arrow", async () => {
+  const page = await open("/openings/sicilian-defense/", { viewport: { width: 375, height: 667 } }), menu = page.locator("[data-line]");
+  await menu.selectOption({ index: await menu.evaluate((s) => [...s.options].reduce((best, o, i, all) => (o.text.length > all[best].text.length ? i : best), 0)) });
+  const at = await page.evaluate(() => { const s = document.querySelector("[data-line]"), n = s.querySelector("selectedcontent"), r = n.getBoundingClientRect(); return { cut: n.scrollWidth > n.clientWidth, dots: getComputedStyle(n).textOverflow, room: s.getBoundingClientRect().right - r.right }; });
+  assert.ok(at.cut && at.dots === "ellipsis" && at.room >= 24, JSON.stringify(at));
+});
+
+test("the Line menu near the bottom of a phone stays on screen and leaves the page where it was", async () => {
+  const page = await open("/openings/sicilian-defense/", { viewport: { width: 375, height: 667 } }), menu = page.locator("[data-line]");
+  for (const room of [60, 200, 330]) {
+    await page.evaluate((r) => scrollTo({ top: scrollY + document.querySelector("[data-line]").getBoundingClientRect().bottom - innerHeight + r, behavior: "instant" }), room);
+    await page.waitForTimeout(250);
+    const y = await page.evaluate(() => scrollY);
+    await menu.click();
+    await page.waitForTimeout(300);
+    const last = await page.evaluate(() => { const o = document.querySelector("[data-line] option"), r = o.getBoundingClientRect(); return { y: scrollY, top: r.top }; });
+    assert.ok(Math.abs(last.y - y) < 2 && last.top >= 0 && last.top < 667, `${room}: ${y} ${JSON.stringify(last)}`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+  }
+});
+
 test("the story's parts start level, and the win rates add up and can be sorted by", async () => {
-  for (const [slug, width] of [["caro-kann-defense", 1440], ["bongcloud-attack", 1440], ["caro-kann-defense", 375]]) {
+  for (const [slug, width] of [["caro-kann-defense", 1440], ["kings-gambit", 1440], ["caro-kann-defense", 375]]) {
     const page = await open(`/openings/${slug}/`, { viewport: { width, height: 900 } });
     const m = await page.evaluate(() => ({ tops: [...document.querySelectorAll(".tale > *")].slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().top)), widths: [...document.querySelectorAll(".tale > *")].slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().width)), won: [...document.querySelectorAll(".won dd")].map((e) => parseInt(e.textContent)), over: document.documentElement.scrollWidth - innerWidth }));
     if (width > 1000) assert.ok(new Set(m.tops).size === 1 && Math.max(...m.widths) - Math.min(...m.widths) < 2, JSON.stringify(m));
     assert.equal(m.won.reduce((x, y) => x + y, 0), 100);
     assert.ok(m.over <= 0);
   }
-  const page = await open("/openings/");
+  const page = await open("/openings/bongcloud-attack/");
+  assert.match(await page.locator(".won").innerText(), /Too few people play it to say/);
+  await page.goto(`${SITE}/openings/`);
   await page.selectOption("[data-sort]", "wins");
   const rates = await page.locator(".cards li:not([hidden])").evaluateAll((els) => els.map((e) => +e.dataset.wins));
-  assert.ok(rates[0] > 40 && rates.every((r, i) => !i || r <= rates[i - 1]));
+  assert.ok(rates[0] > 1 && rates.every((r, i) => !i || r <= rates[i - 1]));
 });
 
 test("an opening's words and board are a balanced pair in the middle, as wide as the menu", async () => {
