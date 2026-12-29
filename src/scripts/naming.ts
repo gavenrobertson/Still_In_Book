@@ -17,6 +17,8 @@ const game = new Chess();
 let book: Book | null = null;
 let ids: (number | null)[] = [0]; // the book position after each move, or null while out of book
 let timer = 0;
+let all = false; // "Show more" was pressed for this position
+let codes: "" | "loading" | "failed" = "";
 
 const board = new Board($("board"), {
   targets: (from) => game.moves({ square: from as never, verbose: true }).map((m) => m.to),
@@ -42,7 +44,11 @@ function locate() {
     const prev = ids.at(-1) ?? null;
     ids.push((prev !== null ? book.moves(prev).get(m.san) : undefined) ?? book.find(m.after) ?? null);
   }
-  if (!inBook() && !book.canFind) book.loadCodes().then(render).catch(() => { /* Coming back into book just goes unnoticed. */ });
+  // Fetched with the first move, so it's here before a game can leave book.
+  if (game.history().length && !book.canFind && codes !== "loading") {
+    codes = "loading";
+    book.loadCodes().then(() => { codes = ""; if (!inBook()) render(); }, () => { codes = "failed"; step(); /* Coming back into book just goes unnoticed. */ });
+  }
 }
 
 function play(san: string) {
@@ -57,6 +63,7 @@ function undo(n = 1) {
 }
 
 function render() {
+  all = false;
   locate();
   const hist = game.history({ verbose: true });
   const last = hist.at(-1);
@@ -84,12 +91,12 @@ function name(b: Book, hist: Move[]) {
   $("idle").hidden = hist.length > 0;
   $("said").hidden = hist.length === 0;
   if (hist.length) {
-    const [family, variation] = splitName(here.name || "No name yet");
+    const [family, variation] = splitName(here.name || "Starting position");
     $("line").textContent = left ? `You left book on move ${Math.ceil((known + 1) / 2)}. Last known as:` : sans.length > 8 ? `… ${moveText(sans.slice(-6), sans.length - 6)}` : moveText(sans);
     $("family").textContent = family;
     $("family").style.setProperty("--long", `${Math.max(...family.split(/\s|(?<=-)/).map((w) => w.length))}`);
     $("variation").textContent = variation;
-    const say = left ? `Out of book. Last known as ${here.name}.` : here.name;
+    const say = left ? `Out of book. Last known as ${here.name || "the starting position"}.` : here.name || "Starting position";
     if ($("live").textContent !== say) $("live").textContent = say;
   }
 
@@ -106,11 +113,20 @@ function name(b: Book, hist: Move[]) {
     $<HTMLAnchorElement>("read-off").href = read;
     return;
   }
+  replies(b, hist);
+  const link = $<HTMLAnchorElement>("read");
+  link.hidden = !hist.length || !here.family;
+  link.href = read;
+  link.textContent = `Read about the ${here.family}`;
+}
 
+/** Lists the book's moves from here. With keep, focus stays at the same place in the list. */
+function replies(b: Book, hist: Move[], keep = false) {
+  const here = b.at(ids.at(-1)!);
   const next = [...b.moves(here.id)];
   const white = hist.length % 2 === 0;
   $("next-title").textContent = !hist.length ? "First moves in the book" : next.length ? `Book moves for ${white ? "White" : "Black"}` : "The book ends here";
-  const show = root.classList.contains("all") ? next : next.slice(0, limit());
+  const show = all ? next : next.slice(0, limit());
   const items = show.map(([san, to]) => {
     const p = b.at(to);
     const li = document.createElement("li"), btn = document.createElement("button"), mv = document.createElement("span"), label = document.createElement("span");
@@ -129,38 +145,44 @@ function name(b: Book, hist: Move[]) {
     btn.type = "button";
     btn.className = "wide";
     btn.textContent = `Show ${next.length - show.length} more`;
-    btn.addEventListener("click", () => { root.classList.add("all"); name(b, hist); root.classList.remove("all"); });
+    btn.addEventListener("click", () => { all = true; replies(b, hist, true); });
     li.append(btn);
     items.push(li);
   }
-  const focused = $("replies").contains(document.activeElement);
+  const buttons = () => [...$("replies").querySelectorAll("button")];
+  const focused = buttons().indexOf(document.activeElement as HTMLButtonElement);
   $("replies").replaceChildren(...items);
-  if (focused) ($("replies").querySelector("button") ?? $("undo")).focus({ preventScroll: true });
-  const link = $<HTMLAnchorElement>("read");
-  link.hidden = !hist.length;
-  link.href = read;
-  link.textContent = `Read about the ${here.family}`;
+  if (focused >= 0) (buttons()[keep ? Math.min(focused, items.length - 1) : 0] ?? $("undo")).focus({ preventScroll: true });
 }
 
 /** The pawn walks one square for every move that's in the book, and falls over on the first that isn't. */
 function step() {
   if (!walk || !book) return;
+  // It may be a book position by another move order: wait for the list before falling.
+  if (!inBook() && codes === "loading") return;
   const deepest = Number(walk.dataset.walk), known = lastIn(), left = !inBook();
   const at = Math.min(left ? known + 1 : known, deepest);
   const track = $("track"), pawn = track.querySelector(".pawn")!;
   track.querySelectorAll("i").forEach((sq, i) => {
-    sq.classList.toggle("trod", i <= known && !(left && i === at));
-    sq.classList.toggle("lost", left && i === at);
+    const lost = i <= known ? ids[i] === null : left;
+    sq.classList.toggle("lost", (lost && i <= at) || (left && i === at));
+    sq.classList.toggle("trod", i <= known && !sq.classList.contains("lost"));
   });
   pawn.classList.toggle("down", left);
+  pawn.classList.toggle("edge", at === deepest); // no room ahead of the last square, so it falls back
+  walk.classList.toggle("begun", known > 0 || left);
   track.style.setProperty("--at", `${at}`);
   // Narrow screens show part of the strip, so it slides along to keep a few squares ahead of the pawn.
   const shown = Number(getComputedStyle(walk).getPropertyValue("--shown"));
   track.style.setProperty("--slide", `${Math.max(0, Math.min(deepest + 1 - shown, at - shown + 4))}`);
   walk.classList.toggle("late", at > 20);
   const moves = known === 1 ? "half a move" : `${known > 1 ? Math.floor(known / 2) : 0}${known % 2 ? "½" : ""} ${known === 2 ? "move" : "moves"}`;
-  $("walk-note").textContent = left ? `You stayed in book for ${moves}`
+  const strayed = ids.slice(0, known).includes(null); // left book and came back by another move order
+  $("walk-note").textContent = left && strayed ? `You left book again on move ${Math.ceil((known + 1) / 2)}`
+    : left ? `You stayed in book for ${moves}`
     : !known ? `The longest line in the book is ${deepest / 2} moves`
+    : known > deepest ? `Still in book after ${moves}`
+    : strayed ? `Move ${Math.ceil(known / 2)} of ${deepest / 2}, back in book`
     : !book.moves(ids.at(-1)!).size ? `You played this line to its end: ${moves}`
     : `Move ${Math.ceil(known / 2)} of ${deepest / 2}, still in book`;
 }
@@ -201,7 +223,7 @@ $("reset").addEventListener("click", () => { stop(); undo(game.history().length)
 $("return").addEventListener("click", () => { stop(); undo(game.history().length - lastIn()); });
 $("flip").addEventListener("click", () => { board.flip(); });
 
-if (walk) { roomy.addEventListener("change", render); addEventListener("resize", step); }
+if (walk) { roomy.addEventListener("change", () => { if (book && inBook()) replies(book, game.history({ verbose: true }), true); }); addEventListener("resize", step); }
 
 // ---- set up the pieces once, back rank first
 if (!reducedMotion()) {
