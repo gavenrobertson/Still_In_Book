@@ -7,12 +7,12 @@
 .sign-in h2, .sign-in h3 { margin-bottom: var(--space-4); font-size: var(--text-l); }
 .enter > .btn { justify-self: start; }
 .door .enter > .btn { justify-self: stretch; }
-.btn[aria-disabled], .btn[aria-disabled]:hover, .on-red .btn[aria-disabled], .on-red .btn[aria-disabled]:hover { background: var(--red-wash); color: var(--ink-soft); border-color: var(--line-strong); cursor: default; }
+.btn[aria-disabled]:not([data-work]), .on-red .btn[aria-disabled]:not([data-work]) { background: var(--red-wash); color: var(--ink-soft); border-color: var(--line-strong); cursor: default; }
 .enter > .btn, .google { min-height: 48px; }
 .box label { display: block; margin: 0; font: 700 var(--text-m)/1.2 var(--font-display); }
 .box .field { position: relative; margin-top: var(--space-2); max-width: none; }
-.box .field input { min-height: 48px; background: var(--paper); color: var(--ink); }
-.box .field input:read-only { background: var(--red-wash); }
+.box .field input { min-height: 48px; color: var(--ink); }
+.box .field input:read-only { background-color: var(--red-wash); }
 .box .field input:has(+ .link) { padding-right: calc(var(--space-6) + var(--space-3)); }
 .ask .sign-in > h3 + p { margin: 0 0 var(--space-4); }
 .ask .sign-in .enter { margin-top: 0; }
@@ -48,6 +48,14 @@
 
 .ask { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: var(--space-5) var(--space-4) var(--space-3); overflow: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-control); }
 .ask::backdrop { background: var(--ink); opacity: 0.6; }
+/* It slides open from its top edge and shuts the same way ("Modal pop" from the owner's library, without the bounce). */
+@media (prefers-reduced-motion: no-preference) {
+  .ask { clip-path: inset(0 0 100%); translate: 0 calc(-1 * var(--space-4)); transition: clip-path 200ms ease-in, translate 200ms ease-in, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+  .ask[open] { clip-path: inset(-8px); translate: 0; transition: clip-path 380ms var(--ease-out), translate 380ms var(--ease-out), display 380ms allow-discrete, overlay 380ms allow-discrete; }
+  .ask::backdrop { opacity: 0; transition: opacity 200ms, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+  .ask[open]::backdrop { opacity: 0.6; transition-duration: 380ms; }
+  @starting-style { .ask[open] { clip-path: inset(0 0 100%); translate: 0 calc(-1 * var(--space-4)); } .ask[open]::backdrop { opacity: 0; } }
+}
 .ask h2 { font-size: var(--text-xl); }
 .ask p { margin-top: var(--space-3); }
 .ask > .btn { margin-top: var(--space-4); }
@@ -59,6 +67,40 @@
 .slots [aria-pressed="true"] { background: var(--red); color: var(--paper); }
 .slots [aria-pressed="true"]:hover { background: var(--red-deep); }
 
+/* ---- working on it, and done (lib/press.ts) ---- */
+/* The button fills from the left while a square laps a board of four. Then the fill finishes in ink and the tick draws. */
+.btn[data-work] { --fill: var(--red-square); background: var(--paper); color: var(--ink); position: relative; isolation: isolate; overflow: clip; white-space: nowrap; cursor: progress; }
+.btn.primary[data-work] { --fill: var(--red-deep); background: var(--red); color: var(--paper); }
+.on-red .btn[data-work] { --fill: var(--red-square); background: var(--paper); color: var(--ink); }
+.btn[data-work]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--fill); transform-origin: left; }
+.btn[data-work="done"], .btn.primary[data-work="done"], .on-red .btn[data-work="done"] { color: var(--paper); border-color: var(--ink); }
+.btn[data-work="done"]::before { background: var(--ink); }
+.link[data-work] { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; white-space: nowrap; cursor: progress; }
+.lap { display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: -2px; background: linear-gradient(currentColor 0 0) 0 0 / 7px 7px no-repeat; box-shadow: inset 0 0 0 1px currentColor; }
+p > .lap { margin-right: var(--space-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .btn[data-work]::before { animation: fill 2.6s var(--ease-out) both; }
+  .btn[data-work="done"]::before { animation: filled var(--dur-move) var(--ease-out) both; }
+  .lap { animation: lap 1.2s ease-in-out infinite; }
+}
+@keyframes fill { from { scale: 0 1; } to { scale: 0.9 1; } }
+@keyframes filled { from { scale: 0 1; } }
+@keyframes lap { 0%, 5% { background-position: 0 0; } 25%, 30% { background-position: 9px 0; } 50%, 55% { background-position: 9px 9px; } 75%, 80% { background-position: 0 9px; } }
+/* A problem rules a red line under its box. */
+.field input { background: linear-gradient(var(--red) 0 0) left bottom / 0 4px no-repeat var(--paper); }
+.field input[aria-invalid="true"] { border-color: var(--red-deep); background-size: 100% 4px; }
+/* The tick in the box is drawn too. */
+.tick input[type="checkbox"] { appearance: none; position: relative; border: 2px solid var(--ink); border-radius: var(--space-1); background: var(--paper); }
+.tick input[type="checkbox"]::after { content: ""; position: absolute; inset: 0; background: var(--paper); clip-path: polygon(14% 52%, 26% 40%, 42% 56%, 75% 22%, 87% 34%, 42% 80%); }
+.tick input[type="checkbox"]:checked { background: var(--red); }
+.tick input[type="checkbox"]:not(:checked)::after { scale: 0 1; }
+.tick input[type="checkbox"]:disabled { border-color: var(--line-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .field input { transition: background-size 380ms var(--ease-out), border-color var(--dur-fast); }
+  .tick input[type="checkbox"] { transition: background-color var(--dur-fast); }
+  .tick input[type="checkbox"]::after { transform-origin: left; transition: scale var(--dur-move) var(--ease-out); }
+}
+
 /* ---- on an opening page ---- */
 .mine { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
 .mine .btn[aria-pressed="true"] { background: var(--paper); color: var(--red-deep); }
@@ -68,6 +110,23 @@
 .mine p { flex-basis: 100%; font: 600 var(--text-s)/1.4 var(--font-display); }
 
 /* ---- the Me page ---- */
+/* While the account loads, the page holds the shape of what's coming, and the real thing wipes across ("Skeleton handoff" from the owner's library).
+   A quick answer never shows it. */
+.wait, html:not(.signed-in) .wait { display: none; }
+.signed-in .wait { display: block; }
+.wait > * { animation: show 0s 200ms both; }
+@keyframes show { from { visibility: hidden; } }
+.shape { display: block; background: var(--paper-deep); }
+.shape.line { width: 45%; height: calc(var(--text-l) + var(--text-s)); margin-block: var(--space-4) var(--space-3); }
+.shape.square { aspect-ratio: 1; background: repeating-conic-gradient(var(--red-wash) 0 25%, var(--paper) 0 50%) 0 0 / 50% 50%; }
+.shape.word { width: 40%; height: var(--text-s); }
+.shape.name { width: 85%; height: var(--text-l); margin-block: var(--space-2) var(--space-3); }
+@media (prefers-reduced-motion: no-preference) {
+  .shape.square { animation: turn 1.2s steps(2) infinite; }
+  .handed { animation: hand-over 700ms ease-in-out; }
+}
+@keyframes turn { to { background-position: 50% 0; } }
+@keyframes hand-over { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .keeps { margin-block: var(--space-4); border-top: 2px solid var(--ink); }
 .keeps > div { display: grid; gap: var(--space-1) var(--space-5); padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
 .keeps dt { font: 700 var(--text-l)/1.2 var(--font-display); }

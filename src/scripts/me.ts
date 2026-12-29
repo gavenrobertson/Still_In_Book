@@ -6,7 +6,9 @@ import { offer } from "../lib/offer";
 import { keyFor } from "../lib/password";
 import { live, neatChess, neatName } from "../lib/live";
 import { addGoogle, box, checkEmail, checkNew, checkThere, emailBox, form, googleLink, newPassword, resetForm, signInForm } from "../lib/signin";
+import { breathe } from "../lib/breathe";
 import { reducedMotion } from "../lib/motion";
+import { lap, pressed, seen, working } from "../lib/press";
 import { all, clearAccount, isDue, sync, unsent, when } from "../lib/progress";
 import { button, el, jobColumns, jobText, openingPage, playerPage, ratingText, savedLink, type Opening } from "../lib/players";
 import { url } from "../lib/text";
@@ -48,13 +50,14 @@ function choose(job: Job, rank: 1 | 2, now?: Playing) {
   buttons.append(save, ...(now ? [out] : []));
   const d = dialog(`${RANKS[rank]}, ${jobText(job)}`, para(JOB_HELP[job]), label, select, bad, buttons);
   d.addEventListener("close", () => document.querySelector<HTMLElement>(`[data-slot="${job}${rank}"] button`)?.focus({ preventScroll: true }));
-  const put = async (slug: string | null) => {
-    save.disabled = out.disabled = true;
-    try { account.playing = (await api<{ playing: Playing[] }>("PUT", "/playing", { job, rank, slug })).playing; jobs(); d.close(); }
-    catch (e) { bad.textContent = (e as Error).message; save.disabled = out.disabled = false; }
+  const put = async (b: HTMLElement, slug: string | null) => {
+    if (save.dataset.work || out.dataset.work) return;
+    bad.textContent = "";
+    try { await pressed(b, async () => { account.playing = (await api<{ playing: Playing[] }>("PUT", "/playing", { job, rank, slug })).playing; }, () => { jobs(); d.close(); }); }
+    catch (e) { bad.textContent = (e as Error).message; }
   };
-  save.addEventListener("click", () => { if (select.value) put(select.value); else { bad.textContent = "Choose an opening first."; select.focus(); } });
-  out.addEventListener("click", () => put(null));
+  save.addEventListener("click", () => { if (select.value) put(save, select.value); else { bad.textContent = "Choose an opening first."; select.focus(); } });
+  out.addEventListener("click", () => put(out, null));
 }
 function jobs() { $("jobs").replaceChildren(...jobColumns(account.playing, find, choose)); }
 
@@ -215,23 +218,23 @@ function who() {
   const both = !!user!.email && user!.google;
   const dropped = () => { who(); $("add").querySelector("button")?.focus(); };
   const ways = [
-    ...(user!.email ? [way("Email and password", user!.email, ["Change", "Change your email or password", password], ...(both ? [["Remove", "Remove email and password as a way to sign in", () => prove("Remove email and password?", "You'll sign in with Google from now on. Your other devices will be signed out.", "Remove it", async (current) => { await api("DELETE", "/auth/password", { current }); user!.email = null; dropped(); })] as [string, string, () => void]] : []))] : []),
+    ...(user!.email ? [way("Email and password", user!.email, ["Change", "Change your email or password", password], ...(both ? [["Remove", "Remove email and password as a way to sign in", () => prove("Remove email and password?", "You'll sign in with Google from now on. Your other devices will be signed out.", "Remove it", async (current) => { await api("DELETE", "/auth/password", { current }); user!.email = null; return dropped; })] as [string, string, () => void]] : []))] : []),
     ...(user!.google ? [way("Google", "", ...(both ? [["Remove", "Remove Google as a way to sign in", () => attempt(async () => { await api("DELETE", "/auth/link"); user!.google = false; dropped(); })] as [string, string, () => void]] : []))] : []),
   ];
   $("logins").replaceChildren(...ways);
   const more: HTMLElement[] = [];
   if (!user!.email) { const b = el("button", "btn", "Add email and password"); b.type = "button"; b.addEventListener("click", () => attempt(async () => { user!.fresh = !!(await me(true)).user?.fresh; password(); })); more.push(b); }
-  if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => prove("Add Google", "Then you'll pick your Google account.", "Go to Google", async (current) => { location.href = (await api<{ to: string }>("POST", "/auth/link", { current })).to; })); more.push(b); }
+  if (google && !user!.google) { const b = addGoogle(); b.addEventListener("click", () => prove("Add Google", "Then you'll pick your Google account.", "Go to Google", async (current) => { const { to } = await api<{ to: string }>("POST", "/auth/link", { current }); return () => { location.href = to; return new Promise(() => {}); }; })); more.push(b); }
   const row = el("p", "actions");
   row.append(...more);
   $("add").replaceChildren(...(more.length ? [para("Add another way in, so you're not stuck if you lose this one."), row] : []));
 }
 /** Asks for the password first, so someone borrowing this device can't change how the account is opened. */
-function prove(title: string, text: string, go: string, work: (current: string) => Promise<void>) {
+function prove(title: string, text: string, go: string, work: (current: string) => Promise<void | (() => unknown)>) {
   const now = box("prove-now", "Current password", { type: "password", autocomplete: "current-password" });
   const d = dialog(title, para(text), form([now.wrap], el("button", "btn primary", go), async () => {
-    await work(await keyFor(account.user!.email!, checkThere(now.input, "Enter your current password.")));
-    d.close();
+    const then = await work(await keyFor(account.user!.email!, checkThere(now.input, "Enter your current password.")));
+    return () => { d.close(); return then?.(); };
   }, (m) => (m.includes("current password") ? now.input : null)));
 }
 function password() {
@@ -249,9 +252,11 @@ function password() {
     const fresh = had && !next.input.value ? now.input.value : checkNew(next.input, to);
     const [key, current] = await Promise.all([keyFor(to, fresh), had ? keyFor(had, now.input.value) : undefined]);
     account.user!.email = (await api<{ email: string }>("PUT", "/auth/password", { email: to, key, current })).email;
-    who();
-    d.close();
-    $("ways-note").textContent = had ? "Saved. Your other devices have been signed out." : "Saved. You can now sign in with your email too.";
+    return () => {
+      who();
+      d.close();
+      $("ways-note").textContent = had ? "Saved. Your other devices have been signed out." : "Saved. You can now sign in with your email too.";
+    };
   }, (m) => (m.includes("current password") ? now.input : /email/i.test(m) ? email.input : null)));
   d.addEventListener("close", () => $("logins").querySelector("button")?.focus({ preventScroll: true }));
 }
@@ -267,9 +272,11 @@ function community() {
   if (user!.name) view.href = playerPage(user!.name);
 }
 $("listed").addEventListener("change", async () => {
-  const tick = $<HTMLInputElement>("listed"), on = tick.checked, note = $("listed-note");
+  const tick = $<HTMLInputElement>("listed"), on = tick.checked, note = $("listed-note"), since = performance.now();
   tick.disabled = true;
-  try { account.user!.listed = (await api<{ listed: boolean }>("PUT", "/me/listed", { on })).listed; community(); note.textContent = on ? "You're in the community now." : "You're private again. Nobody else can see your page."; }
+  note.classList.remove("bad");
+  note.replaceChildren(lap(), "Saving");
+  try { account.user!.listed = (await api<{ listed: boolean }>("PUT", "/me/listed", { on })).listed; await seen(since); community(); note.textContent = on ? "You're in the community now." : "You're private again. Nobody else can see your page."; }
   catch (e) { community(); note.textContent = (e as Error).message; note.classList.add("bad"); }
   tick.disabled = false;
   tick.focus();
@@ -283,7 +290,7 @@ function chess(focus = false) {
   const spot = $("chess"), c = account.chess;
   clearTimeout(looking);
   if (c?.linked) {
-    const words = el("p", "way"), a = el("a", "", c.name), row = el("div", "linked"), off = button("Unlink", "link", () => attempt(async () => { await api("DELETE", "/chess"); account.chess = null; chess(true); games(); }));
+    const words = el("p", "way"), a = el("a", "", c.name), row = el("div", "linked"), off: HTMLButtonElement = button("Unlink", "link", () => attempt(() => pressed(off, () => api("DELETE", "/chess"), () => { account.chess = null; chess(true); games(); })));
     a.href = `https://www.chess.com/member/${c.name}`;
     a.rel = "noopener noreferrer";
     words.append(a, el("span", "soft small", ratingText(c) || "No rating yet"));
@@ -306,14 +313,15 @@ function chess(focus = false) {
     two.append("Open ", settings, ", paste it into Location, and save.");
     steps.append(one, two, el("li", "", "Come back and press Check. Once it's linked you can take the code out."));
     const look = async (asked: boolean) => {
-      check.disabled = true;
-      if (asked) { tries = 0; said.textContent = "Looking..."; }
+      if (check.dataset.work) return;
+      const it = asked ? working(check) : null;
+      if (asked) { tries = 0; said.textContent = ""; }
       try {
         account.chess = (await api<{ chess: Linked | null }>("POST", "/chess")).chess;
-        if (account.chess?.linked) { chess(true); return games(); }
+        if (account.chess?.linked) { await it?.done(); chess(true); return games(); }
+        await it?.stop();
         said.textContent = "It isn't there yet. Chess.com can take up to half an hour to show a change. We'll keep looking while this page is open.";
-      } catch (e) { said.textContent = (e as Error).message; }
-      check.disabled = false;
+      } catch (e) { await it?.stop(); said.textContent = (e as Error).message; }
       again();
     };
     const again = () => { clearTimeout(looking); if (tries++ < 40) looking = window.setTimeout(() => (document.hidden ? again() : look(false)), 60_000); };
@@ -327,7 +335,7 @@ function chess(focus = false) {
   const name = box("chess-name", "Chess.com username", { autocomplete: "off", autocapitalize: "none", spellcheck: false, maxLength: 200 });
   const f = form([name.wrap], button("Link it", "btn", () => {}), async () => {
     account.chess = (await api<{ chess: Linked | null }>("PUT", "/chess", { name: neatChess(checkThere(name.input, "Enter your Chess.com username.")) })).chess;
-    chess(true);
+    return () => chess(true);
   }, () => name.input);
   f.querySelector<HTMLButtonElement>(".btn")!.type = "submit";
   name.input.addEventListener("blur", () => { name.input.value = neatChess(name.input.value); });
@@ -341,7 +349,7 @@ async function games() {
   root.hidden = !c?.linked;
   if (!c?.linked) return;
   const note = $("games-note"), spot = $("games-list");
-  note.textContent = "Reading your recent games from Chess.com...";
+  note.replaceChildren(lap(), "Reading your recent games from Chess.com");
   spot.replaceChildren();
   let seen: Recent;
   try { seen = await recentGames(c.name, find); }
@@ -378,6 +386,8 @@ async function games() {
 
 const greet = () => { document.querySelector("h1")!.textContent = account.user!.name || "Your openings"; document.querySelector("h1")!.style.setProperty("--len", `${(account.user!.name || "").length || 8}`); $("lead").textContent = account.playing.length ? "What you play, what's due, and what you've saved." : "Start with one opening for White. You can change it whenever you like."; };
 
+/** How long the page can take to load before it shows its shape. The same number is in account.css. */
+const SOON = 200;
 async function start() {
   const params = new URLSearchParams(location.search), said = params.get("problem");
   arrive();
@@ -402,9 +412,11 @@ async function start() {
   if (said || sign) history.replaceState(null, "", location.pathname);
   const tell = () => { if (said) problem(PROBLEMS[said] ?? PROBLEMS.failed); };
   const early = signedIn() ? file<Opening[]>("/data/openings.json").catch(() => null) : null;
+  const since = performance.now();
   try { account = await me(); }
-  catch (e) { $("out").hidden = false; $("profile").classList.add("bare"); return problem((e as Error).message); }
+  catch (e) { $("wait").remove(); $("out").hidden = false; $("profile").classList.add("bare"); return problem((e as Error).message); }
   if (!account.user) {
+    $("wait").remove();
     const f = signInForm(account, "/me/", sign === "in" || sign === "up" ? { mode: sign === "in" ? "in" : "new" } : {});
     $("enter").replaceChildren(f);
     if (sign && !said) f.querySelector("input")!.focus({ preventScroll: matchMedia("(min-width: 900px)").matches });
@@ -414,7 +426,9 @@ async function start() {
   }
   try { openings = await early ?? await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
   dress(); who(); jobs(); practice(); community(); chess();
+  $("wait").remove();
   $("in").hidden = false;
+  if (performance.now() - since > SOON) $("in").classList.add("handed");
   tell();
   await saved();
   await sync().catch((e) => problem(e.message));
@@ -426,6 +440,7 @@ async function start() {
   if (c?.linked && (c.checked ?? 0) < Date.now() / 1000 - 86_400) api<{ chess: Linked | null }>("POST", "/chess").then((r) => { account.chess = r.chess; chess(); }, () => {});
 }
 
+for (const part of ["name-form", "chess", "logins", "saved", "offer"]) breathe($(part));
 const nameBox = $("name-form").querySelector("input")!;
 live(nameBox, $("name-form"), async (name) => {
   if (name === account.user!.name) return {};
@@ -441,27 +456,30 @@ $("name-form").addEventListener("submit", async (e) => {
   input.dispatchEvent(new Event("told"));
   help.classList.remove("bad");
   try {
-    account.user!.name = (await api<{ name: string }>("PUT", "/me/name", { name: input.value.trim() })).name;
-    account.user!.barred = false;
-    input.dispatchEvent(new Event("told")); // Leaving the box while it saved may have said the name is free.
-    help.textContent = "Saved.";
-    greet();
-    community();
+    await pressed($("name-form").querySelector<HTMLElement>("button[type=submit]")!, async () => {
+      account.user!.name = (await api<{ name: string }>("PUT", "/me/name", { name: input.value.trim() })).name;
+      account.user!.barred = false;
+    }, () => {
+      input.dispatchEvent(new Event("told")); // Leaving the box while it saved may have said the name is free.
+      help.textContent = "Saved.";
+      greet();
+      community();
+    });
   } catch (err) { help.textContent = (err as Error).message; help.classList.add("bad"); input.focus(); }
 });
 /** The offer's buttons go away when used, so focus moves on to Practice. */
 const onward = () => { const h = document.getElementById("practice-title")!; h.focus({ preventScroll: true }); h.scrollIntoView({ block: "center" }); };
 $("more").addEventListener("click", async () => { every = true; await saved(); $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus(); });
-function leave() { clearAccount(account.user!.id); signedOutHere(); location.href = url("/me/"); }
-const signOut = () => attempt(async () => { await api("POST", "/signout"); leave(); });
+function leave() { clearAccount(account.user!.id); signedOutHere(); location.href = url("/me/"); return new Promise<void>(() => {}); }
+const signOut = (b: HTMLElement) => attempt(() => pressed(b, () => api("POST", "/signout"), leave));
 $("signout").addEventListener("click", async () => {
   await sync().catch(() => {});
   const n = unsent(account.user!.id).length;
-  if (!n) return signOut();
+  if (!n) return signOut($("signout"));
   const go = el("button", "btn", "Sign out anyway");
   go.type = "button";
   const d = dialog("Some practice hasn't been saved", para(`${n === 1 ? "One line hasn't" : `${n} lines haven't`} reached your account yet. Signing out now loses ${n === 1 ? "it" : "them"}.`), go);
-  go.addEventListener("click", () => { d.close(); signOut(); });
+  go.addEventListener("click", async () => { await signOut(go); d.close(); });
   const stay = d.querySelector<HTMLElement>(":scope > .link")!;
   stay.textContent = "Stay signed in";
   stay.focus();
@@ -470,7 +488,7 @@ $("delete").addEventListener("click", () => {
   const b = el("button", "btn primary", "Delete everything"), bad = para("", "bad");
   b.type = "button";
   bad.setAttribute("role", "alert");
-  b.addEventListener("click", async () => { b.disabled = true; try { await api("DELETE", "/me"); leave(); } catch (e) { bad.textContent = (e as Error).message; b.disabled = false; } });
+  b.addEventListener("click", async () => { bad.textContent = ""; try { await pressed(b, () => api("DELETE", "/me"), leave); } catch (e) { bad.textContent = (e as Error).message; } });
   const no = dialog("Delete your account?", para("This removes your username, what you play, your saved openings and your practice. It can't be undone."), b, bad).querySelector<HTMLElement>(":scope > .link")!;
   no.textContent = "Keep my account";
   no.focus();

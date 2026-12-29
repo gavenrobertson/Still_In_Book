@@ -1,5 +1,6 @@
 // Offers to bring lines practiced before signing in over to the account. Shown on the Me and Learn pages.
 import { para } from "./account";
+import { pressed } from "./press";
 import { bringOver, leftBehind } from "./progress";
 
 export function offer(box: HTMLElement, done: () => void) {
@@ -15,10 +16,9 @@ export function offer(box: HTMLElement, done: () => void) {
   no.textContent = "Not now";
   bad.setAttribute("role", "alert");
   yes.addEventListener("click", async () => {
-    yes.disabled = true;
     bad.textContent = "";
-    try { await bringOver(); box.hidden = true; done(); }
-    catch (e) { bad.textContent = (e as Error).message; yes.disabled = false; }
+    try { await pressed(yes, bringOver, () => { box.hidden = true; done(); }); }
+    catch (e) { bad.textContent = (e as Error).message; }
   });
   no.addEventListener("click", () => { box.hidden = true; done(); });
   actions.append(yes, no);

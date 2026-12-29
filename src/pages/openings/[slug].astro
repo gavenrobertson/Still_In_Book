@@ -2,8 +2,10 @@
 import Base from "../../layouts/Base.astro";
 import Diagram from "../../components/Diagram.astro";
 import Icon from "../../components/Icon.astro";
+import Picture from "../../components/Picture.astro";
 import Rows from "../../components/Rows.astro";
 import data from "../../data/generated/families.json";
+import { pictures } from "../../data/pictures.mjs";
 import type { Family } from "../../lib/types";
 import { COMMON, KINDS, LEVELS, SIDES, STYLES, moveText, movesParam, plyLabel, splitName, url } from "../../lib/text";
 import "../../styles/opening.css";
@@ -151,7 +153,7 @@ const facts = [`${KINDS[f.kind]} for ${SIDES[f.side]}`, f.style.map((s) => STYLE
 
   <section class="section wrap story" id="story">
     <div class="split">
-      <h2>The story behind&nbsp;it</h2>
+      <div><h2>The story behind&nbsp;it</h2>{f.slug in pictures && <Picture slug={f.slug} />}</div>
       <div class="two">
         <div><h3>Where it comes from</h3><p>{f.history}</p></div>
         <div><h3>What it's trying to do</h3><p>{f.intent}</p></div>

@@ -51,5 +51,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - History: the section is "Where it comes from", linked as "The story behind it". Plain facts, dated where known. When a story is doubtful, say so or leave it out.
 - Forms: a box is checked when you leave it, never while you type, and each message says how to fix it. "Did you mean someone@gmail.com?" "3 more characters to go."
 - Me page: "Make it yours" opens the choices, "Saved." once the account confirms, "Start over" puts it all back. With one piece left: "The board needs at least one."
+- Buttons at work say what they're doing, then that it's done, in one or two words: "Saving", "Saved". "Creating it", "You're in". "Sending", "Sent". The full list is in `src/lib/press.ts`.
+- Captions under an opening's picture: one or two short sentences saying what it is and how it belongs to the story. "Big Ben, for the London tournament of 1922." Only what's on record.
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.

@@ -994,3 +994,19 @@ test("the marked link and the red button stand clear of the bar's edges", async 
     await page.context().close();
   }));
 });
+
+test("the best known openings have a picture that rises once, with a caption, and the rest leave no gap", async () => {
+  const { pictures } = await import("../src/data/pictures.mjs");
+  const page = await open("/openings/london-system/", { reducedMotion: "no-preference" });
+  const y = () => page.locator(".picture .up").evaluate((el) => parseFloat((getComputedStyle(el).translate.split(" ")[1]) ?? 0));
+  assert.ok(await y() > 200, "it waits below the line");
+  await page.locator("#story").scrollIntoViewIfNeeded();
+  await page.locator(".picture.played").waitFor();
+  await page.waitForFunction(() => /^(none|0px( 0px)?)$/.test(getComputedStyle(document.querySelector(".picture .up")).translate));
+  assert.equal(await page.locator(".picture figcaption").innerText(), pictures["london-system"][0]);
+  for (const slug of Object.keys(pictures)) { const res = await page.request.get(new URL(`/openings/${slug}/`, page.url()).href); assert.ok(res.ok() && (await res.text()).includes("data-picture"), slug); }
+  await page.goto(new URL("/openings/slav-defense/", page.url()).href);
+  assert.equal(await page.locator(".picture").count(), 0);
+  const still = await open("/openings/french-defense/");
+  assert.equal(await still.locator(".picture .up").evaluate((el) => getComputedStyle(el).translate), "none");
+});

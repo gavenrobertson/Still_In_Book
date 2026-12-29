@@ -1,7 +1,9 @@
 // The one form for getting in: create an account, sign in, or get a new password.
 import { api, dialog, lapsed, me, para, type Account } from "./account";
 import { emailSaid, live, neatEmail } from "./live";
+import { breathe } from "./breathe";
 import { keyFor, tidy, weak } from "./password";
+import { pressed, working } from "./press";
 import { url } from "./text";
 
 const GOOGLE = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
@@ -39,11 +41,11 @@ function newPassword({ wrap, input }: ReturnType<typeof box>, email: () => strin
 const emailBox = ({ wrap, input }: ReturnType<typeof box>) => live(input, wrap, emailSaid, { tidy: neatEmail });
 export { emailBox, newPassword };
 /** Something typed that needs putting right, and where. */
-class Wrong extends Error { constructor(public input: HTMLInputElement, message: string) { super(message); } }
-/** A form that says what went wrong beside the field it's about, and can't be sent twice. `blame` finds the field for a message from the server. */
-export function form(fields: Node[], send: HTMLButtonElement, work: () => Promise<void>, blame: (message: string) => HTMLInputElement | null = () => null) {
-  const f = document.createElement("form"), bad = para("", "bad"), text = send.textContent!;
-  let busy = false, marked: HTMLInputElement | null = null, described: string | null = null;
+class Wrong extends Error { quick = true; constructor(public input: HTMLInputElement, message: string) { super(message); } }
+/** A form that says what went wrong beside the field it's about, and can't be sent twice. `work` gives back what to do once the button has said it's done. `blame` finds the field for a message from the server. */
+export function form(fields: Node[], send: HTMLButtonElement, work: () => Promise<void | (() => unknown)>, blame: (message: string) => HTMLInputElement | null = () => null) {
+  const f = document.createElement("form"), bad = para("", "bad");
+  let marked: HTMLInputElement | null = null, described: string | null = null;
   f.noValidate = true;
   f.className = "enter";
   bad.setAttribute("role", "alert");
@@ -57,14 +59,11 @@ export function form(fields: Node[], send: HTMLButtonElement, work: () => Promis
     marked = null;
   };
   f.addEventListener("input", (e) => { if (e.target === marked) clear(); });
-  // Not `disabled`, which would throw the keyboard back to the top of the page.
-  const wait = (on: boolean) => { busy = on; send.textContent = on ? "One moment" : text; if (on) send.setAttribute("aria-disabled", "true"); else send.removeAttribute("aria-disabled"); };
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (send.dataset.work) return;
     clear();
-    wait(true);
-    try { await work(); }
+    try { await pressed(send, work, (then) => then?.()); }
     catch (err) {
       const { message } = err as Error;
       marked = err instanceof Wrong ? err.input : blame(message);
@@ -79,9 +78,8 @@ export function form(fields: Node[], send: HTMLButtonElement, work: () => Promis
         marked.focus();
       }
     }
-    wait(false);
   });
-  return f;
+  return breathe(f);
 }
 export function checkEmail(input: HTMLInputElement) {
   input.value = neatEmail(input.value);
@@ -127,12 +125,14 @@ export function signInForm(account: Account, next: string, { mode: first = lapse
       const f = form([para("We'll email you a link to choose a new password."), email.wrap], button("Email me a link", "btn primary"), async () => {
         const to = checkEmail(email.input);
         await api("POST", "/auth/forgot", { email: to });
+        return () => {
         const done = para(`If ${to} has an account with a password, a link is on its way. It works for an hour. Nothing after five minutes? Look in your spam folder, then ask again.`);
         done.tabIndex = -1;
         foot.replaceChildren(swap("in", "Back to sign in"));
         title.textContent = "Check your email";
         root.replaceChildren(title, done, foot);
         done.focus();
+        };
       });
       foot.append(swap("in", "Back to sign in"));
       root.replaceChildren(f, foot);
@@ -142,7 +142,7 @@ export function signInForm(account: Account, next: string, { mode: first = lapse
         if (mode === "new") checkNew(pass.input, who);
         else checkThere(pass.input, "Enter your password.");
         await api("POST", mode === "new" ? "/auth/join" : "/auth/enter", { email: who, key: await keyFor(who, pass.input.value) });
-        await arriveAt(next);
+        return () => arriveAt(next);
       }, (m) => (m.includes("don't match") ? pass.input : /email/i.test(m) ? email.input : null));
       if (mode === "new") foot.append("Already have an account? ", swap("in", "Sign in"));
       else foot.append("New here? ", swap("new", "Create an account"), ...(account.resets ? [swap("forgot", "Forgot your password?")] : []));
@@ -154,7 +154,7 @@ export function signInForm(account: Account, next: string, { mode: first = lapse
     if (focus) { email.input.focus({ preventScroll: true }); title.scrollIntoView({ block: "nearest" }); }
   };
   draw(first, false);
-  return root;
+  return breathe(root);
 }
 export function googleLink(next: string) {
   const a = document.createElement("a");
@@ -162,6 +162,7 @@ export function googleLink(next: string) {
   a.href = url(`/api/auth/google?next=${encodeURIComponent(next)}`);
   a.innerHTML = GOOGLE;
   a.append("Continue with Google");
+  a.addEventListener("click", (e) => { if (a.dataset.work) e.preventDefault(); else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { const it = working(a); setTimeout(() => it.stop(), 10_000); } });
   return a;
 }
 export function addGoogle() {
@@ -182,7 +183,7 @@ export function resetForm(code: string, email: string, again: () => void) {
   root.append(form([name.wrap, pass.wrap], button("Save and sign in", "btn primary"), async () => {
     const key = await keyFor(email, checkNew(pass.input, email));
     const { dropped, google } = await api<{ dropped: boolean; google: boolean }>("POST", "/auth/reset", { code, email, key });
-    await arriveAt(dropped ? "/me/?problem=dropped" : google ? "/me/?problem=google" : "/me/");
+    return () => arriveAt(dropped ? "/me/?problem=dropped" : google ? "/me/?problem=google" : "/me/");
   }));
   const foot = document.createElement("p"), b = button("Email me a new one", "link");
   foot.className = "swap";

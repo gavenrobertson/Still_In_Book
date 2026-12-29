@@ -1,5 +1,6 @@
 // Talks to the account server. Everything on the site works without it.
 import type { Look } from "./look";
+import { reducedMotion } from "./motion";
 import type { Side } from "./types";
 import { url } from "./text";
 
@@ -110,7 +111,14 @@ export function dialog(title: string, ...content: (Node | string)[]) {
   let began = false;
   d.addEventListener("pointerdown", (e) => { began = outside(e); });
   d.addEventListener("click", (e) => { if (began && outside(e)) d.close(); });
-  d.addEventListener("close", () => d.remove());
+  // It slides shut before it goes. By then another one may be open, so it gives its names up first.
+  d.addEventListener("close", () => {
+    if (reducedMotion()) return d.remove();
+    d.inert = true;
+    d.removeAttribute("aria-labelledby");
+    d.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+    setTimeout(() => d.remove(), 240);
+  });
   document.body.append(d);
   d.showModal();
   return d;

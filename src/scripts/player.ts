@@ -1,4 +1,5 @@
 import { api, dialog, file, me, onSwitch, para, signedIn, type SavedOpening } from "../lib/account";
+import { pressed } from "../lib/press";
 import { display, printPage } from "../lib/display";
 import { fresh, type Look } from "../lib/look";
 import { button, el, jobColumns, ratingText, savedLink, type Opening, type Player } from "../lib/players";
@@ -54,15 +55,14 @@ async function start() {
     const why = el("fieldset", "why"), bad = para("", "bad"), send = button("Send the report", "btn primary", async () => {
       const reason = why.querySelector<HTMLInputElement>(":checked")?.value;
       if (!reason) { bad.textContent = "Choose what's wrong first."; return why.querySelector("input")!.focus(); }
-      send.disabled = true;
-      try {
-        await api("POST", "/reports", { name: p.name, reason });
+      bad.textContent = "";
+      try { await pressed(send, () => api("POST", "/reports", { name: p.name, reason }), () => {
         d.close();
         $("flag").hidden = true;
         $("reported").textContent = "Thanks, your report is in. We don't tell them who sent it.";
         $("reported").tabIndex = -1;
         $("reported").focus();
-      } catch (e) { bad.textContent = (e as Error).message; send.disabled = false; }
+      }); } catch (e) { bad.textContent = (e as Error).message; }
     });
     why.append(el("legend", "vh", "What's wrong with it?"), ...[["rude", "It's rude or hateful"], ["pretend", "It pretends to be someone else"], ["personal", "It gives away someone's private details"]].map(([value, text]) => {
       const l = el("label", "tick"), i = el("input");

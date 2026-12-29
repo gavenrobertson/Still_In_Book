@@ -34,6 +34,11 @@ import "../styles/pages.css";
     </div>
   </section>
 
+  <section class="wrap section wait" data-wait aria-hidden="true">
+    <h2>Playing now</h2>
+    <p class="soft">Primary is your first choice. Secondary is your backup, for a change or a surprise.</p>
+    <div class="jobs">{[1, 2, 3].map(() => <div class="job"><i class="shape line"></i>{["", "rank2"].map((r) => <div class={`slot ${r}`}><i class="shape square"></i><div><i class="shape word"></i><i class="shape name"></i></div></div>)}</div>)}</div>
+  </section>
   <div data-out hidden>
     <section class="wrap section">
       <h2>What an account keeps</h2>

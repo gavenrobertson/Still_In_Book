@@ -1,0 +1,15 @@
+---
+// A picture from an opening's story, standing on the edge of a board. Drawn in src/data/pictures.mjs.
+import { pictures } from "../data/pictures.mjs";
+interface Props { slug: string }
+const [caption, drawing] = (pictures as Record<string, string[]>)[Astro.props.slug];
+---
+<figure class="picture" data-picture>
+  <svg viewBox="-4 -12 328 268" aria-hidden="true">
+    <svg x="-4" y="-12" width="328" height="253" viewBox="-4 -12 328 253"><g class="up" set:html={drawing} /></svg>
+    <path class="edge" d="M-4 240H324V256H-4Z" />
+    <path class="squares" d={Array.from({ length: 41 }, (_, i) => `M${-4 + i * 8} ${i % 2 ? 248 : 240}h8v8h-8z`).join("")} />
+    <path class="ground" d="M-4 240H324" />
+  </svg>
+  <figcaption>{caption}</figcaption>
+</figure>

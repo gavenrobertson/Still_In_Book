@@ -105,15 +105,19 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Me page: your pieces are solid. They hover a little over their squares and turn slowly; the knight looks from side to side instead, because he's thin end-on. The piece you tapped is ringed until you pick its square. Drag one to another square, or drag the board to turn it. "Keep them still" stops the hovering. The board stops drawing when it's off screen.
 - A picked choice (Openings or Named lines, Watch it, Learn it or Try replies, White or Black) is a paper square that glides to the one you press.
 - A tick draws itself once, when something you asked for is saved or a username is free.
+- Forms: a pressed button fills from the left while a small square laps a four-square board beside a word for what it's doing. When the account confirms, the fill finishes in ink, a tick draws, and only then does the form move on. It shows for at least half a second, so it never flickers. Something to put right in the form is said at once instead, and a red line is ruled under its box.
+- Loading the Me page: after 200ms it shows the shape of "Playing now" in pale squares, and the real thing wipes across it.
 - Me page: a removed opening folds away in 240ms, so a second press can't land on the next one.
 - Menu: the ink square under the current page glides to the link you point at or tab to, and back again. Its front edge leads and its back edge catches up.
-- Three things move that aren't pieces or lines, on purpose:
+- Five things move that aren't pieces or lines, on purpose:
+  - An opening's picture rises from behind its ground line once, in 800ms, like a page in a pop-up book.
+  - Pop-ups slide open from their top edge in 380ms and shut the same way in 200ms. Forms change height smoothly when a message appears.
   - The Me page's color. Pick another and it spreads out from the choice you pressed, in 600ms, while the menu holds still. Pieces spin when their color changes, and a piece added in "Make it yours" lands on its square.
   - The menu. Scroll, and the island draws in from full width to a small one in the middle while its checkered edge slides out, in 460ms. It opens again at the top. For someone arriving from elsewhere it first drops in from the top. On phones held sideways it stays at the top of the page, so the board gets the full height.
   - Groups of lines and "Make it yours" slide open, so the list below doesn't jump. On phones the Me page's board shrinks at the same pace.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
-- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding.
+- With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding. Forms change their words and don't wait.
 
 ## Signature
 - **The one idea:** book is the part of the game that's already written.
@@ -122,7 +126,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - **Warning mark:** the diagonal hatch. It means "out of book", a missed square or "watch out", and nothing else.
 - **Pieces:** our own flat set, drawn to match the pawn in the logo.
 - **Logo:** an open book in flat colour with a black pawn, drawn by `scripts/build-logo.mjs`. Below about 50px high use the `-small` files, which leave out the printed lines. The tab icon is simpler again.
-- **Imagery:** diagrams only. No photos.
+- **Imagery:** diagrams, and on the best known openings one flat drawing from the story told beside it, standing on the edge of a board (`src/data/pictures.mjs`). Red, light red, ink and paper only, with the pieces' outline and soft corners. Each has a caption that says why it's there, and an opening without a good story gets none. No photos.
 
 ## Defaults and bans
 Why each of these is listed, and what to do instead: `docs/LOOK.md`.
@@ -137,7 +141,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 - White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
 - Falling pieces, loose pieces and an island menu: the owner asked for all three. The island's corners are the same 6px as every control, so it isn't a pill.
-- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide", "Filter reflow", "Accordion glide" and "Dark-mode wipe"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.
+- The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide", "Filter reflow", "Accordion glide", "Dark-mode wipe", "Button to progress", "Checkmark draw", "Modal pop" and "Skeleton handoff"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.
 - Solid pieces on the Me page: the owner asked for 3D pieces that hover, turn and can be moved. They are the only 3D on the site.
 - A hard-edged CSS gradient draws the checks. It has no blending: every edge is a square's edge.
 - Cream paper inside the logo: the owner asked for the book to look real. The cream and tan stay in the logo files and are not page colours or tokens.

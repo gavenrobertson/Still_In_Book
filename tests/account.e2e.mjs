@@ -826,6 +826,48 @@ test("on phones and tablets, opening Make it yours moves nothing in one leap and
   }
 });
 
+test("a button shows it's working, sends once, ends on a tick, and goes back if it fails", async () => {
+  const page = await visitor("/me/", { reducedMotion: "no-preference" });
+  await signIn(page, "patient");
+  let sent = 0, broken = false;
+  await page.route("**/api/{me/name,playing}", async (r) => { if (r.request().method() !== "PUT") return r.continue(); sent++; await new Promise((x) => setTimeout(x, 300)); return broken ? r.abort() : r.continue(); });
+  const work = (where) => page.locator(`${where} [data-work]`);
+  await page.fill("#name", "patient_one");
+  const save = page.locator("[data-name-form] button[type=submit]");
+  await save.click();
+  assert.equal(await work("[data-name-form]").innerText(), "Saving");
+  await save.click({ force: true });
+  await page.locator('[data-name-form] [data-work="done"]', { hasText: "Saved" }).waitFor();
+  await page.waitForFunction(() => !document.querySelector("[data-name-form] [data-work]"));
+  assert.deepEqual([sent, await save.innerText(), await page.locator("[data-name-help]").innerText(), await page.locator("h1").innerText()], [1, "Save name", "Saved.", "patient_one"]);
+  // A pop-up waits for the tick, then slides shut.
+  await page.getByRole("button", { name: "Choose your primary opening as White" }).click();
+  await page.locator(".ask select").selectOption("london-system");
+  await page.locator(".ask .primary").click();
+  await page.locator('.ask [data-work="done"]').waitFor();
+  await page.locator(".ask").waitFor({ state: "detached" });
+  await page.locator('[data-slot="white1"]', { hasText: "London System" }).waitFor();
+  broken = true;
+  await page.fill("#name", "patient_two");
+  await save.click();
+  await page.locator("[data-name-help].bad").waitFor();
+  assert.deepEqual([await save.innerText(), await save.getAttribute("aria-disabled"), await page.locator("h1").innerText()], ["Save name", null, "patient_one"]);
+});
+
+test("a slow account shows the shape of the page, and a quick one never does", async () => {
+  const page = await visitor("/me/", { reducedMotion: "no-preference" });
+  await signIn(page, "waiting");
+  await page.route("**/api/me", async (r) => { await new Promise((x) => setTimeout(x, 900)); r.continue(); });
+  await page.goto(`${s.site}/me/`);
+  await page.locator(".wait h2:visible").waitFor();
+  await page.locator("[data-in].handed").waitFor();
+  assert.equal(await page.locator(".wait").count(), 0);
+  await page.unroute("**/api/me");
+  await page.goto(`${s.site}/me/`);
+  await page.locator("[data-in]:visible").waitFor();
+  assert.equal(await page.locator(".wait").count(), 0);
+});
+
 test("a browser that can't draw solids gets the flat pieces", async () => {
   const page = await visitor("/me/");
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, { apply: (f, el, a) => (/webgl/.test(a[0]) ? null : Reflect.apply(f, el, a)) }); });

@@ -78,6 +78,25 @@
 
 .story { padding-bottom: 0; }
 .story p { font-size: 1.1875rem; line-height: 1.55; }
+/* A picture from the story, standing on the edge of a board (src/data/pictures.mjs). */
+.picture { max-width: 360px; margin: var(--space-4) 0 0; }
+.picture svg { display: block; }
+.picture > svg { width: 100%; height: auto; }
+.up { stroke: var(--ink); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.up .w { fill: var(--paper); } .up .r { fill: var(--red); } .up .s { fill: var(--red-square); } .up .i { fill: var(--ink); }
+.up .n { stroke: none; } .up .l { fill: none; }
+.up .light { stroke: var(--paper); } .up .red { stroke: var(--red); } .up .thin { stroke-width: 2; }
+.up .year { fill: var(--paper); stroke: none; font: 900 34px/1 var(--font-display); text-anchor: middle; }
+.up .in-black { --p-fill: var(--ink); --p-line: var(--ink); --p-mark: var(--paper); }
+.up .in-white { --p-fill: var(--paper); --p-line: var(--ink); --p-mark: var(--ink); }
+.up .big { --p-w: 3; }
+.edge { fill: var(--paper); } .squares { fill: var(--red); } .ground { stroke: var(--ink); stroke-width: 3.5; }
+/* It rises from behind its ground line once, like a page in a pop-up book. */
+@media (prefers-reduced-motion: no-preference) {
+  .up { transition: translate 800ms var(--ease-out); }
+  .js .picture:not(.played) .up { translate: 0 256px; }
+}
+.picture figcaption { margin-top: var(--space-3); font: 600 var(--text-s)/1.4 var(--font-display); }
 .two { display: grid; gap: var(--space-5); }
 .plans h2 { margin-bottom: var(--space-5); }
 .plan { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-4); align-items: start; }

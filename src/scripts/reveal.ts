@@ -1,5 +1,5 @@
-// Diagrams play themselves and rules draw when they first come into view.
-const targets = document.querySelectorAll(".diagram[data-plays], .rule");
+// Diagrams play themselves, rules draw and an opening's picture rises when they first come into view.
+const targets = document.querySelectorAll(".diagram[data-plays], .rule, .picture");
 const seen = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { if (!e.target.classList.contains("replaying")) e.target.classList.add("played"); seen.unobserve(e.target); }
 }, { threshold: 0.35 });
