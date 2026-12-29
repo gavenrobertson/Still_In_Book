@@ -12,7 +12,7 @@ export type Recent = Record<Job, { games: number; openings: Tally[] }> & { total
 /** The first moves of a game, without clocks, comments, move numbers or the result. */
 export const movesOf = (pgn: string, most = 40) => pgn.slice(pgn.indexOf("\n\n") + 1).replace(/\{[^}]*\}|\([^)]*\)|\$\d+/g, " ").split(/\s+/).filter((t) => t && !/^\d+\.+$/.test(t) && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)).map((t) => t.replace(/^\d+\.+/, "").replace(/[!?]+$/, "")).slice(0, most);
 
-export async function recentGames(name: string): Promise<Recent> {
+export async function recentGames(name: string, find: (slug: string) => { main: string[] } | undefined): Promise<Recent> {
   const who = name.toLowerCase();
   const [book, list] = await Promise.all([loadBook(), api<{ archives: string[] }>("GET", "/chess/games")]);
   const months = (list.archives ?? []).map((a) => a.match(/\/(\d{4}\/\d{2})$/)?.[1]).filter(Boolean).slice(-MONTHS).reverse();
@@ -28,7 +28,9 @@ export async function recentGames(name: string): Promise<Recent> {
     const white = g.white.username.toLowerCase() === who, moves = movesOf(g.pgn!);
     if (moves.length < 2) continue;
     const job: Job = white ? "white" : moves[0] === "e4" ? "e4" : "d4";
-    const here = book.walk(moves).map((id) => book.at(id)).findLast((p) => p.slug);
+    // Move orders can meet in one position, which the book gives a single name. After 1.e4 that name can belong to an
+    // opening that starts another way (1.e4 d6 2.Nf3 is also a Zukertort), so those are passed over for the one before.
+    const here = book.walk(moves).map((id) => book.at(id)).findLast((p) => p.slug && (moves[0] !== "e4" || (find(p.slug)?.main[0] ?? "e4") === "e4"));
     out[job].games++;
     out.total++;
     if (!here) continue;

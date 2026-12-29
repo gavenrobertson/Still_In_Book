@@ -552,6 +552,7 @@ test("linking Chess.com shows what recent games opened with", async () => {
     GAME("e4 e5 Nf3 Nc6 Bc4 Nf6 h4 h5", "Knightly", "x", ["agreed", "agreed"]),
     GAME("e4 c5 Nf3 d6 d4 cxd4", "Knightly", "x", ["checkmated", "win"]),
     GAME("e4 c6 d4 d5", "x", "knightly", ["timeout", "win"]),
+    GAME("e4 d6 Nf3 h6", "x", "knightly", ["win", "resigned"]),
     GAME("d4 Nf6 c4 g6 Nc3 Bg7", "x", "knightly", ["win", "resigned"]),
     GAME("e4 e5", "Knightly", "x", ["win", "resigned"], { rules: "chess960" }),
   ] } };
@@ -570,10 +571,10 @@ test("linking Chess.com shows what recent games opened with", async () => {
   s.chess.knightly.location = code;
   await page.reload();
   await page.getByRole("button", { name: "Check", exact: true }).click();
-  await page.getByText("Your last 5 games as Knightly").waitFor();
+  await page.getByText("Your last 6 games as Knightly").waitFor();
   const cols = await page.locator("[data-games-list] .job").evaluateAll((all) => all.map((c) => [...c.querySelectorAll(".tallies li")].map((l) => [l.querySelector("a").textContent, l.querySelector("span").textContent])));
   assert.deepEqual(cols[0], [["Italian Game", "2 games: won 1, drew 1, lost 0"], ["Sicilian Defense", "1 game: won 0, drew 0, lost 1"]]);
-  assert.deepEqual(cols[1], [["Caro-Kann Defense", "1 game: won 1, drew 0, lost 0"]]);
+  assert.deepEqual(cols[1], [["Caro-Kann Defense", "1 game: won 1, drew 0, lost 0"], ["Pirc Defense", "1 game: won 0, drew 0, lost 1"]]);
   assert.deepEqual(cols[2], [["King's Indian Defense", "1 game: won 0, drew 0, lost 1"]]);
   await page.getByRole("button", { name: "Make the Italian Game your primary opening as White" }).click();
   await page.getByText("You chose the Italian Game. It came up in 2 of your 3 games.").waitFor();
@@ -583,7 +584,7 @@ test("linking Chess.com shows what recent games opened with", async () => {
   await page.getByText("Chess.com isn't answering right now.").waitFor();
   s.chess.down = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await page.getByText("Your last 5 games as Knightly").waitFor();
+  await page.getByText("Your last 6 games as Knightly").waitFor();
   await page.getByRole("button", { name: "Unlink Knightly" }).click();
   await page.getByLabel("Chess.com username").waitFor();
   assert.ok(await page.locator("[data-games]").isHidden());
