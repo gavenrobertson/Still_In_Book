@@ -1,6 +1,6 @@
 /* The board that opens beside a line. */
 .peek { position: fixed; inset: 0 auto auto 0; z-index: 30; width: min(500px, calc(100vw - 16px)); padding: var(--space-3); background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-control); }
-.peek[hidden] { display: none; }
+.peek[hidden] { display: none; pointer-events: none; }
 .peek.through { pointer-events: none; }
 .peek.compact { width: min(390px, calc(100vw - 16px)); }
 .peek.compact .peek-view { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); }
@@ -12,6 +12,17 @@
 .peek-moves .no { color: var(--ink-soft); font-weight: 500; }
 .peek-moves li > :not(.no) { padding: 5px 3px; }
 .peek-moves .on { background: var(--red); color: var(--paper); }
+
+/* It unrolls from the edge nearest its line and rolls back up into it. Pointing at another line glides it there. */
+.peek { --shut: inset(0 0 0 100%); }
+.peek[data-from="left"] { --shut: inset(0 100% 0 0); }
+.peek[data-from="top"] { --shut: inset(0 0 100% 0); }
+.peek[data-from="bottom"] { --shut: inset(100% 0 0 0); }
+@media (prefers-reduced-motion: no-preference) {
+  .peek { clip-path: inset(0); transition: clip-path 420ms ease-in-out, translate 420ms ease-in-out, display 420ms allow-discrete; }
+  .peek[hidden] { clip-path: var(--shut); transition-duration: 320ms; }
+  @starting-style { .peek:not([hidden]) { clip-path: var(--shut); } }
+}
 
 .replaying [data-hops] { transition: transform var(--dur-move) var(--ease-out); }
 
@@ -27,6 +38,13 @@
 
 .peek-sheet { width: min(100vw, 520px); max-width: none; max-height: 100dvh; margin: auto auto 0; padding: var(--space-4) var(--gutter); overflow: auto; background: var(--paper); color: var(--ink); border: 0; border-top: 2px solid var(--ink); }
 .peek-sheet::backdrop { background: var(--ink); opacity: 0.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .peek-sheet { translate: 0 100%; transition: translate 320ms ease-in-out, display 320ms allow-discrete, overlay 320ms allow-discrete; }
+  .peek-sheet::backdrop { opacity: 0; transition: opacity 320ms ease-in-out, display 320ms allow-discrete, overlay 320ms allow-discrete; }
+  .peek-sheet[open] { translate: 0 0; transition-duration: 420ms; }
+  .peek-sheet[open]::backdrop { opacity: 0.6; transition-duration: 420ms; }
+  @starting-style { .peek-sheet[open] { translate: 0 100%; } .peek-sheet[open]::backdrop { opacity: 0; } }
+}
 .peek-sheet .peek-view { grid-template-columns: minmax(0, 1fr); }
 .peek-sheet .board { width: min(100%, calc(100dvh - 300px)); justify-self: center; }
 .peek-sheet .peek-moves { height: auto; min-height: 0; max-height: 92px; }

@@ -12,7 +12,7 @@ let loading: Promise<PeekView> | null = null;
 const load = () => (loading ??= import("../lib/peek-view").then((m) => new m.PeekView()).catch((e) => { loading = null; throw e; }));
 
 const nameOf = (a: HTMLElement) => (a.querySelector(".who") ?? a).textContent!.trim();
-const start = (view: PeekView, a: HTMLElement) => view.play(nameOf(a), a.dataset.peek!.split("_"), (a.dataset.peekSide ?? "w") as Side);
+const start = (view: PeekView, a: HTMLElement, glide = false) => view.play(nameOf(a), a.dataset.peek!.split("_"), (a.dataset.peekSide ?? "w") as Side, glide);
 
 // ---- the page a line leads to starts loading when it's pointed at, touched or reached with the keyboard ("Prefetch on hover").
 // Not the ones that load on the board you're already looking at, and not ones the pointer only passes over.
@@ -53,17 +53,26 @@ async function open(a: HTMLElement) {
   if (!a.isConnected || r.bottom < 0 || r.top > innerHeight) return;
   current = a;
   if (view.el.parentElement !== pop) pop.append(view.el);
+  // Still on screen, open or on its way out: it glides to the new line. If not, it's set in place first, then unrolls from there.
+  const up = getComputedStyle(pop).display !== "none";
+  if (!up) pop.style.transition = "none";
   pop.hidden = false;
-  start(view, a);
+  start(view, a, up);
   place(a);
+  if (up) return;
+  pop.hidden = true;
+  void pop.offsetWidth;
+  pop.style.transition = "";
+  pop.hidden = false;
 }
 function close() {
   clearTimeout(opening);
   waiting = null;
   hide();
 }
-function hide() {
+function hide(atOnce = false) {
   clearTimeout(closing);
+  if (atOnce) pop.style.transition = "none";
   if (!current) return;
   current = null;
   pop.hidden = true;
@@ -84,17 +93,20 @@ function place(a: HTMLElement) {
   const under = H - edge - r.bottom - gap, over = r.top - gap - top;
   if (h > H - edge - top) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
   const clampY = (y: number) => Math.max(top, Math.min(y, H - h - edge));
-  let x: number, y = clampY(r.top + r.height / 2 - h / 2);
+  let from = "right", x: number, y = clampY(r.top + r.height / 2 - h / 2);
   if (r.left - gap - w >= edge) x = r.left - gap - w;
-  else if (r.right + gap + w <= W - edge) x = r.right + gap;
-  else if (byPointer && pointerX + aside + w <= W - edge) x = Math.max(pointerX + aside, Math.min(r.right, W - edge) - w);
+  else if (r.right + gap + w <= W - edge) { x = r.right + gap; from = "left"; }
+  else if (byPointer && pointerX + aside + w <= W - edge) { x = Math.max(pointerX + aside, Math.min(r.right, W - edge) - w); from = "left"; }
   else if (byPointer && pointerX - aside - w >= edge) x = Math.max(edge, Math.min(r.left, pointerX - aside - w));
   else {
     pop.classList.add("through");
     if (h > Math.max(under, over)) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
     x = Math.max(edge, Math.min(r.left, W - w - edge));
-    y = clampY(under >= h || under >= over ? r.bottom + gap : r.top - gap - h);
+    from = under >= h || under >= over ? "top" : "bottom";
+    y = clampY(from === "top" ? r.bottom + gap : r.top - gap - h);
   }
+  // The edge nearest the line, which it unrolls from and rolls back up into.
+  pop.dataset.from = from;
   pop.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
 }
 
@@ -117,7 +129,7 @@ document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; di
 document.addEventListener("pointermove", (e) => { pointerX = e.clientX; }, { passive: true });
 // Following a link, by click or Enter, means the person has decided.
 document.addEventListener("click", (e) => { close(); dismissed = (e.target as Element).closest<HTMLElement>(LINE); });
-addEventListener("pagehide", () => { close(); light(null); });
+addEventListener("pagehide", () => { close(); hide(true); light(null); });
 document.addEventListener("pointerdown", (e) => { if (!pop.contains(e.target as Node)) close(); });
 // Tabbing to a line further down scrolls the page, so one that is about to open still may.
 document.addEventListener("scroll", (e) => { if (current && (e.target as Node).contains(current)) hide(); }, { capture: true, passive: true });

@@ -242,6 +242,33 @@ test("pop-up boards: search results, reduced motion and a quick pass", async () 
   assert.equal(await text(page, ".peek-moves .on"), last);
 });
 
+test("a pop-up board eases open, glides to the next line and eases shut", async () => {
+  const page = await open("/openings/?view=lines", { reducedMotion: "no-preference" }), rows = page.locator(".lines a"), pop = page.locator(".peek");
+  await rows.nth(1).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(700);
+  // Notes how much of the board shows and where it is on every frame, until told to stop.
+  const watch = () => page.evaluate(() => { const seen = (window.seen = []), id = (window.id = Math.random()); (function look() { if (window.id !== id) return; const p = document.querySelector(".peek"), s = getComputedStyle(p); seen.push(s.display === "none" ? null : [Math.max(...(s.clipPath.match(/[\d.]+(?=%)/g) ?? [0]).map(Number)), Math.round(p.getBoundingClientRect().y)]); requestAnimationFrame(look); })(); });
+  const seen = () => page.evaluate(() => { window.id = 0; return window.seen; });
+  await watch();
+  await rows.nth(1).hover();
+  await pop.waitFor({ state: "visible" });
+  await page.waitForTimeout(600);
+  const came = (await seen()).filter(Boolean);
+  assert.ok(came[0][0] > 80 && came.filter(([c]) => c > 5 && c < 95).length >= 4 && came.at(-1)[0] === 0, `in: ${came.map(([c]) => c | 0)}`);
+  assert.ok(came.every(([, y]) => y === came[0][1]), "it opens in place");
+  await watch();
+  await rows.nth(4).hover();
+  await page.waitForTimeout(900);
+  const went = (await seen()).map(([c, y]) => { assert.equal(c, 0, "it stays open on the way"); return y; });
+  assert.ok(new Set(went).size >= 5 && went.at(-1) > went[0], `glide: ${[...new Set(went)]}`);
+  await watch();
+  await page.mouse.move(5, 5);
+  await pop.waitFor({ state: "hidden" });
+  const left = (await seen()).filter(Boolean).map(([c]) => c);
+  assert.ok(left.filter((c) => c > 5 && c < 95).length >= 4, `out: ${left.map((c) => c | 0)}`);
+  assert.deepEqual(page.errors, []);
+});
+
 test("a small board plays its moves on hover and settles back", async () => {
   const page = await open("/openings/", { reducedMotion: "no-preference" });
   const card = page.locator(".cards li:visible a").first(), moved = () => card.locator('.diagram [style*="translate"]').count();

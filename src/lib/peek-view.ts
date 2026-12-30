@@ -26,7 +26,8 @@ export class PeekView {
     holder.querySelector(".squares")!.setAttribute("inert", "");
   }
 
-  play(name: string, moves: string[], side: Side) {
+  /** `glide` slides the pieces back to the start, for a board that is already on screen. */
+  play(name: string, moves: string[], side: Side, glide = false) {
     this.stop();
     const chess = new Chess();
     this.line = [];
@@ -50,13 +51,13 @@ export class PeekView {
     }));
     this.cells.forEach((c, i) => { if (i % 2) this.cells[i - 1].parentElement!.append(c); });
     this.board.flip(side === "b");
-    this.again();
+    this.again(glide);
   }
 
-  again() {
+  again(glide = true) {
     this.stop();
     if (reducedMotion()) return this.show(this.line.length, false);
-    this.show(0, false);
+    this.show(0, glide);
     const pace = Math.max(420, Math.min(700, 9000 / this.line.length));
     let at = 0;
     const next = () => { this.show(++at); if (at < this.line.length) this.timer = window.setTimeout(next, pace); };

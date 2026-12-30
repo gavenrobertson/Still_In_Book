@@ -27,3 +27,4 @@ Goes live only when every box is ticked.
 - [x] Real win rates on every opening page and in the openings list, with a sort
 - [x] The Saved tick drawn properly
 - [x] The Line menu: red and white rows, eased open and shut
+- [x] The board that opens beside a line: eased in and out, and it glides from line to line
