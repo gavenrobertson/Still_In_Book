@@ -14,14 +14,18 @@
 .peek-moves .on { background: var(--red); color: var(--paper); }
 
 /* It unrolls from the edge nearest its line and rolls back up into it. Pointing at another line glides it there. */
-.peek { --shut: inset(0 0 0 100%); }
-.peek[data-from="left"] { --shut: inset(0 100% 0 0); }
-.peek[data-from="top"] { --shut: inset(0 0 100% 0); }
-.peek[data-from="bottom"] { --shut: inset(100% 0 0 0); }
+.peek { --shut: inset(0 0 0 100%); --off: 100% 0; --edge: 0 0 0 2px; }
+.peek[data-from="left"] { --shut: inset(0 100% 0 0); --off: -100% 0; --edge: 0 2px 0 0; }
+.peek[data-from="top"] { --shut: inset(0 0 100% 0); --off: 0 -100%; --edge: 0 0 2px; }
+.peek[data-from="bottom"] { --shut: inset(100% 0 0 0); --off: 0 100%; --edge: 2px 0 0; }
 @media (prefers-reduced-motion: no-preference) {
   .peek { clip-path: inset(0); transition: clip-path 420ms ease-in-out, translate 420ms ease-in-out, display 420ms allow-discrete; }
   .peek[hidden] { clip-path: var(--shut); transition-duration: 320ms; }
   @starting-style { .peek:not([hidden]) { clip-path: var(--shut); } }
+  /* The outline of the moving edge travels with it, so the board is never cut open. */
+  .peek::after { content: ""; position: absolute; inset: -2px; border: 0 solid var(--ink); border-width: var(--edge); translate: 0 0; transition: translate 420ms ease-in-out; pointer-events: none; }
+  .peek[hidden]::after { translate: var(--off); transition-duration: 320ms; }
+  @starting-style { .peek:not([hidden])::after { translate: var(--off); } }
 }
 
 .replaying [data-hops] { transition: transform var(--dur-move) var(--ease-out); }
@@ -51,8 +55,8 @@
 .peek-sheet .controls { margin-top: var(--space-4); }
 /* A phone held sideways: the board takes the height, with everything else beside it. */
 @media (max-height: 520px) and (orientation: landscape) {
-  .peek-sheet { width: min(100vw, 760px); padding-block: var(--space-3); }
-  .peek-sheet[open] { display: grid; grid-template: "board name" auto "board moves" 1fr "board controls" auto / auto minmax(0, 1fr); gap: var(--space-3) var(--space-4); }
+  .peek-sheet[open] { display: grid; }
+  .peek-sheet { width: min(100vw, 760px); padding-block: var(--space-3); grid-template: "board name" auto "board moves" 1fr "board controls" auto / auto minmax(0, 1fr); gap: var(--space-3) var(--space-4); }
   .peek-sheet .peek-view { display: contents; }
   .peek-sheet .peek-name { grid-area: name; }
   .peek-sheet .board { grid-area: board; width: calc(100dvh - 2 * var(--space-3) - 2px); }

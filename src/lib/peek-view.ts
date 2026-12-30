@@ -14,6 +14,7 @@ export class PeekView {
   private cells: HTMLElement[] = [];
   private line: { fen: string; from: string; to: string }[] = [];
   private timer = 0;
+  private side: Side = "w";
 
   constructor() {
     this.el.className = "peek-view";
@@ -50,8 +51,10 @@ export class PeekView {
       return [li];
     }));
     this.cells.forEach((c, i) => { if (i % 2) this.cells[i - 1].parentElement!.append(c); });
+    // Turned around, every piece would cross the board, so they're set in place instead.
     this.board.flip(side === "b");
-    this.again(glide);
+    this.again(glide && side === this.side);
+    this.side = side;
   }
 
   again(glide = true) {

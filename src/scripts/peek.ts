@@ -6,7 +6,7 @@ import type { PeekView } from "../lib/peek-view";
 import type { Side } from "../lib/types";
 
 const LINE = "a[data-peek]";
-const REST = 350, SWITCH = 150, FOCUS = 600, GRACE = 250;
+const REST = 350, SWITCH = 150, CATCH = 40, FOCUS = 600, GRACE = 250;
 
 let loading: Promise<PeekView> | null = null;
 const load = () => (loading ??= import("../lib/peek-view").then((m) => new m.PeekView()).catch((e) => { loading = null; throw e; }));
@@ -34,7 +34,9 @@ document.body.append(pop);
 
 let current: HTMLElement | null = null, waiting: HTMLElement | null = null, opening = 0, closing = 0;
 let dismissed: HTMLElement | null = null;
-let pointerX = 0, byPointer = false;
+let pointerX = 0, pointerY = 0, byPointer = false, asleep = false;
+/** Still on screen: open, or on its way out. */
+const showing = () => getComputedStyle(pop).display !== "none";
 
 function plan(a: HTMLElement, wait: number) {
   clearTimeout(closing);
@@ -43,7 +45,7 @@ function plan(a: HTMLElement, wait: number) {
   if (a === waiting || (a === current && !waiting)) return;
   clearTimeout(opening);
   waiting = a === current ? null : a;
-  if (waiting) opening = window.setTimeout(() => open(a), current ? SWITCH : wait);
+  if (waiting) opening = window.setTimeout(() => open(a), current ? SWITCH : showing() ? CATCH : wait);
 }
 async function open(a: HTMLElement) {
   const view = await load().catch(() => null);
@@ -54,11 +56,11 @@ async function open(a: HTMLElement) {
   current = a;
   if (view.el.parentElement !== pop) pop.append(view.el);
   // Still on screen, open or on its way out: it glides to the new line. If not, it's set in place first, then unrolls from there.
-  const up = getComputedStyle(pop).display !== "none";
+  const up = showing();
   if (!up) pop.style.transition = "none";
   pop.hidden = false;
   start(view, a, up);
-  place(a);
+  place(a, up);
   if (up) return;
   pop.hidden = true;
   void pop.offsetWidth;
@@ -84,14 +86,18 @@ const closeSoon = () => { clearTimeout(opening); waiting = null; clearTimeout(cl
  * Outside the list if there's room. Otherwise to one side of the pointer, so it can still travel up and down the lines.
  * On narrow screens it goes under or over the line and lets the pointer pass straight through.
  */
-function place(a: HTMLElement) {
+function place(a: HTMLElement, up: boolean) {
+  const small = up && pop.classList.contains("compact");
   pop.classList.remove("compact", "through");
-  const r = a.getBoundingClientRect(), gap = 10, edge = 8, aside = 36;
+  const r = a.getBoundingClientRect(), gap = 10, edge = 8, aside = 36, TALL = 400;
   const W = document.documentElement.clientWidth, H = innerHeight;
   const top = Math.max(0, document.querySelector(".site-head .head-bar")?.getBoundingClientRect().bottom ?? 0) + edge;
   let w = pop.offsetWidth, h = pop.offsetHeight;
   const under = H - edge - r.bottom - gap, over = r.top - gap - top;
-  if (h > H - edge - top) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
+  // The size comes from the window, not the line, so it never changes on the way from one line to the next.
+  const beside = r.left - gap - w >= edge || r.right + gap + w <= W - edge || (byPointer && W >= 2 * (w + aside + edge));
+  const needs = beside ? TALL : 2 * (TALL + gap) + r.height;
+  if (small || needs > H - edge - top) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
   const clampY = (y: number) => Math.max(top, Math.min(y, H - h - edge));
   let from = "right", x: number, y = clampY(r.top + r.height / 2 - h / 2);
   if (r.left - gap - w >= edge) x = r.left - gap - w;
@@ -100,7 +106,6 @@ function place(a: HTMLElement) {
   else if (byPointer && pointerX - aside - w >= edge) x = Math.max(edge, Math.min(r.left, pointerX - aside - w));
   else {
     pop.classList.add("through");
-    if (h > Math.max(under, over)) { pop.classList.add("compact"); w = pop.offsetWidth; h = pop.offsetHeight; }
     x = Math.max(edge, Math.min(r.left, W - w - edge));
     from = under >= h || under >= over ? "top" : "bottom";
     y = clampY(from === "top" ? r.bottom + gap : r.top - gap - h);
@@ -113,7 +118,11 @@ function place(a: HTMLElement) {
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType !== "mouse") return;
   const t = e.target as Element, a = t.closest<HTMLElement>(LINE);
+  // The board going away can uncover a line. That isn't the person pointing at it.
+  if (asleep && Math.abs(e.clientX - pointerX) + Math.abs(e.clientY - pointerY) < 2) return;
+  asleep = false;
   pointerX = e.clientX;
+  pointerY = e.clientY;
   if (a) { byPointer = true; plan(a, REST); return; }
   dismissed = null;
   if (pop.contains(t)) { clearTimeout(closing); clearTimeout(opening); waiting = null; }
@@ -125,10 +134,15 @@ document.addEventListener("focusin", (e) => {
   if (a?.matches(":focus-visible")) { byPointer = false; dismissed = null; plan(a, FOCUS); } else if (current) close();
 });
 document.addEventListener("focusout", () => { if (current || waiting) closeSoon(); });
-document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; dismissed = current ?? waiting; close(); });
-document.addEventListener("pointermove", (e) => { pointerX = e.clientX; }, { passive: true });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; dismissed = current ?? waiting; asleep = true; close(); });
+document.addEventListener("pointermove", (e) => { pointerX = e.clientX; pointerY = e.clientY; }, { passive: true });
 // Following a link, by click or Enter, means the person has decided.
-document.addEventListener("click", (e) => { close(); dismissed = (e.target as Element).closest<HTMLElement>(LINE); });
+document.addEventListener("click", (e) => {
+  close();
+  dismissed = (e.target as Element).closest<HTMLElement>(LINE);
+  // This page jumps to its own board, so there's no line left to roll up into.
+  if (dismissed?.dataset.load) hide(true);
+});
 addEventListener("pagehide", () => { close(); hide(true); light(null); });
 document.addEventListener("pointerdown", (e) => { if (!pop.contains(e.target as Node)) close(); });
 // Tabbing to a line further down scrolls the page, so one that is about to open still may.

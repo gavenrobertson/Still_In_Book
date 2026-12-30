@@ -266,6 +266,40 @@ test("a pop-up board eases open, glides to the next line and eases shut", async 
   await pop.waitFor({ state: "hidden" });
   const left = (await seen()).filter(Boolean).map(([c]) => c);
   assert.ok(left.filter((c) => c > 5 && c < 95).length >= 4, `out: ${left.map((c) => c | 0)}`);
+  // Coming back while it's on its way out catches it, instead of waiting for it to go.
+  await rows.nth(1).hover();
+  await pop.waitFor({ state: "visible" });
+  await page.waitForTimeout(600);
+  await page.mouse.move(5, 5);
+  await page.waitForFunction(() => document.querySelector(".peek").hidden);
+  await watch();
+  await rows.nth(1).hover();
+  await page.waitForTimeout(700);
+  assert.ok((await seen()).every(Boolean), "it never blinks out");
+  await page.keyboard.press("Escape");
+  await pop.waitFor({ state: "hidden" });
+  assert.deepEqual(page.errors, []);
+});
+
+test("a pop-up board keeps its size from line to line, and goes at once when its line loads in place", async () => {
+  for (const [width, height, path] of [[768, 700, "/openings/?view=lines"], [900, 640, "/openings/italian-game/"], [1440, 800, "/openings/?view=lines"]]) {
+    const page = await open(path, { viewport: { width, height } }), rows = page.locator("a[data-peek]:visible"), sizes = new Set();
+    await rows.nth(2).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    for (let i = 0; i < 5; i++) {
+      const r = await rows.nth(i).boundingBox();
+      if (r.y < 70 || r.y + r.height > height) continue;
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 });
+      await page.waitForTimeout(500);
+      sizes.add(Math.round((await page.locator(".peek").boundingBox()).width));
+    }
+    assert.equal(sizes.size, 1, `${width}: ${[...sizes]}`);
+  }
+  const page = await open("/openings/italian-game/", { reducedMotion: "no-preference" }), line = page.locator("[data-groups] a[data-load]:visible").first();
+  await line.scrollIntoViewIfNeeded();
+  await line.hover();
+  await page.locator(".peek").waitFor({ state: "visible" });
+  await line.click();
+  assert.ok(await page.locator(".peek").isHidden());
   assert.deepEqual(page.errors, []);
 });
 
