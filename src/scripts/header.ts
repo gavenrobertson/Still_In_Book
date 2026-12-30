@@ -92,8 +92,8 @@ if (!pops) {
 }
 addEventListener("pagehide", shut); // It isn't still open when you come Back.
 matchMedia("(min-width: 720px)").addEventListener("change", shut);
-// Tabbing past the last link would go to things the panel covers.
-nav.addEventListener("focusout", (e) => { if (e.relatedTarget && !head.contains(e.relatedTarget as Node)) shut(); });
+// Tabbing out of the bar would go to things the panel covers.
+head.addEventListener("focusout", (e) => { if (e.relatedTarget && !head.contains(e.relatedTarget as Node)) shut(); });
 // Held sideways the bar scrolls away, so the panel goes too.
 addEventListener("scroll", () => { if (sideways.matches) shut(); }, { passive: true });
 

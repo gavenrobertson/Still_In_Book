@@ -37,6 +37,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Left book: "That's out of book. Your game starts here."
 - Pop-up board on touch: "See the moves" opens it; "Open this line", "Play again" and "Close" inside.
 - When the book doesn't load: "The opening names didn't load. We'll keep trying. The board still works."
+- The pawn in the menu that switches light and dark is called "Dark mode", and is on or off.
 - Menu: "Sign up" and "Sign in" for visitors ("Join" on phones), "Me" once signed in.
 - Footer, under the pieces: "The pieces are loose. Pick one up.", then "Stand them up again" in its place.
 - Account buttons: "Save opening" or "Save line", then "Saved". "I play this", then "You play this". The page is called Me.

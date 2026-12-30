@@ -992,7 +992,7 @@ test("the community tick box never takes the keyboard back", async () => {
 test("a slow account shows the shape of the page, and a quick one never does", async () => {
   const page = await visitor("/me/", { reducedMotion: "no-preference" });
   await signIn(page, "waiting");
-  await page.route("**/api/me", async (r) => { await new Promise((x) => setTimeout(x, 900)); r.continue(); });
+  await page.route("**/api/me", async (r) => { await new Promise((x) => setTimeout(x, 900)); r.continue().catch(() => {}); }); // One may still be waiting when the page has moved on.
   await page.goto(`${s.site}/me/`);
   await page.locator(".wait h2:visible").waitFor();
   await page.locator("[data-in].handed").waitFor();

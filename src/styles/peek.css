@@ -41,7 +41,7 @@
 @media (min-width: 800px) { .table .has-peek { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) 6rem 8rem auto var(--control); } .table .peek-open { order: 1; } }
 
 .peek-sheet { width: min(100vw, 520px); max-width: none; max-height: 100dvh; margin: auto auto 0; padding: var(--space-4) var(--gutter); overflow: auto; background: var(--paper); color: var(--ink); border: 0; border-top: 2px solid var(--ink); }
-.peek-sheet::backdrop { background: var(--ink); opacity: 0.6; }
+.peek-sheet::backdrop { background: var(--black); opacity: 0.6; }
 @media (prefers-reduced-motion: no-preference) {
   .peek-sheet { translate: 0 100%; transition: translate 260ms ease-in-out, display 260ms allow-discrete, overlay 260ms allow-discrete; }
   .peek-sheet::backdrop { opacity: 0; transition: opacity 260ms ease-in-out, display 260ms allow-discrete, overlay 260ms allow-discrete; }

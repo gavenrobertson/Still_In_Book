@@ -73,8 +73,9 @@ export const castAll = () => KINDS.forEach(shapeOf);
 
 // ---- inks. Read from the page's own tokens, so there isn't a second set of colors to keep in step.
 const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
-function ink(name: string) {
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+/** Read off the board itself, which keeps its printed inks when the page goes dark. */
+function ink(name: string, on: Element) {
+  ctx.fillStyle = getComputedStyle(on).getPropertyValue(`--${name}`).trim();
   ctx.fillRect(0, 0, 1, 1);
   const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
   return new Color().set(r / 255, g / 255, b / 255);
@@ -124,7 +125,7 @@ export class Solid {
   constructor(private canvas: HTMLCanvasElement) {
     this.gl = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.slab = new ShaderMaterial({
-      uniforms: { a: { value: ink("red-square") }, b: { value: ink("paper") }, c: { value: ink("ink") } },
+      uniforms: { a: { value: ink("red-square", canvas) }, b: { value: ink("paper", canvas) }, c: { value: ink("ink", canvas) } },
       vertexShader: `${FLAT} void main() { vAt = position; vNormalW = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `${FLAT} uniform vec3 a, b, c;
       // Averages the squares under each pixel, so the far edge doesn't shimmer.
@@ -137,7 +138,7 @@ export class Solid {
     });
     const block = new BoxGeometry(COLS * SQUARE, SLAB, ROWS * SQUARE), top = new Mesh(block, this.slab), rim = new Mesh(husk(block), this.slabRim);
     top.position.y = rim.position.y = -SLAB / 2;
-    this.aim = new Mesh(new PlaneGeometry(SQUARE, SQUARE).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: ink("red") }));
+    this.aim = new Mesh(new PlaneGeometry(SQUARE, SQUARE).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: ink("red", canvas) }));
     this.aim.position.y = 0.6;
     this.aim.visible = false;
     this.table.add(top, rim, this.aim);
@@ -161,7 +162,8 @@ export class Solid {
 
   /** Puts out the pieces a look asks for. Pieces already there glide to their squares; new ones drop in. */
   dress(look: Look, page: Page, at_once = false) {
-    const inks = { paper: ink("paper"), ink: ink("ink"), soft: ink("ink-soft"), red: ink("red"), deep: ink("red-deep"), pale: ink("red-square") };
+    const from = (name: string) => ink(name, this.canvas), inks = { paper: from("paper"), ink: from("ink"), soft: from("ink-soft"), red: from("red"), deep: from("red-deep"), pale: from("red-square") };
+    [this.slab.uniforms.a.value, this.slab.uniforms.b.value, this.slab.uniforms.c.value] = [inks.pale, inks.paper, inks.ink];
     const lines = page === "ink" ? inks.paper : inks.ink;
     this.slabRim.uniforms.tint.value = lines;
     for (const kind of KINDS) {

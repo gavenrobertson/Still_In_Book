@@ -55,6 +55,7 @@ for (const [name, from, box, detail, color] of [
   ["book-logo.svg", "still-in-book-logo-color.svg", "0 0 524.9 163.2", 1, INK],
   ["book-logo-on-dark.svg", "still-in-book-logo-white.svg", "0 0 524.9 163.2", 1, WHITE],
   ["book-logo-one-line-small.svg", "still-in-book-logo-one-line-color.svg", "0 0 1042 163.2", 0, INK],
+  ["book-logo-one-line-small-on-dark.svg", "still-in-book-logo-one-line-color.svg", "0 0 1042 163.2", 0, WHITE],
 ]) save(name, svg(box, `${mark(detail)}\n<path d="${words(from)}" fill="${color}"/>`));
 
 const icon = (radius, size, detail) => svg("0 0 512 512", `<rect width="512" height="512" rx="${radius}" fill="${RED}"/>\n<g transform="translate(256 256) scale(${size}) translate(-120 -98)">\n${book(detail, false)}\n</g>`, "Still in Book icon");

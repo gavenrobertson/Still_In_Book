@@ -1,3 +1,4 @@
+import { wipe } from "../lib/wipe";
 import { DATA } from "../lib/data";
 import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedIn, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
 import { display, printPage, warm } from "../lib/display";
@@ -138,25 +139,6 @@ function counts() {
     return d;
   }));
 }
-/** The new page color spreads out from what was pressed. Browsers that can't do that just change it. */
-function wipe(from: Element, change: () => void) {
-  if (reducedMotion() || !document.startViewTransition) return change();
-  const at = from.getBoundingClientRect(), page = document.documentElement;
-  page.style.setProperty("--wipe-x", `${at.left + at.width / 2}px`);
-  page.style.setProperty("--wipe-y", `${at.top + at.height / 2}px`);
-  page.classList.add("wiping");
-  const mine = document.startViewTransition(change);
-  wiping = mine;
-  mine.ready.catch(() => {}); // Another color was picked before this one had spread.
-  mine.finished.finally(() => { if (wiping === mine) page.classList.remove("wiping"); });
-}
-let wiping: ViewTransition | null = null;
-// While it spreads, the browser hands every press to the page as a whole. So finish at once and press what's there.
-addEventListener("click", (e) => {
-  if (!wiping || e.target !== document.documentElement || !document.documentElement.classList.contains("wiping")) return;
-  wiping.skipTransition();
-  wiping.finished.finally(() => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("a, button, input, summary, label")?.click());
-});
 /** The board of pieces and the panel that changes it. A change shows at once and is saved a moment later. */
 function dress() {
   const head = $("profile"), panel = $<HTMLFormElement>("look"), note = $("look-note");
