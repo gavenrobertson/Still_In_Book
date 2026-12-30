@@ -1775,3 +1775,12 @@ for (const colorScheme of ["light", "dark"]) test(`the keyboard's ring shows up 
     await page.context().close();
   }));
 });
+
+test("every drawing says how wide it is, since Safari stretches the ones that don't", async () => {
+  await Promise.all(["/", "/openings/", "/openings/?view=lines", "/openings/catalan-opening/", "/explore/", "/learn/", "/community/", "/me/", "/tip/", "/404.html"].map(async (path) => {
+    const page = await open(path, { viewport: { width: 375, height: 800 } });
+    const loose = await page.evaluate(() => [...document.querySelectorAll("svg, img, canvas")].filter((el) => !el.parentElement.closest("svg") && !el.hasAttribute("width") && el.computedStyleMap().get("width").toString() === "auto").map((el) => `${el.parentElement.className} > ${el.tagName}`));
+    assert.deepEqual(loose, [], path);
+    await page.context().close();
+  }));
+});

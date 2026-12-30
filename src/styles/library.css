@@ -39,7 +39,8 @@
 .view::before { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--ink); }
 .view:has(:last-child[aria-pressed="true"])::before { inset: 0 0 0 50%; }
 @media (prefers-reduced-motion: no-preference) { .view::before { transition: left 460ms var(--ease-settle), right 460ms var(--ease-settle); } .view button { transition: color var(--dur-fast); } }
-.view button { position: relative; flex: 1 0 8.5rem; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; font: 700 var(--text-m)/1 var(--font-display); }
+/* A width, not a flex basis: Safari leaves the basis out when it sizes the box around them. */
+.view button { position: relative; flex: 1 0 auto; width: 8.5rem; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; font: 700 var(--text-m)/1 var(--font-display); }
 .view button:hover { color: var(--red); }
 .view [aria-pressed="true"], .view [aria-pressed="true"]:hover { color: var(--paper); }
 .view button:focus-visible { outline-offset: -5px; }
