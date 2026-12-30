@@ -1299,7 +1299,7 @@ test("the picture beside the title touches no words, and a line with a picture o
     await page.route("**/*.js", (r) => r.abort());
     for (const slug of ids.filter((_, i) => i % 4 === k)) {
       await page.goto(new URL(`/openings/${slug}/`, page.url()).href);
-      for (const [width, height] of [[320, 640], [375, 667], [600, 900], [768, 1024], [900, 700], [1200, 800], [1440, 900]]) {
+      for (const [width, height] of [[320, 640], [375, 667], [600, 900], [768, 1024], [900, 700], [1024, 768], [1200, 800], [1440, 900]]) {
         await page.setViewportSize({ width, height });
         const hit = await page.evaluate(() => {
           const el = [...document.querySelectorAll("[data-flair]")].find((e) => e.getBoundingClientRect().width), box = el.getBoundingClientRect(), g = el.querySelector(".up").getBoundingClientRect();
@@ -1319,10 +1319,34 @@ test("the picture beside the title touches no words, and a line with a picture o
   assert.equal(await top(), before);
   await pick("Main line");
   assert.equal(await shows(), own);
+  const gap = await page.evaluate(() => document.querySelector(".head .modes").getBoundingClientRect().top - document.querySelector(".head [data-flair]").getBoundingClientRect().bottom);
+  assert.ok(Math.abs(gap) <= 1, `it stands on the bar: ${gap}`);
   // It's there when the page is opened on that line, too.
   const url = await page.evaluate(() => [...document.querySelectorAll("[data-line] option")].find((o) => o.text.includes("Fried Liver Attack")).value);
   await page.goto(new URL(`/openings/italian-game/?m=${url}`, page.url()).href, { waitUntil: "networkidle" });
   assert.match(await shows(), /liver/);
+  // Fool's Mate is also its opening's main line, and a link to it still brings the jester.
+  const fool = await open("/openings/barnes-opening/", { viewport: { width: 1440, height: 900 } });
+  await fool.locator("#lines a[data-load]", { hasText: "Fool's Mate" }).first().click();
+  assert.match(await fool.locator("[data-flair]:visible").getAttribute("aria-label"), /jester/);
+  // Pointing at it makes it hop, and it doesn't rise again afterwards.
+  const moving = await open("/openings/italian-game/", { viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+  await moving.evaluate(() => { const s = document.querySelector("[data-line]"); [...s.options].find((o) => o.text.includes("Fried Liver Attack")).selected = true; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await moving.waitForFunction(() => !document.querySelector(".head .flair.new"));
+  await moving.hover(".head [data-flair]");
+  await moving.waitForTimeout(600);
+  await moving.mouse.move(5, 5);
+  assert.equal(await moving.evaluate(() => document.querySelector(".head [data-flair]").getAnimations({ subtree: true }).length), 0);
+});
+
+test("the board stays where it is when you switch to Try replies, however long the opening's name", async () => {
+  await Promise.all([[320, 640], [375, 667], [640, 900], [700, 900], [768, 1024]].map(async ([width, height]) => {
+    for (const slug of ["sicilian-defense", "blumenfeld-countergambit", "queens-gambit-declined", "italian-game"]) {
+      const page = await open(`/openings/${slug}/`, { viewport: { width, height } }), top = () => page.locator("[data-board]").evaluate((e) => e.getBoundingClientRect().top + scrollY), was = await top();
+      for (const mode of ["reply", "watch", "reply"]) { await page.click(`[data-mode="${mode}"]`); await page.waitForTimeout(100); assert.ok(Math.abs(await top() - was) <= 1, `${slug} ${width} ${mode}: ${was} to ${await top()}`); }
+      await page.context().close();
+    }
+  }));
 });
 
 test("the named lines start with the best known, load when pointed at, and Back returns to the same place", async () => {

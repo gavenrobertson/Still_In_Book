@@ -16,7 +16,7 @@ Openings are easier to tell apart and to remember when each has a face. The owne
 - `src/pages/openings/[slug].astro`, `src/styles/opening.css`, `docs/DESIGN.md`, `tests/site.e2e.mjs`
 
 ## Done when
-- [ ] Every opening has one, with a caption, and none touches a word at any width
-- [ ] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
-- [ ] `scripts/slop-scan.sh` clean, bans checked by eye
-- [ ] Reviewed by someone who didn't build it
+- [x] Every opening has one, with a caption, and none touches a word at any width
+- [x] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
+- [x] `scripts/slop-scan.sh` clean, bans checked by eye
+- [x] Reviewed by someone who didn't build it

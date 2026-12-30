@@ -46,7 +46,7 @@ const board = new Board($("board"), { flipped: home === "b", targets, onMove });
 const other = replies(root, board, { slug, mine: home, main: select.options[0].value.split("_"), from: +root.dataset.from!, plan: root.dataset.plan! });
 
 // ---- line
-function load(moves: string[], start = 0) {
+function load(moves: string[], start = 0, byLink = false) {
   if (mode === "reply") setMode("watch");
   stop();
   const game = new Chess();
@@ -67,6 +67,8 @@ function load(moves: string[], start = 0) {
   }
   // Two entries can hold the same moves, so the one that was picked stays picked.
   if (select.value !== value) select.value = value;
+  // A few openings' main line is also a named one, like Fool's Mate. A link means the named one, and its picture.
+  if (byLink && !select.selectedOptions[0]?.dataset.picture) { const named = [...select.options].find((o) => o.value === value && o.dataset.picture); if (named) named.selected = true; }
   root.dispatchEvent(new Event("line"));
   for (const s of ["w", "b"] as Side[]) root.querySelector<HTMLButtonElement>(`[data-as="${s}"]`)!.disabled = !own(s);
   if (!own(side)) side = side === "w" ? "b" : "w";
@@ -279,6 +281,9 @@ function onMove(from: string, to: string): boolean {
 // ---- switching
 function setMode(next: Mode) {
   if (next === mode) return;
+  const bar = root.querySelector<HTMLElement>(".head .modes")!, under = $("board").offsetParent ? $("board") : bar;
+  bar.style.marginTop = "";
+  const was = under.getBoundingClientRect().top;
   stop();
   if (mode === "reply") other.leave();
   mode = next;
@@ -288,7 +293,16 @@ function setMode(next: Mode) {
   if (mode === "learn") return begin("follow");
   board.flip(home === "b");
   if (mode === "reply") other.enter((at || select.selectedIndex === 0 ? line.slice(0, at) : line).map((m) => m.san)); else go(0);
+  // The name takes one line in Try replies. Whatever room that saves stays above the buttons, so the board doesn't jump up.
+  if (mode === "reply" && innerWidth < 900) {
+    $("try-variation").hidden = false; // Its room is there before the book loads.
+    const up = was - under.getBoundingClientRect().top;
+    if (up > 0) bar.style.marginTop = `${parseFloat(getComputedStyle(bar).marginTop) + up}px`;
+  }
 }
+// Turning the phone lays the words out afresh.
+let wide = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== wide) { wide = innerWidth; root.querySelector<HTMLElement>(".head .modes")!.style.marginTop = ""; } });
 /** On a phone the board sits above the buttons, so bring it back into view. */
 function toBoard() {
   const r = $("board").getBoundingClientRect();
@@ -335,7 +349,7 @@ document.addEventListener("click", (e) => {
   const moves = a.dataset.load!.split("_");
   // Back returns to this place in the list, with the line that was on the board.
   history.replaceState({ y: scrollY, at: a.dataset.load, line: line.map((m) => m.san) } satisfies Left, "");
-  load(moves);
+  load(moves, 0, true);
   history.pushState({ line: moves } satisfies Left, "", a.href);
   toBoard();
   if (mode === "watch") $("play").click();
@@ -346,7 +360,7 @@ addEventListener("popstate", (e) => {
   if (!was?.line) return;
   // The same line is already up when all that changed is the place on the page, as with "The story behind it".
   const same = was.line.join() === line.map((m) => m.san).join();
-  if (!same) load(was.line);
+  if (!same) load(was.line, 0, new URLSearchParams(location.search).has("m"));
   if (was.y === undefined) { if (!same) toBoard(); return; }
   history.replaceState({ line: was.line } satisfies Left, ""); // The place is only good for one return.
   requestAnimationFrame(() => {
@@ -386,7 +400,7 @@ find?.addEventListener("input", () => {
 // ---- start
 const params = new URLSearchParams(location.search);
 const asked = readMoves(params.get("m"));
-if (asked.length) load(asked, asked.length);
+if (asked.length) load(asked, asked.length, true);
 if (!line.length) load(select.options[0].value.split("_"));
 stop();
 const as = params.get("learn");

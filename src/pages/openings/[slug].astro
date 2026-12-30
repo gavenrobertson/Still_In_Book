@@ -47,7 +47,7 @@ const keys = f.lines.map((l) => `${l.moves.join("_")}_`), grown = keys.map((k) =
 const known = (ids: number[]) => [...ids].sort((a, b) => grown[b] - grown[a] || f.lines[a].moves.length - f.lines[b].moves.length);
 /** The biggest variations, each by the line it starts from. */
 const best = f.count > 12 ? f.groups.filter((g) => g.name !== "Main line" && g.ids.length > 1).slice(0, 6).map((g) => ({ name: g.name, line: f.lines[known(g.ids)[0]] })) : [];
-const picture = (pictures as Record<string, string[]>)[f.slug];
+const drawing = (pictures as Record<string, string[]>)[f.slug][1];
 /** The pictures this opening's own lines bring with them, and which line has which. */
 const drawn = [...new Set(f.lines.map((l) => pictureOf(l.v)).filter((p) => !!p))];
 const has = (l: { v: string }) => { const i = drawn.indexOf(pictureOf(l.v)!); return i < 0 ? undefined : i; };
@@ -63,7 +63,7 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
       <p class="crumb wide-only"><a data-astro-prefetch href={url("/openings/")}>Openings</a></p>
       <h1 class="big" data-title aria-live="polite">{f.name}</h1>
       <p class="now-in" data-try-variation hidden></p>
-      <div class="gist wide-only"><p class="blurb">{f.blurb}</p><Flair picture={picture} /></div>
+      <div class="gist wide-only"><p class="blurb">{f.blurb}</p><Flair drawing={drawing} /></div>
       <div class="modes" role="group" aria-label="What do you want to do?">
         <button type="button" data-mode="watch" aria-pressed="true">Watch it</button>
         <button type="button" data-mode="learn" aria-pressed="false">Learn it</button>
@@ -115,8 +115,8 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
     </div>
 
     <div class="next on-red">
-      <div class="gist phone"><p class="blurb">{f.blurb}</p><Flair picture={picture} /></div>
-      {!!drawn.length && <template data-pictures>{drawn.map((p) => <Flair picture={p.slice(1) as string[]} />)}</template>}
+      <div class="gist phone"><p class="blurb">{f.blurb}</p><Flair drawing={drawing} /></div>
+      {!!drawn.length && <template data-pictures>{drawn.map((p) => <Flair shows={p[1] as string} drawing={p[2] as string} />)}</template>}
 
       <div class="settings">
         <div class="pick">
