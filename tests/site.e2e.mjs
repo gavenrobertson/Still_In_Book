@@ -303,6 +303,28 @@ test("a pop-up board keeps its size from line to line, and goes at once when its
   assert.deepEqual(page.errors, []);
 });
 
+// Closed until there's an address for the money. To test it open: TIP_LINK=https://paypal.me/example npx astro build --outDir <folder>, then SITE_URL=<where it's served>.
+test("the tip jar: closed with no way in, or open and it matches the piece you pick", async () => {
+  const page = await open("/"), way = page.locator('.site-foot a[href$="/tip/"]');
+  const there = (await page.request.get(`${SITE}/tip/`)).status() === 200;
+  assert.equal(await way.count(), there ? 1 : 0);
+  if (!there) return;
+  for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 900 }]) {
+    const jar = await open("/tip/", { viewport, javaScriptEnabled: false });
+    const rank = await jar.locator(".rank").boundingBox();
+    assert.ok(rank.y + rank.height <= viewport.height, `${viewport.width}: the pieces are on the first screen`);
+    for (const [piece, says] of [["p", "Tip $1"], ["n", "Tip $3"], ["r", "Tip $5"], ["q", "Tip $9"], ["k", "Choose an amount"]]) {
+      await jar.locator(`[value=${piece}]`).check();
+      const button = jar.locator(".picked a:visible");
+      assert.equal(await button.count(), 1);
+      assert.equal(await button.innerText(), says);
+      assert.match(await button.getAttribute("href"), /^https:/);
+      const inside = await jar.locator(".in").evaluateAll((all) => { const g = document.querySelector(".jar .glass").getBoundingClientRect(); return all.filter((el) => { const r = el.getBoundingClientRect(); return r.top > g.top && r.bottom <= g.bottom + 6; }).map((el) => el.dataset.in); });
+      assert.deepEqual(inside, [piece]);
+    }
+  }
+});
+
 test("a small board plays its moves on hover and settles back", async () => {
   const page = await open("/openings/", { reducedMotion: "no-preference" });
   const card = page.locator(".cards li:visible a").first(), moved = () => card.locator('.diagram [style*="translate"]').count();

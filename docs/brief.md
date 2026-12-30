@@ -16,6 +16,7 @@ The board is in the first screen on a phone. No account needed, no setup.
 4. See what an opening can turn into, and what the opponent can do about it.
 5. With a free account: say what you play, save openings and lines, and keep practice on every device.
 6. Find other players by name or opening, and compare what you say you play with your recent Chess.com games.
+7. Leave a tip, for anyone who enjoys the site. It never gets in the way of 1 to 6.
 
 ## Tone
 Three words: plain, encouraging, exact.

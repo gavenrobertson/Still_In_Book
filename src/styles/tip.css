@@ -1,0 +1,49 @@
+/* The tip jar. Picking a piece needs no script: the page watches which one is checked. */
+.tips h1 { font-size: var(--text-2xl); }
+.tips .lead { margin-top: var(--space-3); color: var(--red-soft); }
+.tips .right { display: grid; place-items: center; padding-top: var(--space-4); }
+@media (max-width: 899px) { .tips { min-height: calc(100svh - var(--header)); grid-template-rows: auto auto 1fr; } }
+.jar { display: block; width: min(100%, 200px); height: auto; overflow: hidden; }
+.jar .glass { fill: var(--paper-deep); }
+.jar .line { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.jar .lip { fill: var(--paper); stroke: var(--ink); stroke-width: 4; }
+.jar .tag { fill: var(--red); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.jar text { fill: var(--paper); font: 800 27px/1 var(--font-display); }
+.jar .squares { fill: var(--red); }
+.jar .in { translate: 0 -320px; }
+.tips:has([value="p"]:checked) [data-in="p"], .tips:has([value="n"]:checked) [data-in="n"], .tips:has([value="r"]:checked) [data-in="r"], .tips:has([value="q"]:checked) [data-in="q"], .tips:has([value="k"]:checked) [data-in="k"] { translate: 0 0; }
+
+/* One rank of a board, a piece on each square. */
+.tips .next { display: grid; gap: var(--space-4); align-content: start; }
+.tips fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tips legend { padding: 0 0 var(--space-3); font: 800 var(--text-l)/1.2 var(--font-display); }
+.rank { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 480px; border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: clip; }
+.rank label { position: relative; display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-2) 0 var(--space-3); background: var(--paper); color: var(--ink); font: 600 var(--text-xs)/1 var(--font-display); white-space: nowrap; cursor: pointer; --p-fill: var(--paper); --p-line: var(--ink); --p-mark: var(--ink); }
+.rank label:nth-child(even) { background: var(--red-square); }
+.rank input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rank svg { width: min(100%, 64px); aspect-ratio: 1; }
+.rank strong { font-size: var(--text-m); font-weight: 800; }
+.rank label:last-child strong { font-size: var(--text-s); }
+.rank label:hover span { text-decoration: underline; }
+.rank label:has(:checked) { background: var(--ink); color: var(--paper); --p-line: var(--paper); }
+.rank label:has(:checked) svg { --p-line: var(--ink); }
+.rank label:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: -5px; }
+
+/* Every answer keeps its room, so nothing below moves when the piece changes. */
+.picked { display: grid; }
+.picked > div { grid-area: 1 / 1; display: grid; gap: var(--space-3); align-content: start; justify-items: start; visibility: hidden; }
+.tips:has([value="p"]:checked) [data-for="p"], .tips:has([value="n"]:checked) [data-for="n"], .tips:has([value="r"]:checked) [data-for="r"], .tips:has([value="q"]:checked) [data-for="q"], .tips:has([value="k"]:checked) [data-for="k"] { visibility: visible; }
+.picked .btn { min-width: 200px; }
+.tips .soft { max-width: 52ch; font-size: var(--text-s); }
+
+@media (min-width: 900px) { .jar { width: min(100%, 560px, calc(100vh - var(--header) - 2 * var(--space-5))); } }
+@media (min-width: 700px) and (max-width: 899px) { .jar { width: 320px; } }
+/* On a small phone the pieces to pick from are on the first screen, with the jar above them. */
+@media (max-width: 699px) { .tips .lead { font-size: var(--text-m); } .tips .right { padding-block: var(--space-3); } .tips .next { padding-top: var(--space-4); } .jar { width: 176px; } }
+
+/* The piece you pick drops in; the last one is lifted out first. */
+@media (prefers-reduced-motion: no-preference) {
+  .jar .in { transition: translate 260ms ease-in; }
+  .tips:has([value="p"]:checked) [data-in="p"], .tips:has([value="n"]:checked) [data-in="n"], .tips:has([value="r"]:checked) [data-in="r"], .tips:has([value="q"]:checked) [data-in="q"], .tips:has([value="k"]:checked) [data-in="k"] { transition: translate 420ms var(--ease-fall) 200ms; }
+  .rank label { transition: background-color var(--dur-fast) ease-in-out, color var(--dur-fast) ease-in-out; }
+}

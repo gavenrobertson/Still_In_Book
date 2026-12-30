@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
 import { percents } from "../src/lib/results.ts";
+import { TIPS, pay } from "../src/lib/tip.ts";
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url)));
 const families = json("src/data/generated/families.json");
@@ -68,4 +69,14 @@ test("win rates come from real games, and every opening's add up", () => {
   }
   // Nothing in chess wins this much or this little over thousands of games, so more than this means the count is wrong.
   for (const f of families.filter((x) => all(x.results) > 5000)) { const w = f.results[0] / all(f.results); assert.ok(w > 0.3 && w < 0.7, `${f.name}: ${w}`); }
+});
+
+test("a tip goes to the owner's page, with the amount only where the service takes one", () => {
+  assert.deepEqual(TIPS.map((t) => t.dollars), [1, 3, 5, 9, undefined]);
+  assert.deepEqual(pay(5, "https://www.paypal.com/paypalme/someone/"), { where: "PayPal", href: "https://www.paypal.com/paypalme/someone/5USD", exact: true });
+  assert.equal(pay(3, "https://paypal.me/someone").href, "https://paypal.me/someone/3USD");
+  assert.equal(pay(undefined, "https://paypal.me/someone").href, "https://paypal.me/someone");
+  for (const [to, where] of [["https://ko-fi.com/someone", "Ko-fi"], ["https://buymeacoffee.com/someone", "Buy Me a Coffee"], ["https://buy.stripe.com/abc123", "Stripe"], ["https://notstripe.com/a", "notstripe.com"]])
+    assert.deepEqual(pay(5, to), { where, href: to, exact: false });
+  assert.throws(() => pay(5, "http://paypal.me/someone"));
 });

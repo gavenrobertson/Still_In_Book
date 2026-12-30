@@ -54,6 +54,7 @@ Difficulty, style and how common an opening is are editorial judgements in `src/
 - Me page: "Make it yours" opens the choices, "Saved." once the account confirms, "Start over" puts it all back. With one piece left: "The board needs at least one."
 - Buttons at work say what they're doing, then that it's done, in one or two words: "Saving", "Saved". "Creating it", "You're in". "Sending", "Sent". The full list is in `src/lib/press.ts`.
 - Captions under an opening's picture: one or two short sentences saying what it is and how it belongs to the story. "Big Ben, for the London tournament of 1922." Only what's on record.
+- Tip jar: "Everything here is free, with no ads." "A knight is worth 3 points, so that's $3." "Nobody can put a number on a king, so you choose." Footer: "Enjoying it? Leave a tip". Say who takes the payment, and that a tip unlocks nothing. Never say how many people have tipped, or suggest anyone owes one.
 - 404: "This page is out of book."
 - Empty filter result: "Nothing in the book fits all of that." with a button to clear filters.
 - Username: "Take out the “!”. Letters, numbers, - and _ are fine. Try kingpawn." "king-pawn is free. Press Save name to take it."

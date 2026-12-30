@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import { url } from "../lib/text";
+import { open as jar, pay } from "../lib/tip";
 import "../styles/pages.css";
 ---
 <Base title="Privacy | Still in Book" description="What Still in Book keeps if you make an account, what it never asks for, and how to delete it.">
@@ -23,6 +24,7 @@ import "../styles/pages.css";
     <p>Only you, unless you tick “Show me in the community” on your Me page. Then anyone can see your username, the month you joined, the openings you play and save, how you've set up your page, and your Chess.com name and ratings if you've linked them. Your email address and your practice are never shown. Untick it and your page is gone straight away. We ask search engines not to list players' pages.</p>
     <p>Being listed is for players aged 13 and over.</p>
     <p>The site and its database run on Cloudflare, which handles every request, including your IP address, to deliver the pages and slow down abuse. It also sends the new-password emails.</p>
+    {jar && <><h2>If you leave a tip</h2><p>You pay on {pay().where}'s own page, under its privacy rules. We never see your card or bank details, only what {pay().where} tells us about the payment, which can include your name, email address and any note you add. We don't connect it to your account here.</p></>}
     <h2>Taking it with you, or deleting it</h2>
     <p>Your <a href={url("/me/")}>Me page</a> has a button to download everything as a file and one to delete your account. Deleting removes it from our database straight away, along with any reports about you. The one thing that can stay is a username that was hidden after reports: we keep the name itself, with nothing about whose it was, so nobody else can take it. Cloudflare's own backups of the database last up to 30 days. If we've emailed you a new-password link, a scrambled note of your address and of the network that asked stays for a day or so, so the site can't be used to flood anyone's inbox.</p>
   </section>

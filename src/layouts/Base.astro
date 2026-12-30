@@ -10,6 +10,7 @@ import Fallen from "../components/Fallen.astro";
 import Sprite from "../components/Sprite.astro";
 import stats from "../data/generated/stats.json";
 import { url } from "../lib/text";
+import { open as jar } from "../lib/tip";
 
 interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "community" | "me"; /** Keeps the page out of search engines. */ hidden?: boolean; /** Small data files this page always asks for, so they load with the page and not after the scripts. */ early?: string[] }
 const { title, description, current, hidden, early = [] } = Astro.props;
@@ -80,6 +81,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
           <li><a href={url("/privacy/")}>Privacy</a></li>
         </ul>
         <div class="credit">
+          {jar && <p class="tip">Enjoying it? <a href={url("/tip/")}>Leave a tip</a></p>}
           <p>Names and moves come from the <a href="https://github.com/lichess-org/chess-openings">lichess chess-openings</a> collection, released under CC0. Difficulty, style and how often you'll meet an opening are our own judgement.</p>
         </div>
       </div>
