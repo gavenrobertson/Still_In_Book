@@ -1,6 +1,6 @@
 import { DATA } from "../lib/data";
 import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedIn, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
-import { display, printPage } from "../lib/display";
+import { display, printPage, warm } from "../lib/display";
 import { fresh, inkOf, KINDS, room, type Kind, type Look } from "../lib/look";
 import { recentGames, type Recent } from "../lib/games";
 import { offer } from "../lib/offer";
@@ -439,6 +439,7 @@ async function start() {
   const sign = params.get("sign");
   if (said || sign) history.replaceState(null, "", location.pathname);
   const tell = () => { if (said) problem(PROBLEMS[said] ?? PROBLEMS.failed); };
+  if (signedIn()) warm().catch(() => {}); // The board tries again and draws flat pieces if it has to.
   const early = signedIn() ? file<Opening[]>(DATA.openings).catch(() => null) : null;
   try { account = await me(); }
   catch (e) { $("wait").remove(); $("out").hidden = false; $("profile").classList.add("bare"); return problem((e as Error).message); }

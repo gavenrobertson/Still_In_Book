@@ -6,17 +6,14 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { COLS, inkOf, KINDS, ROWS, type Kind, type Look, type Page } from "./look";
+import outlines from "../data/outlines.json";
 
 /** One square of the board, in the units the flat pieces are drawn in. */
-const SQUARE = 100, LOW = 127.5, MIDDLE = 70, SLAB = 25;
+const SQUARE = 100, SLAB = 25;
 
 // ---- shapes
-/** The outline of a flat piece, with its foot at zero and its middle on the axis. */
-function outline(kind: Kind): Vector2[] {
-  const path = document.querySelector<SVGPathElement>(`#${kind} .pb`)!, long = path.getTotalLength();
-  const group = (path.parentElement as unknown as SVGGraphicsElement).transform?.baseVal.consolidate()?.matrix;
-  return Array.from({ length: 260 }, (_, i) => { const p = path.getPointAtLength((long * i) / 260), q = group ? p.matrixTransform(group) : p; return new Vector2(q.x - MIDDLE, LOW - q.y); });
-}
+/** The outline of a flat piece, with its foot at zero and its middle on the axis. Traced ahead of time by scripts/build-outlines.mjs. */
+const outline = (kind: Kind) => Array.from({ length: 260 }, (_, i) => new Vector2(outlines[kind][2 * i], outlines[kind][2 * i + 1]));
 /** Keeps the run of points that passes, in order, wherever the outline happens to start. */
 function run(points: Vector2[], ok: (p: Vector2) => boolean) {
   const from = points.findIndex((p, i) => ok(p) && !ok(points.at(i - 1)!)), turned = [...points.slice(from), ...points.slice(0, from)];
@@ -64,6 +61,15 @@ function husk(g: BufferGeometry) {
   one.computeVertexNormals();
   return one;
 }
+
+/** Each piece's shape and the husk round it, made once. */
+const cast = new Map<Kind, [BufferGeometry, BufferGeometry]>();
+function shapeOf(kind: Kind) {
+  if (!cast.has(kind)) { const shape = solid(kind); shape.computeBoundingBox(); cast.set(kind, [shape, husk(shape)]); }
+  return cast.get(kind)!;
+}
+/** Makes the shapes before anyone asks for them, while the page is still waiting to hear whose board it is. */
+export const castAll = () => KINDS.forEach(shapeOf);
 
 // ---- inks. Read from the page's own tokens, so there isn't a second set of colors to keep in step.
 const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
@@ -145,11 +151,10 @@ export class Solid {
   }
 
   private make(kind: Kind): Piece {
-    const shape = solid(kind), skin = flat(kind), rim = lineAround(), body = new Group();
-    shape.computeBoundingBox();
+    const [shape, around] = shapeOf(kind), skin = flat(kind), rim = lineAround(), body = new Group();
     const shade = new Mesh(new CircleGeometry(37, 40).rotateX(-Math.PI / 2), this.shadeInk);
     shade.position.y = 1.2;
-    body.add(new Mesh(shape, skin), new Mesh(husk(shape), rim));
+    body.add(new Mesh(shape, skin), new Mesh(around, rim));
     return { kind, body, skin, rim, shade, tall: shape.boundingBox!.max.y, x: 0, z: 0, toX: 0, toZ: 0, turn: kind === "n" ? 0 : 0.3, spin: 0, lift: LIFT, toLift: LIFT, grow: 1 };
   }
   private static spot = (at: number) => [((at % COLS) - (COLS - 1) / 2) * SQUARE, (Math.floor(at / COLS) - (ROWS - 1) / 2) * SQUARE] as const;

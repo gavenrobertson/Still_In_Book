@@ -15,12 +15,12 @@ import { open as jar } from "../lib/tip";
 
 interface Props { title: string; description: string; current?: "openings" | "explore" | "learn" | "community" | "me"; /** Keeps the page out of search engines. */ hidden?: boolean; /** Small data files this page always asks for, so they load with the page and not after the scripts. */ early?: string[] }
 const { title, description, current, hidden, early = [] } = Astro.props;
-interface Link { id: string; label: string; short?: string; href: string; who?: string }
+interface Link { id: string; label: string; href: string; who?: string }
 const nav: Link[] = [
   { id: "openings", label: "Openings", href: "/openings/" },
   { id: "explore", label: "Explore", href: "/explore/" },
   { id: "learn", label: "Learn", href: "/learn/" },
-  { id: "community", label: "Community", short: "Players", href: "/community/" },
+  { id: "community", label: "Community", href: "/community/" },
 ];
 // Which of these shows depends on whether you're signed in (see .member and .guest in base.css).
 const you: Link[] = [
@@ -64,13 +64,15 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
             <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
             <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
           </a>
-          <nav aria-label="Main">
+          {/* Phones: the links are behind this button. It's the browser's own pop-up, so Escape and a tap outside close it, with or without scripts. */}
+          <button class="head-menu" type="button" popovertarget="site-menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5H21" /><path d="M3 12H21" /><path d="M3 19H21" /></svg></button>
+          <nav aria-label="Main" id="site-menu" popover>
             <ul>
-              {[...nav, ...you].map((n) => <li class={n.who}><a href={url(n.href)} data-astro-prefetch aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
-              <li class="guest"><a class="btn primary head-join" data-astro-prefetch href={url("/me/?sign=up")}><span class="long">Sign up</span><span class="short">Join</span></a></li>
+              {[...nav, ...you].map((n) => <li class={n.who}><a href={url(n.href)} data-astro-prefetch aria-current={current === n.id ? "page" : undefined}>{n.label}</a></li>)}
+              <li class="guest"><a class="btn primary head-join" data-astro-prefetch href={url("/me/?sign=up")}>Sign up</a></li>
             </ul>
             {/* The same words in white on ink. Only the square the marker stands on shows (scripts/header.ts). */}
-            <div class="marker" aria-hidden="true">{[...nav, ...you].map((n) => <span class={n.who} data-long={n.label} data-short={n.short ?? n.label}></span>)}</div>
+            <div class="marker" aria-hidden="true">{[...nav, ...you].map((n) => <span class={n.who} data-label={n.label}></span>)}</div>
           </nav>
         </div>
         <div class="head-edge" aria-hidden="true"></div>

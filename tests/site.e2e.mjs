@@ -432,7 +432,7 @@ test("the island draws in when you scroll, stays, and opens again at the top, wi
     assert.equal(small.height, wide ? 60 : 54);
     if (wide) assert.ok(small.width < full.width - 30 && Math.abs(small.x + small.width / 2 - viewport.width / 2) < 1, "smaller, and in the middle");
     assert.equal(await page.locator(".head-row").evaluate((el) => el.scrollWidth - el.clientWidth), 0, "everything fits");
-    for (const a of await page.locator(".site-head nav a:visible").all()) assert.ok((await a.boundingBox()).height >= 44);
+    for (const a of await page.locator(".site-head :is(nav a, .head-menu):visible").all()) assert.ok((await a.boundingBox()).height >= 44);
     assert.equal(await start(), first, "the page below stays where it was");
     await page.evaluate(() => scrollTo(0, 0));
     await page.waitForFunction(() => !document.querySelector(".site-head").classList.contains("drawn-in"));
@@ -512,7 +512,7 @@ test("the marker glides to the link you point or tab to, then goes back to the c
   const none = await open("/privacy/");
   assert.equal(await none.locator(".marker").evaluate((el) => getComputedStyle(el).visibility), "hidden");
   // The white copy of the words sits exactly over the real ones.
-  for (const width of [375, 1280]) {
+  for (const width of [720, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     const off = await page.evaluate(() => { const shown = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()), a = shown(".site-head nav a:not(.btn)"), b = shown(".marker span"); return a.length === b.length ? Math.max(...a.map((r, i) => Math.abs(r.left - b[i].left) + Math.abs(r.width - b[i].width))) : 99; });
     assert.ok(off < 1, `${width}: ${off}`);
@@ -522,12 +522,14 @@ test("the marker glides to the link you point or tab to, then goes back to the c
 test("signed out, the menu offers Sign up and Sign in; signed in, it shows Me", async () => {
   const shown = (page) => page.locator(".site-head nav a").evaluateAll((all) => all.filter((a) => a.offsetWidth).map((a) => a.innerText.trim()));
   for (const width of [1280, 768, 375, 320]) {
-    const page = await open("/", { viewport: { width, height: 700 } });
-    assert.deepEqual(await shown(page), width >= 720 ? ["Openings", "Explore", "Learn", "Community", "Sign in", "Sign up"] : ["Openings", "Explore", "Learn", "Players", "Join"]);
+    const page = await open("/", { viewport: { width, height: 700 } }), menu = async () => { if (width < 720) { assert.deepEqual(await shown(page), [], "tucked away"); await page.click(".head-menu"); } };
+    await menu();
+    assert.deepEqual(await shown(page), ["Openings", "Explore", "Learn", "Community", "Sign in", "Sign up"]);
     assert.equal(await page.locator(".head-row").evaluate((el) => el.scrollWidth - el.clientWidth), 0, `${width}`);
     await page.context().addCookies([{ name: "sib-account", value: "someone", url: page.url() }]);
     await page.reload();
-    assert.deepEqual(await shown(page), ["Openings", "Explore", "Learn", width >= 720 ? "Community" : "Players", "Me"]);
+    await menu();
+    assert.deepEqual(await shown(page), ["Openings", "Explore", "Learn", "Community", "Me"]);
     await page.context().close();
   }
 });
@@ -1160,15 +1162,132 @@ test("switching between openings and named lines glides, and leaves nothing behi
   assert.ok(await page.locator(".cards li:not([hidden])").first().isVisible());
 });
 
+test("phones: one button opens the menu, and Escape, a tap outside, Back or a wider screen closes it", async () => {
+  for (const [width, height, reducedMotion] of [[320, 568, "reduce"], [390, 844, "no-preference"], [667, 375, "no-preference"]]) {
+    const page = await open("/learn/", { viewport: { width, height }, reducedMotion }), button = page.getByRole("button", { name: "Menu", exact: true }), nav = page.locator("#site-menu");
+    const is = (up) => page.waitForFunction((up) => { const n = document.querySelector("#site-menu"); return n.matches(":popover-open") === up && !!n.offsetHeight === up && !n.getAnimations().length; }, up);
+    await is(false);
+    await button.click();
+    await is(true);
+    const all = await nav.locator("a:visible").evaluateAll((links) => links.map((a) => { const b = a.getBoundingClientRect(); return [b.left, b.right, b.height, b.bottom]; }));
+    assert.equal(all.length, 6);
+    for (const [left, right, tall, bottom] of all) assert.ok(left >= 8 && right <= width - 8 && tall >= 44 && bottom <= height, `${width}: ${all}`);
+    assert.ok((await nav.boundingBox()).y >= (await page.locator(".head-bar").boundingBox()).y + 50, "under the bar");
+    await page.keyboard.press("Escape");
+    await is(false);
+    assert.ok(await button.evaluate((el) => el === document.activeElement), "the keyboard is back on the button");
+    await button.click();
+    await is(true);
+    const x = await button.locator("path").evaluateAll((lines) => [lines[0], lines[2]].map((l) => { const b = l.getBoundingClientRect(), s = l.ownerSVGElement.getBoundingClientRect(); return [b.x + b.width / 2 - s.x - s.width / 2, b.y + b.height / 2 - s.y - s.height / 2]; }));
+    assert.ok(x.flat().every((off) => Math.abs(off) < 0.5), `an even X: ${x}`);
+    await page.evaluate(() => { window.pressed = 0; for (const el of document.querySelectorAll("main, .site-foot")) el.addEventListener("click", (e) => { e.preventDefault(); window.pressed++; }); });
+    await page.mouse.click(width / 2, height - 4);
+    await is(false);
+    assert.equal(await page.evaluate(() => window.pressed), 0, "the tap only closes it");
+    await button.click();
+    await is(true);
+    await nav.getByRole("link", { name: "Sign up" }).focus();
+    await page.keyboard.press("Tab");
+    await is(false);
+    if (width === 667) {
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(200);
+      await button.click();
+      await is(true);
+      await page.evaluate(() => scrollTo(0, 60));
+      await is(false);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await button.click();
+    await nav.getByRole("link", { name: "Community" }).click();
+    await page.waitForURL("**/community/");
+    await page.goBack();
+    await is(false);
+    await button.click();
+    await is(true);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.waitForFunction(() => !document.querySelector("#site-menu").matches(":popover-open"));
+    assert.ok(await button.isHidden());
+    assert.ok((await nav.boundingBox()).y < 30, "the links are back in the bar");
+    assert.deepEqual(page.errors.filter((e) => !/ViewTransition opt-in disabled/.test(e)), []); // Chrome says so when it skips the swap between two pages.
+    await page.context().close();
+  }
+  // A browser from before popovers.
+  const old = await open("/privacy/", { viewport: { width: 375, height: 667 } }), up = () => old.locator("#site-menu").isVisible();
+  await old.addInitScript(() => { delete HTMLElement.prototype.popover; delete HTMLElement.prototype.showPopover; new MutationObserver(() => document.querySelectorAll("[popover], [popovertarget]").forEach((el) => { el.removeAttribute("popover"); el.removeAttribute("popovertarget"); })).observe(document, { childList: true, subtree: true }); });
+  await old.reload();
+  assert.equal(await up(), false);
+  await old.click(".head-menu");
+  assert.equal(await up(), true);
+  assert.equal(await old.getAttribute(".head-menu", "aria-expanded"), "true");
+  await old.keyboard.press("Escape");
+  assert.equal(await up(), false);
+  await old.click(".head-menu");
+  await old.mouse.click(180, 640);
+  assert.equal(await up(), false);
+  const plain = await open("/", { viewport: { width: 375, height: 667 }, javaScriptEnabled: false });
+  await plain.getByRole("button", { name: "Menu", exact: true }).click();
+  await plain.locator("#site-menu").getByRole("link", { name: "Explore" }).click();
+  await plain.waitForURL("**/explore/");
+});
+
+test("The story behind it glides there, or goes straight there with reduced motion", async () => {
+  for (const [reducedMotion, viewport] of [["no-preference", { width: 1280, height: 800 }], ["no-preference", { width: 375, height: 667 }], ["reduce", { width: 1280, height: 800 }]]) {
+    const page = await open("/openings/italian-game/", { reducedMotion, viewport }), link = page.getByRole("link", { name: "The story behind it" });
+    await link.scrollIntoViewIfNeeded();
+    await page.evaluate(() => { window.stops = new Set(); (function look() { window.stops.add(Math.round(scrollY)); requestAnimationFrame(look); })(); });
+    await link.click();
+    await page.waitForFunction(() => { const top = document.querySelector("#story").getBoundingClientRect().top; return location.hash === "#story" && top > 0 && top < 120; });
+    await page.waitForFunction(() => document.documentElement.style.scrollBehavior === "");
+    const stops = await page.evaluate(() => window.stops.size);
+    assert.ok(reducedMotion === "reduce" ? stops <= 3 : stops > 6, `${reducedMotion}: ${stops} places on the way`);
+    if (reducedMotion !== "reduce") {
+      await page.goBack();
+      await page.waitForTimeout(300);
+      const from = await page.evaluate(() => scrollY);
+      await link.click();
+      await page.waitForTimeout(150);
+      await page.evaluate(() => history.back());
+      await page.waitForTimeout(900);
+      assert.ok(Math.abs((await page.evaluate(() => scrollY)) - from) < 2, "Back on the way down returns to where it began");
+    }
+    await page.context().close();
+  }
+});
+
+test("the solid pieces' outlines still match the flat pieces they were traced from", async () => {
+  const outlines = JSON.parse(readFileSync(new URL("../src/data/outlines.json", import.meta.url), "utf8")), page = await open("/privacy/");
+  const off = await page.evaluate((outlines) => Object.entries(outlines).map(([kind, at]) => {
+    const path = document.querySelector(`#${kind} .pb`), long = path.getTotalLength(), group = path.parentElement.transform?.baseVal.consolidate()?.matrix;
+    return Math.max(...[0, 40, 90, 130, 170, 220, 259].map((i) => { const p = path.getPointAtLength((long * i) / 260), q = group ? p.matrixTransform(group) : p; return Math.hypot(q.x - 70 - at[2 * i], 127.5 - q.y - at[2 * i + 1]); }));
+  }), outlines);
+  assert.equal(off.length, 6);
+  assert.ok(Math.max(...off) < 0.05, `run scripts/build-outlines.mjs: ${off}`);
+});
+
+test("someone signed in gets the solid pieces' script ahead of time, once a visit; nobody else does", async () => {
+  const page = await open("/"), got = [];
+  page.on("request", (r) => { if (/\/solid\./.test(r.url())) got.push(r.url()); });
+  await page.waitForTimeout(500);
+  assert.equal(got.length, 0);
+  await page.context().addCookies([{ name: "sib-account", value: "someone", url: page.url() }]);
+  await page.goto(`${SITE}/learn/`);
+  for (let i = 0; i < 40 && !got.length; i++) await page.waitForTimeout(50);
+  assert.equal(got.length, 1);
+  await page.goto(`${SITE}/privacy/`, { waitUntil: "networkidle" });
+  assert.equal(got.length, 1);
+});
+
 test("the menu's links keep their distance and stay inside the bar", async () => {
-  await Promise.all([320, 360, 390, 768, 860, 900, 960, 1440].map(async (width) => {
+  await Promise.all([720, 768, 860, 900, 960, 1440].map(async (width) => {
     const page = await open("/", { viewport: { width, height: 800 } });
     const { gaps, spare } = await page.evaluate(() => {
       const links = [...document.querySelectorAll(".site-head nav ul a, .site-head nav ul button")].map((a) => a.getBoundingClientRect()).filter((r) => r.width), bar = document.querySelector(".head-bar").getBoundingClientRect();
       return { gaps: links.slice(1).map((r, i) => r.left - links[i].right), spare: bar.right - links.at(-1).right };
     });
     assert.ok(spare >= -1, `${width}: ${spare} past the bar`);
-    assert.ok(Math.min(...gaps) >= (width < 360 ? -0.5 : 3.5), `${width}: ${gaps}`);
+    assert.ok(Math.min(...gaps) >= 3.5, `${width}: ${gaps}`);
   }));
 });
 
@@ -1316,7 +1435,7 @@ test("Try replies on a phone: a move picked from the list brings the board and i
 });
 
 test("the marked link and the red button stand clear of the bar's edges", async () => {
-  await Promise.all([375, 768, 1280].map(async (width) => {
+  await Promise.all([720, 768, 1280].map(async (width) => {
     const page = await open("/explore/", { reducedMotion: "no-preference", viewport: { width, height: 800 } });
     for (const y of [0, 400]) {
       await page.evaluate((to) => scrollTo(0, to), y);

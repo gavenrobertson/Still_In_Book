@@ -79,7 +79,33 @@ nav.classList.add("marked");
 // Its width changes with the screen, the fonts and signing in.
 new ResizeObserver(() => { mark(under ?? home, false); if (root.classList.contains("follows")) measure(); }).observe(nav);
 
+// ---- the phone menu. The browser opens it and closes it for Escape and a tap outside. Older ones without popovers need a hand.
+const button = head.querySelector<HTMLElement>(".head-menu")!, pops: boolean = typeof nav.showPopover === "function";
+const set = (open: boolean) => { nav.classList.toggle("open", open); button.setAttribute("aria-expanded", String(open)); };
+const shut = () => { if (!pops) set(false); else if (nav.matches(":popover-open")) nav.hidePopover(); };
+if (!pops) {
+  set(false);
+  document.addEventListener("click", (e) => { const t = e.target as Node; if (button.contains(t)) set(!nav.classList.contains("open")); else if (!nav.contains(t)) shut(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && nav.classList.contains("open")) { shut(); button.focus(); } });
+}
+addEventListener("pagehide", shut); // It isn't still open when you come Back.
+matchMedia("(min-width: 720px)").addEventListener("change", shut);
+// Tabbing past the last link would go to things the panel covers.
+nav.addEventListener("focusout", (e) => { if (e.relatedTarget && !head.contains(e.relatedTarget as Node)) shut(); });
+// Held sideways the bar scrolls away, so the panel goes too.
+addEventListener("scroll", () => { if (sideways.matches) shut(); }, { passive: true });
+
 // ---- "Sign up" or "Me": the cookie says which, and it can change in another tab
 const who = () => { try { root.classList.toggle("signed-in", /(?:^|; )sib-account=[\w-]/.test(document.cookie)); } catch { /* blocked */ } };
 addEventListener("pageshow", (e) => { if (e.persisted) who(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) who(); });
+
+// ---- the solid pieces on the Me page need a big script. Someone signed in gets it ahead of time: once a visit, when a page has gone quiet,
+// or when they point at Me. Browsers told to save data wait for the click.
+const AHEAD = "still-in-book:solids";
+const ahead = () => { try { if (sessionStorage.getItem(AHEAD)) return; sessionStorage.setItem(AHEAD, "1"); } catch { return; } import("../lib/solid").catch(() => {}); };
+if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) {
+  const quiet = () => { if (root.classList.contains("signed-in")) (window.requestIdleCallback ?? setTimeout)(ahead); };
+  if (document.readyState === "complete") quiet(); else addEventListener("load", quiet, { once: true });
+  for (const type of ["pointerenter", "focus", "touchstart"]) nav.querySelector(".member a")!.addEventListener(type, ahead, { passive: true });
+}

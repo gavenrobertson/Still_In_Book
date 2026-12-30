@@ -1,5 +1,6 @@
 // One opening on the board: watch it play, or learn it (follow, then from memory).
 import { unseen } from "../lib/seen";
+import { reducedMotion } from "../lib/motion";
 import { cameFrom, grow } from "../lib/list";
 import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
@@ -353,6 +354,16 @@ document.addEventListener("click", (e) => {
   history.pushState({ line: moves } satisfies Left, "", a.href);
   toBoard();
   if (mode === "watch") $("play").click();
+});
+// "The story behind it" glides there. The link still does the moving, so the address, Back and the keyboard's place work as they always do.
+document.querySelector('a[href="#story"]')?.addEventListener("click", () => {
+  if (reducedMotion()) return;
+  const page = document.documentElement, from = scrollY, over = new AbortController(), done = () => { page.style.scrollBehavior = ""; over.abort(); };
+  // Back on the way down stops the glide and returns to where it began. The link itself counts as a popstate too, with the story's address.
+  addEventListener("popstate", () => { if (location.hash === "#story") return; done(); const back = () => scrollTo({ top: from, behavior: "instant" }); back(); requestAnimationFrame(() => { back(); requestAnimationFrame(back); }); }, { signal: over.signal });
+  page.style.scrollBehavior = "smooth";
+  addEventListener("scrollend", done, { signal: over.signal });
+  setTimeout(done, 1500); // Already there, or a browser that doesn't say when it's finished.
 });
 interface Left { y?: number; at?: string; line: string[] }
 addEventListener("popstate", (e) => {
