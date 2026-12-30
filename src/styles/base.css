@@ -126,8 +126,16 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
 .site-foot ul { display: grid; grid-template-columns: auto auto; justify-content: space-between; column-gap: var(--space-4); font-family: var(--font-display); font-weight: 600; }
 .site-foot li a { display: inline-flex; align-items: center; min-height: var(--control); }
 .site-foot .credit { font-size: var(--text-s); color: var(--line); }
-.site-foot .leave-tip { margin-bottom: var(--space-3); color: var(--paper); font: 600 var(--text-m)/1.3 var(--font-display); }
+.site-foot .leave-tip { position: relative; display: flex; width: fit-content; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); color: var(--paper); font: 600 var(--text-m)/1.3 var(--font-display); }
+.tip-jar { --p-fill: currentColor; --p-line: currentColor; flex: none; width: 33px; height: 44px; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+.tip-jar .glass { fill: none; }
+.tip-jar .lip { fill: var(--red); }
+@media (prefers-reduced-motion: no-preference) {
+  .tip-jar .in { transition: translate var(--dur-move) var(--ease-out); }
+  @media (hover: hover) { .leave-tip:has(a:hover) .in { translate: 0 -4px; } }
+}
 .site-foot .leave-tip a { display: inline-flex; align-items: center; min-height: var(--control); }
+.site-foot .leave-tip a::after { content: ""; position: absolute; inset: 0; } /* The jar is part of the link. */
 @media (min-width: 800px) { .site-foot .wrap { grid-template-columns: 4fr 3fr 5fr; } .site-foot ul { display: block; } .site-foot li a { min-height: 34px; } }
 
 /* ---- the footer's strip of board, and the pieces that fall onto it ---- */
