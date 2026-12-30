@@ -55,7 +55,7 @@ const { headline, sub, limit, rows } = Astro.props;
   <div class="next on-red">
     <div data-in-book>
       <h2 data-next-title>First moves in the book</h2>
-      <ul class="replies" data-replies></ul>
+      <div class="replies" data-replies><ul data-moves></ul><button class="wide turns" type="button" data-rest hidden></button></div>
       <p class="status"><a class="link" data-read hidden href={url("/openings/")}>Read about this opening</a></p>
     </div>
     <div class="off" data-off hidden>

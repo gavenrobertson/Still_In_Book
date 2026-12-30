@@ -1,19 +1,11 @@
 ---
-// A ruled list: move or path on the left, name on the right. The first `limit` rows show; the rest fold away.
+// A ruled list: move or path on the left, name on the right. The first `limit` rows show, and the next one thins out over a button for the rest.
 interface Row { href: string; san: string; name: string; more?: string; moves: string[] }
 interface Props { rows: Row[]; limit?: number; side: "w" | "b" }
 const { rows, limit = 8, side } = Astro.props;
-const shown = rows.length <= limit + 2 ? rows : rows.slice(0, limit);
-const rest = rows.slice(shown.length);
+const long = rows.length > limit + 2;
 ---
-<ul class="rows">
-  {shown.map((r) => <li><a href={r.href} data-peek={r.moves.join("_")} data-peek-side={side}><span class="san">{r.san}</span><span class="who">{r.name}</span>{r.more && <span class="more">{r.more}</span>}</a></li>)}
+<ul class:list={["rows", { short: long }]}>
+  {rows.map((r, i) => <li class={long && i > limit ? "extra" : undefined}><a href={r.href} data-peek={r.moves.join("_")} data-peek-side={side}><span class="san">{r.san}</span><span class="who">{r.name}</span>{r.more && <span class="more">{r.more}</span>}</a></li>)}
 </ul>
-{rest.length > 0 && (
-  <details class="fold">
-    <summary>Show {rest.length} more</summary>
-    <ul class="rows">
-      {rest.map((r) => <li><a href={r.href} data-peek={r.moves.join("_")} data-peek-side={side}><span class="san">{r.san}</span><span class="who">{r.name}</span>{r.more && <span class="more">{r.more}</span>}</a></li>)}
-    </ul>
-  </details>
-)}
+{long && <p class="open-up"><button class="btn turns" type="button" data-open-up>Show {rows.length - limit} more</button></p>}

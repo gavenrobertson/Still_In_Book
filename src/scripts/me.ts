@@ -8,6 +8,7 @@ import { keyFor } from "../lib/password";
 import { live, neatChess, neatName } from "../lib/live";
 import { addGoogle, box, checkEmail, checkNew, checkThere, emailBox, form, googleLink, newPassword, resetForm, signInForm } from "../lib/signin";
 import { breathe } from "../lib/breathe";
+import { fold } from "../lib/list";
 import { reducedMotion } from "../lib/motion";
 import { lap, pressed, room as makeRoom, seal, seen, working } from "../lib/press";
 import { fill, mended, needs, others } from "../lib/username";
@@ -88,8 +89,9 @@ async function saved() {
     lineNames = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   }
   $("saved-note").textContent = list.length ? "Newest first." : "Nothing yet.";
-  $("more").hidden = every || list.length <= FIRST;
-  $("more").textContent = `Show all ${list.length}`;
+  $("more").hidden = list.length <= FIRST;
+  $("more").textContent = every ? "Show fewer" : `Show all ${list.length}`;
+  $("more").classList.toggle("up", every);
   if (!list.length) {
     const li = el("li", "none"), a = el("a", "", "Browse the openings");
     a.href = url("/openings/");
@@ -527,7 +529,7 @@ $("name-form").addEventListener("submit", async (e) => {
 });
 /** The offer's buttons go away when used, so focus moves on to Practice. */
 const onward = () => { const h = document.getElementById("practice-title")!; h.focus({ preventScroll: true }); h.scrollIntoView({ block: "center" }); };
-$("more").addEventListener("click", async () => { every = true; await saved(); $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus(); });
+$("more").addEventListener("click", () => { every = !every; fold($("saved"), () => { void saved(); }); if (every) $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus({ preventScroll: true }); });
 function leave() { clearAccount(account.user!.id); signedOutHere(); location.href = url("/me/"); return new Promise<void>(() => {}); }
 const signOut = (b: HTMLElement) => attempt(() => pressed(b, () => api("POST", "/signout"), leave));
 $("signout").addEventListener("click", async () => {

@@ -2,6 +2,7 @@
 import { Chess, type Move } from "chess.js";
 import { Board, reducedMotion } from "../lib/board";
 import { rover } from "./rover";
+import { fold, settle } from "../lib/list";
 import { loadBook, type Book } from "../lib/book";
 import { keepTrying } from "../lib/again";
 import { describe } from "../lib/describe";
@@ -21,7 +22,7 @@ const game = new Chess();
 let book: Book | null = null;
 let ids: (number | null)[] = [0]; // the book position after each move, or null while out of book
 let timer = 0;
-let all = false; // "Show more" was pressed for this position
+let all = false, few = 0; // "Show more" was pressed for this position, and how many it showed before
 let codes: "" | "loading" | "failed" = "";
 
 const knight = walk && rover(root);
@@ -129,6 +130,7 @@ function name(b: Book, hist: Move[]) {
 /** Lists the book's moves from here. With keep, focus stays at the same place in the list. */
 function replies(b: Book, hist: Move[], keep = false) {
   const el = $("replies"), n = b.moves(ids.at(-1)!).size;
+  settle($("moves"));
   el.classList.remove("full");
   if (!level?.matches || all) return rowsFor(b, hist, keep);
   const link = $("read").hidden ? 0 : $("read").parentElement!.offsetHeight;
@@ -158,19 +160,15 @@ function rowsFor(b: Book, hist: Move[], keep: boolean, most = limit()) {
     li.append(btn);
     return li;
   });
-  if (next.length > show.length) {
-    const li = document.createElement("li"), btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "wide";
-    btn.textContent = `Show ${next.length - show.length} more`;
-    btn.addEventListener("click", () => { all = true; replies(b, hist, true); });
-    li.append(btn);
-    items.push(li);
-  }
-  const buttons = () => [...$("replies").querySelectorAll("button")];
-  const focused = buttons().indexOf(document.activeElement as HTMLButtonElement);
-  $("replies").replaceChildren(...items);
-  if (focused >= 0) (buttons()[keep ? Math.min(focused, items.length - 1) : 0] ?? $("undo")).focus({ preventScroll: true });
+  const rest = $("rest");
+  rest.hidden = next.length <= show.length && !(all && next.length > few);
+  rest.textContent = all ? "Show fewer" : `Show ${next.length - show.length} more`;
+  rest.classList.toggle("up", all);
+  rest.onclick = () => { if (!all) few = show.length; all = !all; fold($("moves"), () => replies(b, hist, true)); };
+  const buttons = () => [...$("replies").querySelectorAll<HTMLElement>("button:not([hidden])")];
+  const focused = buttons().indexOf(document.activeElement as HTMLElement);
+  $("moves").replaceChildren(...items);
+  if (focused >= 0) (buttons()[keep ? Math.min(focused, buttons().length - 1) : 0] ?? $("undo")).focus({ preventScroll: true });
 }
 
 /** The pawn walks one square for every move that's in the book, and falls over on the first that isn't. */

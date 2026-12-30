@@ -294,10 +294,7 @@
 .rows .more { grid-column: 2; font-size: var(--text-s); line-height: 1.5; color: var(--ink-soft); }
 .rows a:has(.san:empty), .rows.plain a { grid-template-columns: minmax(0, 1fr); }
 .rows a:has(.san:empty) > *, .rows.plain a > * { grid-column: 1; }
-.fold summary, .groups summary { cursor: pointer; list-style: none; display: flex; align-items: center; min-height: var(--control); font: 700 var(--text-m)/1.2 var(--font-display); }
-.fold summary { text-decoration: underline; text-underline-offset: 0.2em; padding-inline: var(--space-2); }
-.fold[open] summary { display: none; }
-.fold .rows { border-top: 0; }
+.groups summary { cursor: pointer; list-style: none; display: flex; align-items: center; min-height: var(--control); font: 700 var(--text-m)/1.2 var(--font-display); }
 .groups { border-top: 2px solid var(--ink); }
 .groups summary { justify-content: space-between; gap: var(--space-4); padding: var(--space-2); border-bottom: 1px solid var(--line); }
 .groups summary:hover { background: var(--red-wash); color: var(--red-deep); }
@@ -308,20 +305,23 @@
 .groups [open] > summary { border-bottom: 2px solid var(--ink); }
 .groups .rows { border-top: 0; }
 /* The biggest first. The next one thins out, with a button on its edge for the rest. Searching shows everything. */
-.js .groups.short:not(.finding) > :nth-child(n + 9), .js .groups:not(.finding) .rows.short > :nth-child(n + 10) { display: none; }
-.js .groups.short:not(.finding), .js .groups:not(.finding) .rows.short { mask: linear-gradient(var(--ink) calc(100% - 76px), transparent); }
-.js .groups.short:has(> :last-child :focus-visible, > :nth-child(8) :focus-visible), .js .groups .rows.short:has(> :nth-child(9) :focus-visible) { mask: none; }
+.short { --thin: 76px; }
+.js .short:not(.folding, .finding, .finding *) > .extra { display: none; }
+.js .short:not(.finding, .finding *) { mask: linear-gradient(var(--ink) calc(100% - var(--thin)), transparent); }
+.js .short:has(> :nth-last-child(1 of :not(.extra)) :focus-visible) { mask: none; }
 .open-up { display: none; }
-.js .short + .open-up { display: block; position: relative; margin-top: calc(-1 * var(--space-2)); padding-bottom: var(--space-4); text-align: center; }
+.js .open-up { display: block; position: relative; margin-top: var(--space-4); padding-bottom: var(--space-4); text-align: center; }
+.js .short + .open-up { margin-top: calc(-1 * var(--space-2)); }
 .js .groups.finding .open-up, .js .groups.finding + .open-up { display: none; }
 .groups details .rows { padding-left: var(--space-4); }
 /* Rings go inside the row, or the sliding group would cut them off. */
-.groups .rows a:focus-visible, .fold .rows a:focus-visible { outline-offset: -3px; }
+.groups .rows a:focus-visible, .rows.short a:focus-visible { outline-offset: -3px; }
 /* Groups slide open. While you type in "Find a line" they open at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .groups, .fold { interpolate-size: allow-keywords; }
-  .groups details::details-content, .fold::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-move) ease-in-out, content-visibility var(--dur-move) allow-discrete; }
-  .groups [open]::details-content, .fold[open]::details-content { block-size: auto; }
+  .open-up { transition: margin-top 320ms ease-in-out; }
+  .groups { interpolate-size: allow-keywords; }
+  .groups details::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-move) ease-in-out, content-visibility var(--dur-move) allow-discrete; }
+  .groups [open]::details-content { block-size: auto; }
   .groups.finding details::details-content { transition: none; }
 }
 .find { margin-top: var(--space-4); display: grid; gap: var(--space-2); max-width: 340px; font-family: var(--font-display); font-weight: 600; }

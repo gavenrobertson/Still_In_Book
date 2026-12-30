@@ -240,6 +240,14 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
 .on-red .btn:hover, .on-red .btn.primary { background: var(--paper); color: var(--red-deep); border-color: var(--paper); }
 .on-red .btn.primary:hover { background: var(--red-soft); }
 .btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+/* "Show more" and "Show fewer": the arrow says which way, and turns over. */
+.turns::after { content: ""; display: inline-block; flex: none; width: 9px; height: 9px; border: solid; border-width: 0 2.5px 2.5px 0; rotate: 45deg; translate: 0 -2px; }
+.turns:not(.btn)::after { margin-left: var(--space-2); }
+.turns.up::after { rotate: 225deg; translate: 0 3px; }
+/* A long list's last rows thin out this far up from its edge. While it opens or folds, the edge stays soft (lib/list.ts). */
+@property --thin { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.folding { mask: linear-gradient(var(--ink) calc(100% - var(--thin)), transparent); }
+@media (prefers-reduced-motion: no-preference) { .turns::after { transition: rotate 320ms ease-in-out, translate 320ms ease-in-out; } }
 .btn .drawn-tick:not(.seal) { width: 20px; height: 20px; fill: none; stroke-width: 3; }
 .link { display: inline-flex; align-items: center; background: none; border: 0; padding: 0; min-height: var(--control); font: 600 var(--text-m)/1.2 var(--font-display); text-decoration: underline; text-underline-offset: 0.2em; }
 .link:hover { color: var(--red); }
