@@ -1162,17 +1162,54 @@ test("switching between openings and named lines glides, and leaves nothing behi
   assert.ok(await page.locator(".cards li:not([hidden])").first().isVisible());
 });
 
+test("the phone menu slides out and back, easing at both ends", async () => {
+  for (const viewport of [{ width: 375, height: 667 }, { width: 667, height: 375 }]) {
+    const page = await open("/openings/", { viewport, reducedMotion: "no-preference" });
+    for (const way of ["out", "back"]) {
+      const seen = await page.evaluate(() => new Promise((done) => {
+        const list = document.querySelector("#site-menu ul"), at = [], start = performance.now();
+        document.querySelector(".head-menu").click();
+        (function look() { if (list.offsetHeight) at.push(Math.round(list.getBoundingClientRect().bottom)); if (performance.now() - start < 500) requestAnimationFrame(look); else done([at, list.offsetHeight]); })();
+      })), [at, tall] = seen, stops = [...new Set(at)];
+      assert.ok(stops.length > 6, `${viewport.width} ${way}: ${stops}`);
+      const steps = at.slice(1).map((y, i) => Math.abs(y - at[i])).filter(Boolean), most = Math.max(...steps);
+      assert.ok(steps[0] < most / 2, `${way} starts gently: ${steps}`);
+      if (way === "out") assert.ok(steps.at(-1) < most / 2, `and stops gently: ${steps}`);
+      else assert.equal(tall, 0, "gone at the end");
+    }
+    if (viewport.width === 375) {
+      // The browser's own bar hiding, or a scroll, partway through doesn't make it jump or leave some of it behind.
+      for (const [way, what] of [["out", "resize"], ["back", "scroll"]]) {
+        const at = await page.evaluate((what) => new Promise((done) => {
+          const list = document.querySelector("#site-menu ul"), at = [], start = performance.now(); let did = false;
+          document.querySelector(".head-menu").click();
+          (function look() { const now = performance.now() - start; if (list.offsetHeight) at.push(Math.round(list.getBoundingClientRect().bottom)); if (now > 100 && !did) { did = true; if (what === "resize") dispatchEvent(new Event("resize")); else scrollTo(0, 300); } if (now < 700) requestAnimationFrame(look); else done(at); })();
+        }), what);
+        const most = Math.max(...at.slice(1).map((y, i) => Math.abs(y - at[i])));
+        assert.ok(most < 120, `${way}, ${what}: ${at}`);
+        if (way === "back") assert.ok(at.at(-1) < 90, `all the way up before it goes: ${at}`);
+      }
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(700);
+      await page.click(".head-menu");
+      await page.waitForTimeout(500);
+      await page.mouse.click(180, 66);
+      assert.equal(await page.evaluate(() => document.querySelector("#site-menu").matches(":popover-open")), false, "a tap between the bar and the panel is a tap outside");
+    }
+    await page.context().close();
+  }
+});
 test("phones: one button opens the menu, and Escape, a tap outside, Back or a wider screen closes it", async () => {
   for (const [width, height, reducedMotion] of [[320, 568, "reduce"], [390, 844, "no-preference"], [667, 375, "no-preference"]]) {
     const page = await open("/learn/", { viewport: { width, height }, reducedMotion }), button = page.getByRole("button", { name: "Menu", exact: true }), nav = page.locator("#site-menu");
-    const is = (up) => page.waitForFunction((up) => { const n = document.querySelector("#site-menu"); return n.matches(":popover-open") === up && !!n.offsetHeight === up && !n.getAnimations().length; }, up);
+    const is = (up) => page.waitForFunction((up) => { const n = document.querySelector("#site-menu"); return n.matches(":popover-open") === up && !!n.offsetHeight === up && !n.getAnimations({ subtree: true }).length; }, up);
     await is(false);
     await button.click();
     await is(true);
     const all = await nav.locator("a:visible").evaluateAll((links) => links.map((a) => { const b = a.getBoundingClientRect(); return [b.left, b.right, b.height, b.bottom]; }));
     assert.equal(all.length, 6);
     for (const [left, right, tall, bottom] of all) assert.ok(left >= 8 && right <= width - 8 && tall >= 44 && bottom <= height, `${width}: ${all}`);
-    assert.ok((await nav.boundingBox()).y >= (await page.locator(".head-bar").boundingBox()).y + 50, "under the bar");
+    assert.ok((await nav.locator("ul").boundingBox()).y >= (await page.locator(".head-bar").boundingBox()).y + 50, "under the bar");
     await page.keyboard.press("Escape");
     await is(false);
     assert.ok(await button.evaluate((el) => el === document.activeElement), "the keyboard is back on the button");

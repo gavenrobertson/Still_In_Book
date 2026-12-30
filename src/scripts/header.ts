@@ -5,6 +5,8 @@ const root = document.documentElement;
 const head = document.querySelector<HTMLElement>("[data-head]")!;
 const bar = head.querySelector<HTMLElement>(".head-bar")!;
 const AFTER = 24;
+// On phones the bar is always as wide as the screen. Measuring it there would only cut the menu's slide short, as when the browser's own bar hides.
+const phone = matchMedia("(max-width: 719px)");
 /** How wide the small one needs to be. It's measured, because a width can only be animated to a number. */
 function measure() {
   const small = head.classList.contains("drawn-in");
@@ -39,7 +41,7 @@ if (!reducedMotion()) {
   sideways.addEventListener("change", start);
   addEventListener("scroll", follow, { passive: true });
   // The logo changes size at some widths while the links stay the same.
-  addEventListener("resize", () => { if (root.classList.contains("follows")) measure(); });
+  addEventListener("resize", () => { if (!phone.matches && root.classList.contains("follows")) measure(); });
 }
 
 // ---- the ink square under the current page glides to the link you're on, like a rook along a rank
@@ -77,7 +79,7 @@ nav.querySelectorAll<HTMLElement>("a").forEach((a) => {
 nav.addEventListener("pointerleave", () => mark(rest()));
 nav.classList.add("marked");
 // Its width changes with the screen, the fonts and signing in.
-new ResizeObserver(() => { mark(under ?? home, false); if (root.classList.contains("follows")) measure(); }).observe(nav);
+new ResizeObserver(() => { if (phone.matches) return; mark(under ?? home, false); if (root.classList.contains("follows")) measure(); }).observe(nav);
 
 // ---- the phone menu. The browser opens it and closes it for Escape and a tap outside. Older ones without popovers need a hand.
 const button = head.querySelector<HTMLElement>(".head-menu")!, pops: boolean = typeof nav.showPopover === "function";
