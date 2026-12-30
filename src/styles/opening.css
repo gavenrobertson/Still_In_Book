@@ -1,9 +1,30 @@
-.opening .head { display: grid; gap: var(--space-3); align-content: start; }
+.opening .head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; }
 .opening .crumb { font: 600 var(--text-s)/1.2 var(--font-display); }
 .opening .crumb a { position: relative; display: inline-block; padding-block: var(--space-1); }
 .opening .crumb a::after { content: ""; position: absolute; inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); }
 .opening .blurb { font-size: var(--text-m); color: var(--red-soft); max-width: 44ch; }
 @media (min-width: 900px) { .opening .head { padding-block: var(--space-5) var(--space-5); } .opening .blurb { font-size: 1.1875rem; line-height: 1.5; } }
+
+/* The opening's picture, standing on the bar under the title. Point at it and it makes a move: up, and down where it was. */
+.gist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); }
+.gist.phone { align-items: center; }
+@media (min-width: 600px) { .gist.phone { display: none; } }
+@media (max-width: 599px) { .gist.wide-only { display: none; } }
+.flair { align-self: end; width: 9rem; height: auto; overflow: visible; clip-path: inset(-2rem -0.5rem 0); }
+/* On red, the two reds step up one shade, so the ink outline still shows what it is. */
+.flair .up .r { fill: var(--red-square); } .flair .up .s { fill: var(--red-soft); }
+.flair .up .own { fill: var(--red); } /* A flag keeps its color. */
+.flair .up .red { stroke: var(--red-soft); } .flair .up .on { stroke: var(--red); } /* Red lines drawn on something light stay red. */
+.gist.wide-only .flair { margin-block: calc(-1 * var(--space-4)) calc(-1 * (var(--space-3) + var(--space-2))); }
+.gist.phone .flair { width: 7rem; }
+@media (max-width: 1199px) { .gist.wide-only { gap: var(--space-3); } .gist.wide-only .flair { width: 7rem; margin-top: calc(-1 * var(--space-4)); } }
+@media (max-height: 500px) and (orientation: landscape) { .gist.wide-only .flair { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .flair.new .up { animation: rise 420ms var(--ease-out); }
+  .flair:hover .up { animation: hop 460ms var(--ease-out); }
+}
+@keyframes rise { from { transform: translateY(253px); } }
+@keyframes hop { 45% { transform: translateY(-34px); } }
 
 .opening .next { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
 /* Two or three choices, one picked. The paper square glides to the one you press ("Tab pill glide" from the owner's library). */
@@ -100,14 +121,14 @@
 @media (pointer: coarse) { .score .mv { min-height: var(--control); } }
 
 /* "Try replies": the name above follows the moves, so the line picker steps aside. */
-.opening[data-now="reply"] .pick, .opening[data-now="reply"] .head .blurb, .opening[data-now="reply"] .blurb.phone { display: none; }
+.opening[data-now="reply"] .pick, .opening[data-now="reply"] .gist { display: none; }
 .now-in { min-height: 1.2em; font: 700 var(--text-l)/1.2 var(--font-display); }
 /* The board is under the name here, so both keep to one line and the board never moves. */
 @media (max-width: 899px) {
   .opening[data-now="reply"] .head .big { font-size: min(11cqi, 100cqi / (var(--len, 10) * 0.56)); line-height: calc(11cqi * 0.96); white-space: nowrap; }
   .now-in { min-height: 1.2em; overflow: hidden; font-size: var(--text-m); white-space: nowrap; text-overflow: ellipsis; }
 }
-@media (min-width: 700px) and (max-width: 899px) and (min-height: 501px) {
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) {
   .opening[data-now="reply"] .head .big { font-size: min(3.5rem, 11cqi, 100cqi / (var(--len, 10) * 0.56)); line-height: 3.5rem; }
   .opening .head .blurb, .now-in { min-height: 3.4rem; }
 }
@@ -219,10 +240,8 @@
   .tale .won { grid-column: 1 / -1; }
 }
 @media (min-width: 1000px) {
-  .tale { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tale .won { grid-column: auto; }
-  .tale.pictured { grid-template-rows: auto 1fr; }
-  .tale.pictured .won { grid-column: 2 / -1; }
+  .tale { grid-template: auto 1fr / repeat(3, minmax(0, 1fr)); }
+  .tale .won { grid-column: 2 / -1; }
 }
 /* Who wins: one bar in the colors of the pieces. */
 .won-bar { display: flex; height: 32px; border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; }
@@ -240,6 +259,7 @@
 .up .w { fill: var(--paper); } .up .r { fill: var(--red); } .up .s { fill: var(--red-square); } .up .i { fill: var(--ink); }
 .up .n { stroke: none; } .up .l { fill: none; }
 .up .light { stroke: var(--paper); } .up .red { stroke: var(--red); } .up .thin { stroke-width: 2; }
+.up .t { stroke: none; font-family: var(--font-display); font-weight: 900; text-anchor: middle; }
 .up .year { fill: var(--paper); stroke: none; font: 900 34px/1 var(--font-display); text-anchor: middle; }
 .up .in-black { --p-fill: var(--ink); --p-line: var(--ink); --p-mark: var(--paper); }
 .up .in-white { --p-fill: var(--paper); --p-line: var(--ink); --p-mark: var(--ink); }

@@ -2,12 +2,14 @@
 import Base from "../../layouts/Base.astro";
 import Diagram from "../../components/Diagram.astro";
 import Icon from "../../components/Icon.astro";
+import Flair from "../../components/Flair.astro";
 import Picture from "../../components/Picture.astro";
 import Results from "../../components/Results.astro";
 import { ENOUGH, games, share } from "../../lib/results";
 import Rows from "../../components/Rows.astro";
 import data from "../../data/generated/families.json";
 import { pictures } from "../../data/pictures.mjs";
+import { pictureOf } from "../../data/line-pictures.mjs";
 import type { Family } from "../../lib/types";
 import { COMMON, KINDS, LEVELS, SIDES, STYLES, moveText, movesParam, plyLabel, splitName, url } from "../../lib/text";
 import "../../styles/opening.css";
@@ -45,6 +47,10 @@ const keys = f.lines.map((l) => `${l.moves.join("_")}_`), grown = keys.map((k) =
 const known = (ids: number[]) => [...ids].sort((a, b) => grown[b] - grown[a] || f.lines[a].moves.length - f.lines[b].moves.length);
 /** The biggest variations, each by the line it starts from. */
 const best = f.count > 12 ? f.groups.filter((g) => g.name !== "Main line" && g.ids.length > 1).slice(0, 6).map((g) => ({ name: g.name, line: f.lines[known(g.ids)[0]] })) : [];
+const drawing = (pictures as Record<string, string[]>)[f.slug][1];
+/** The pictures this opening's own lines bring with them, and which line has which. */
+const drawn = [...new Set(f.lines.map((l) => pictureOf(l.v)).filter((p) => !!p))];
+const has = (l: { v: string }) => { const i = drawn.indexOf(pictureOf(l.v)!); return i < 0 ? undefined : i; };
 const GROUPS = 7, ROWS = 8;
 const nextToMove = start % 2 === 0 ? "White" : "Black";
 const style = f.style.map((s) => STYLES[s as keyof typeof STYLES].toLowerCase()).join(", ");
@@ -57,7 +63,7 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
       <p class="crumb wide-only"><a data-astro-prefetch href={url("/openings/")}>Openings</a></p>
       <h1 class="big" data-title aria-live="polite">{f.name}</h1>
       <p class="now-in" data-try-variation hidden></p>
-      <p class="blurb wide-only">{f.blurb}</p>
+      <div class="gist wide-only"><p class="blurb">{f.blurb}</p><Flair drawing={drawing} /></div>
       <div class="modes" role="group" aria-label="What do you want to do?">
         <button type="button" data-mode="watch" aria-pressed="true">Watch it</button>
         <button type="button" data-mode="learn" aria-pressed="false">Learn it</button>
@@ -109,7 +115,8 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
     </div>
 
     <div class="next on-red">
-      <p class="blurb phone">{f.blurb}</p>
+      <div class="gist phone"><p class="blurb">{f.blurb}</p><Flair drawing={drawing} /></div>
+      {!!drawn.length && <template data-pictures>{drawn.map((p) => <Flair shows={p[1] as string} drawing={p[2] as string} />)}</template>}
 
       <div class="settings">
         <div class="pick">
@@ -117,11 +124,11 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
           <select id="line" data-line>
             <Fragment set:html="<button type=button><selectedcontent></selectedcontent></button>" />
             <option value={f.main.join("_")}>Main line</option>
-            {!!best.length && <optgroup label="Best known"><legend>Best known</legend>{best.map(({ name, line }) => <option value={line.moves.join("_")}>{name} <span class="long">({Math.ceil(line.moves.length / 2)})</span></option>)}</optgroup>}
+            {!!best.length && <optgroup label="Best known"><legend>Best known</legend>{best.map(({ name, line }) => <option value={line.moves.join("_")} data-picture={has(line)}>{name} <span class="long">({Math.ceil(line.moves.length / 2)})</span></option>)}</optgroup>}
             {f.groups.map((g) => (
               <optgroup label={g.name === "Main line" ? f.name : g.name}>
                 <legend>{g.name === "Main line" ? f.name : g.name}</legend>
-                {g.ids.map((i) => <option value={f.lines[i].moves.join("_")}>{f.lines[i].v || f.name} <span class="long">({Math.ceil(f.lines[i].moves.length / 2)})</span></option>)}
+                {g.ids.map((i) => <option value={f.lines[i].moves.join("_")} data-picture={has(f.lines[i])}>{f.lines[i].v || f.name} <span class="long">({Math.ceil(f.lines[i].moves.length / 2)})</span></option>)}
               </optgroup>
             ))}
           </select>
@@ -174,8 +181,8 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
 
   <section class="section wrap story" id="story">
     <h2>The story behind it</h2>
-    <div class:list={["tale", { pictured: f.slug in pictures }]}>
-      {f.slug in pictures && <Picture slug={f.slug} />}
+    <div class="tale">
+      <Picture slug={f.slug} />
       <div><h3>Where it comes from</h3><p>{f.history}</p></div>
       <div><h3>What it's trying to do</h3><p>{f.intent}</p></div>
       <Results results={f.results} side={f.side} name={f.name} />
