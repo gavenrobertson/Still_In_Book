@@ -33,6 +33,7 @@
 .picked > div { grid-area: 1 / 1; display: grid; gap: var(--space-3); align-content: start; justify-items: start; visibility: hidden; }
 .tips:has([value="p"]:checked) [data-for="p"], .tips:has([value="n"]:checked) [data-for="n"], .tips:has([value="r"]:checked) [data-for="r"], .tips:has([value="q"]:checked) [data-for="q"], .tips:has([value="k"]:checked) [data-for="k"] { visibility: visible; }
 .picked .btn { min-width: 200px; }
+.tips .whole { white-space: nowrap; }
 .tips .soft { max-width: 52ch; font-size: var(--text-s); }
 
 @media (min-width: 900px) { .jar { width: min(100%, 560px, calc(100vh - var(--header) - 2 * var(--space-5))); } }

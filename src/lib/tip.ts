@@ -1,9 +1,9 @@
-// The tip jar. It's closed, with no page and no link to it, until there's an address here for the money to go to.
+// The tip jar. Without an address here for the money to go to it's closed: no page, and no link to it.
 // PayPal.Me fits best, because its address can carry the amount. Ko-fi works too, and so does a Stripe payment link if it lets
 // customers choose what to pay. Not a page that counts in units of its own, such as coffees: "3" there might not mean $3.
 
-/** The owner's payment page, such as "https://www.paypal.com/paypalme/name". Never a secret: it's shown to everyone. */
-const LINK = "";
+/** The owner's payment page. Never a secret: it's shown to everyone. */
+const LINK = "https://ko-fi.com/J6J12DFRGY";
 
 const link = typeof process !== "undefined" && process.env.TIP_LINK || LINK;
 export const open = !!link;

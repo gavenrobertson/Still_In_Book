@@ -80,4 +80,4 @@ Difficulty, style and "how often you'll meet it" are judgement calls, not statis
 - `docs/`: brief, design system, copy rules, plan. The template this repo started from is described in `docs/starter-template.md`.
 
 ## Tip jar
-The page at `/tip/` and the line in the footer appear once `LINK` in `src/lib/tip.ts` holds the address of your payment page (PayPal.Me, Ko-fi, or a Stripe payment link where customers choose what to pay). To see it without publishing it: `TIP_LINK=https://paypal.me/example npm run build`, then `npm run preview`.
+The page at `/tip/` and the line in the footer go to the payment page in `LINK` in `src/lib/tip.ts`, and disappear if it's empty. It can be any of these (PayPal.Me, Ko-fi, or a Stripe payment link where customers choose what to pay). To see it without publishing it: `TIP_LINK=https://paypal.me/example npm run build`, then `npm run preview`.

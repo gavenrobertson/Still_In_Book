@@ -8,14 +8,15 @@ Someone who enjoys the site can say thanks with money, without anyone being aske
 - The piece you pick drops into the jar. No script.
 - One line in the footer of every page. No pop-ups, nothing in the menu, nothing in the first screen: the one action stays the board.
 - Payment happens on the owner's own page at PayPal, Ko-fi or Stripe. We never handle a card. PayPal.Me takes the amount in its address; for the others the page says what to choose.
-- Closed until `LINK` in `src/lib/tip.ts` has an address. Until then there's no page and no link to it. `TIP_LINK=https://... npm run build` opens it for one build.
+- Closed if `LINK` in `src/lib/tip.ts` is empty: no page and no link to it. `TIP_LINK=https://... npm run build` opens it for one build.
 
 ## Risks / open questions
-- The address the money goes to: the owner has to supply it.
+- The address the money goes to: the owner's Ko-fi page. Whether Ko-fi takes as little as $1 depends on its settings.
 
 ## Done when
-- [ ] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
-- [ ] `scripts/slop-scan.sh` clean
-- [ ] Defaults and bans checked by eye
-- [ ] Real copy in
-- [ ] The owner's address in, and one real tip sent through it
+- [x] Screenshots at 375 / 768 / 1440 reviewed, flaws fixed
+- [x] `scripts/slop-scan.sh` clean
+- [x] Defaults and bans checked by eye
+- [x] Real copy in
+- [x] The owner's address in
+- [ ] One real tip sent through it

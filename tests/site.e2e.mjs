@@ -305,7 +305,7 @@ test("a pop-up board keeps its size from line to line, and goes at once when its
   assert.deepEqual(page.errors, []);
 });
 
-// Closed until there's an address for the money. To test it open: TIP_LINK=https://paypal.me/example npx astro build --outDir <folder>, then SITE_URL=<where it's served>.
+// Without an address for the money it's closed. To test it with another one: TIP_LINK=https://paypal.me/example npx astro build --outDir <folder>, then SITE_URL=<where it's served>.
 test("the tip jar: closed with no way in, or open and it matches the piece you pick", async () => {
   const page = await open("/"), way = page.locator('.site-foot a[href$="/tip/"]');
   const there = (await page.request.get(`${SITE}/tip/`)).status() === 200;
@@ -324,8 +324,10 @@ test("the tip jar: closed with no way in, or open and it matches the piece you p
       await jar.locator(`[value=${piece}]`).check();
       const button = jar.locator(".picked a:visible");
       assert.equal(await button.count(), 1);
-      assert.equal(await button.innerText(), says);
-      assert.match(await button.getAttribute("href"), /^https:/);
+      const goes = await button.getAttribute("href"), exact = /paypal/.test(goes);
+      assert.equal(await button.innerText(), exact ? says : "Go to Ko-fi");
+      if (!exact && says.includes("$")) assert.match(await jar.locator(".picked p:visible").innerText(), new RegExp(`Choose \\${says.slice(4)} on Ko-fi`));
+      assert.match(goes, exact ? /^https:\/\/(www\.)?paypal/ : /^https:\/\/ko-fi\.com\/\w+$/);
       const inside = await jar.locator(".in").evaluateAll((all) => { const g = document.querySelector(".jar .glass").getBoundingClientRect(); return all.filter((el) => { const r = el.getBoundingClientRect(); return r.top > g.top && r.bottom <= g.bottom + 6; }).map((el) => el.dataset.in); });
       assert.deepEqual(inside, [piece]);
     }

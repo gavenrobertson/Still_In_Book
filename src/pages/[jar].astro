@@ -42,13 +42,13 @@ const { where } = pay();
           const to = pay(t.dollars);
           return (
             <div data-for={t.piece}>
-              <p>{t.why}{t.dollars && !to.exact ? ` Choose $${t.dollars} on ${where}.` : ""}</p>
+              <p>{t.why}{!!t.dollars && !to.exact && <> Choose ${t.dollars} on <span class="whole">{where}</span>.</>}</p>
               <a class="btn primary" href={to.href}>{!to.exact ? `Go to ${where}` : t.dollars ? `Tip $${t.dollars}` : "Choose an amount"}</a>
             </div>
           );
         })}
       </div>
-      <p class="soft">Tips go to the person who makes Still in Book. You'll pay on {where}, so we never see your card. A tip is only a thank-you: it doesn't unlock anything, because nothing's locked.</p>
+      <p class="soft">Tips go to the person who makes Still in Book. You'll pay on <span class="whole">{where}</span>, so we never see your card. A tip is only a thank-you: it doesn't unlock anything, because nothing's locked.</p>
     </div>
   </section>
 </Base>
