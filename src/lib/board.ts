@@ -171,7 +171,7 @@ export class Board {
       const p = this.pieces.find((q) => q.square === sq);
       const can = !!p && this.targets(sq).length > 0;
       el.setAttribute("aria-label", p ? `${sq}, ${p.color === "w" ? "white" : "black"} ${PIECE[p.type]}` : sq);
-      el.classList.toggle("mine", can);
+      el.classList.toggle("can-move", can);
       el.tabIndex = sq === this.focused ? 0 : -1;
     }
   }

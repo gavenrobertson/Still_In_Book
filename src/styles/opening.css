@@ -26,6 +26,28 @@
 /* The board stays beside the list you're reading. */
 @media (min-width: 900px) and (min-height: 600px) { .opening .stage { position: sticky; top: calc(var(--bar) + var(--space-4)); } }
 
+/* On a phone held sideways too, where the board and its buttons are the whole height. */
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  /* The board, its buttons and two lines of what's being said fit the height, and stay. */
+  .opening .stage { position: sticky; top: var(--space-3); max-width: none; }
+  .opening .stage .board { max-width: calc(100vh - 3 * var(--space-3) - var(--control) - 3.75rem); margin-inline: auto; }
+  .opening .under { gap: var(--space-2); padding-top: var(--space-2); }
+  .opening .note { min-height: 2.8em; font-size: var(--text-s); line-height: 1.4; }
+  .modes button { font-size: var(--text-s); }
+}
+/* Tablets held upright: what you're doing is beside the board, and the opening's buttons and facts share the row under them. */
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 501px) {
+  .opening { background: var(--red); grid-template-areas: "head head" "set board" "now board" "mine facts" "more facts"; grid-template-rows: auto auto 1fr auto auto; }
+  .opening > .right { background: var(--paper); }
+  .opening .next { display: contents; }
+  .opening .next > * { margin-left: var(--gutter); margin-right: var(--space-4); }
+  .opening .settings { grid-area: set; margin-block: var(--space-4); }
+  .opening .next > [data-for] { grid-area: now; align-content: start; padding-bottom: var(--space-4); }
+  .opening[data-opening] .mine { grid-area: mine; padding-block: var(--space-4); border-top: 0; }
+  .opening .more-on { grid-area: more; align-content: start; margin-bottom: var(--space-5); }
+  .opening .facts { grid-area: facts; margin: var(--space-4) var(--gutter) var(--space-5); padding: 0; border: 0; align-content: start; }
+}
+
 /* What the choice above needs to know, each with its question beside it. */
 .settings { display: grid; gap: var(--space-3); }
 .pick { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--space-3); align-items: center; font-family: var(--font-display); font-weight: 600; }
@@ -68,7 +90,7 @@
   }
 }
 
-.score { border-top: 2px solid var(--paper); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
+.score { border-top: 2px solid var(--paper); max-height: max(38vh, 17.25rem); overflow-y: auto; overscroll-behavior: contain; }
 .score li { display: grid; grid-template-columns: 2.5rem 1fr 1fr; align-items: stretch; border-bottom: 1px solid var(--red-line); font: 600 1.125rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .score .no { display: flex; align-items: center; color: var(--red-soft); }
 .score .mv { display: flex; align-items: center; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
@@ -84,6 +106,10 @@
 @media (max-width: 899px) {
   .opening[data-now="reply"] .head .big { font-size: min(11cqi, 100cqi / (var(--len, 10) * 0.56)); line-height: calc(11cqi * 0.96); white-space: nowrap; }
   .now-in { min-height: 1.2em; overflow: hidden; font-size: var(--text-m); white-space: nowrap; text-overflow: ellipsis; }
+}
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 501px) {
+  .opening[data-now="reply"] .head .big { font-size: min(3.5rem, 11cqi, 100cqi / (var(--len, 10) * 0.56)); line-height: 3.5rem; }
+  .opening .head .blurb, .now-in { min-height: 3.4rem; }
 }
 .tries { display: grid; align-content: start; gap: var(--space-4); padding-top: var(--space-4); border-top: 2px solid var(--paper); }
 .turn { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-3); align-items: center; min-height: 5.5rem; }
@@ -108,11 +134,17 @@
   .quick > .btn { min-width: var(--control); }
   [data-try-back] { display: none; } /* It's in the row above, beside the moves. */
 }
-@media (max-width: 479px) {
-  .quick div .btn:nth-child(3) { display: none; }
+@media (max-width: 479px) { .quick div .btn:nth-child(3) { display: none; } }
+/* Held sideways, the moves are beside the board already, so there's one row of buttons and the answer fits under it. */
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .quick:not([hidden]) { display: none; }
+  [data-try-back] { display: inline-flex; }
+  .opening .controls[data-for="reply"] .btn { padding-inline: var(--space-2); }
+  @media (max-width: 739px) { .opening .controls[data-for="reply"] .btn { padding-inline: 0; } .opening .controls[data-for="reply"] [data-flip] { display: none; } }
+  .opening .note p:has(+ p .san) { display: none; } /* What was just played: the board shows it. */
 }
 .tries:focus { outline: 0; } /* It only holds the keyboard while the board answers. */
-.coach { display: grid; gap: var(--space-4); }
+.coach { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .coach { padding-top: var(--space-4); border-top: 2px solid var(--paper); }
 .step { color: var(--red-soft); line-height: 1.45; }
 .step strong { display: block; color: var(--paper); font: 800 var(--text-l)/1.2 var(--font-display); margin-bottom: var(--space-1); }
@@ -288,7 +320,7 @@
 input[type="search"] { width: 100%; min-height: var(--control); padding: 0 var(--space-3); border: 2px solid var(--line-strong); border-radius: var(--radius-control); background: var(--paper); font: 500 var(--text-m)/1.2 var(--font-display); }
 input[type="search"]:focus { border-color: var(--ink); }
 input::placeholder { color: var(--ink-soft); opacity: 1; }
-@media (max-width: 479px) { .opening [data-end] { display: none; } }
+@media (max-width: 479px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape), (min-width: 700px) and (max-width: 899px) and (max-height: 700px) { .opening [data-end] { display: none; } }
 .opening .head .modes { margin-top: var(--space-2); }
 .after { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 @media (max-width: 599px) {

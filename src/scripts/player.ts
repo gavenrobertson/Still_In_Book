@@ -1,3 +1,4 @@
+import { DATA } from "../lib/data";
 import { api, dialog, file, me, onSwitch, para, signedIn, type SavedOpening } from "../lib/account";
 import { pressed } from "../lib/press";
 import { display, printPage } from "../lib/display";
@@ -11,7 +12,7 @@ const FIRST = 8;
 
 async function start() {
   let p: Player & { since: string; saved: SavedOpening[]; look: Look | null };
-  const early = asked ? file<Opening[]>("/data/openings.json").catch(() => []) : [];
+  const early = asked ? file<Opening[]>(DATA.openings).catch(() => []) : [];
   try { p = await api("GET", `/players/${asked}`); }
   catch (e) {
     const gone = /No player/.test((e as Error).message) || !asked;
@@ -21,7 +22,7 @@ async function start() {
     $("profile").classList.add("bare");
     return;
   }
-  const [openings, rows] = await Promise.all([early, p.saved.some((s) => s.moves) ? file<[string, string, string][]>("/data/lines.json").catch(() => []) : []]);
+  const [openings, rows] = await Promise.all([early, p.saved.some((s) => s.moves) ? file<[string, string, string][]>(DATA.lines).catch(() => []) : []]);
   const find = (slug: string) => openings.find((o) => o.slug === slug), names = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   document.title = `${p.name} | Still in Book`;
   $("name").textContent = p.name;

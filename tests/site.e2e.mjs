@@ -1,6 +1,7 @@
 // Drives the built site in a browser. Start it first: npm run build && npm run preview
 import { after, before, describe, it as test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
@@ -104,7 +105,7 @@ test("learn: follow, then from memory with a miss and a hint, then saved for pra
   const page = await open("/openings/italian-game/");
   await page.click('[data-mode="learn"]');
   const mine = [["e2", "e4"], ["g1", "f3"], ["f1", "c4"], ["c2", "c3"], ["d2", "d3"]];
-  const ready = (n) => page.waitForFunction((k) => document.querySelector("[data-tally]").innerText.startsWith(`${k} of 5`) && [...document.querySelectorAll("[data-board] .mine")].length > 0, n);
+  const ready = (n) => page.waitForFunction((k) => document.querySelector("[data-tally]").innerText.startsWith(`${k} of 5`) && [...document.querySelectorAll("[data-board] .can-move")].length > 0, n);
   for (const [i, [a, b]] of mine.entries()) { await ready(i); await tap(page, a, b); }
   await page.waitForFunction(() => /whole line/.test(document.querySelector("[data-note]").innerText));
   await page.click("[data-go]");
@@ -130,9 +131,9 @@ test("learn: follow, then from memory with a miss and a hint, then saved for pra
 
 test("learn as Black: the computer opens, and every opening page starts without errors", async () => {
   const page = await open("/openings/caro-kann-defense/?learn=b");
-  await page.waitForFunction(() => document.querySelectorAll("[data-board] .mine").length > 0);
+  await page.waitForFunction(() => document.querySelectorAll("[data-board] .can-move").length > 0);
   assert.match(await text(page, "[data-note]"), /1\.\.\.c6/);
-  const slugs = await page.evaluate(async () => (await (await fetch("/data/graph.json")).json()).slugs);
+  const { slugs } = JSON.parse(readFileSync(new URL("../src/data/book/graph.json", import.meta.url), "utf8"));
   await Promise.all([0, 1, 2, 3].map(async (k) => {
     const p = await open("/");
     for (const slug of slugs.filter((_, i) => i % 4 === k)) {
@@ -267,6 +268,7 @@ test("a pop-up board eases open, glides to the next line and eases shut", async 
   const left = (await seen()).filter(Boolean).map(([c]) => c);
   assert.ok(left.filter((c) => c > 5 && c < 95).length >= 4, `out: ${left.map((c) => c | 0)}`);
   // Coming back while it's on its way out catches it, instead of waiting for it to go.
+  await page.addStyleTag({ content: ".peek[hidden], .peek[hidden]::after { transition-duration: 900ms !important; }" }); // Long enough to come back on a busy computer.
   await rows.nth(1).hover();
   await pop.waitFor({ state: "visible" });
   await page.waitForTimeout(600);
@@ -577,6 +579,119 @@ test("pointing at a menu link loads the page early, and nothing loads from the s
   const early = page.waitForRequest((r) => r.url().endsWith("/openings/"));
   await page.hover(".site-head nav a >> text=Openings");
   await early;
+});
+
+test("every board is eight even squares by eight, at every size and in every mode", async () => {
+  await Promise.all([[375, 667], [640, 960], [768, 1024], [844, 390], [1440, 900]].map(async ([width, height]) => {
+    for (const path of ["/", "/explore/", "/explore/?m=e4_c5_Nf3", "/openings/italian-game/", "/openings/italian-game/?learn=w", "/openings/caro-kann-defense/?try"]) {
+      const page = await open(path, { viewport: { width, height } });
+      await page.locator("[data-board] .can-move").first().waitFor({ timeout: 4000 }).catch(() => {});
+      const bad = await page.evaluate(() => { const b = document.querySelector("[data-board] .squares").getBoundingClientRect(), n = b.width / 8, m = b.height / 8; return [...document.querySelectorAll("[data-board] .squares > [data-sq]")].filter((e, i) => { const r = e.getBoundingClientRect(); return Math.abs(r.left - b.left - (i % 8) * n) > 1.5 || Math.abs(r.top - b.top - Math.floor(i / 8) * m) > 1.5 || Math.abs(r.width - n) > 1.5; }).length; });
+      assert.equal(bad, 0, `${path} ${width}`);
+      await page.context().close();
+    }
+  }));
+});
+
+test("resting on a link gets the next page ready, but never the account pages or the lines with a pop-up board", async () => {
+  const page = await open("/openings/italian-game/");
+  const hit = await page.evaluate(() => {
+    const [{ eagerness, where: { and: [all, ...nots] } }] = JSON.parse(document.querySelector('script[type="speculationrules"]').textContent).prerender;
+    const under = (href, rule) => href.startsWith(rule.slice(0, -1));
+    const takes = (a) => { const path = a.getAttribute("href"); return a.origin === location.origin && under(a.pathname, all.href_matches) && !nots.some(({ not }) => (not.href_matches ? under(a.pathname, not.href_matches) : a.matches(not.selector_matches))) && path; };
+    const links = [...document.links].map((a) => ({ to: takes(a), path: a.getAttribute("href"), peek: !!a.dataset.peek }));
+    return { eagerness, yes: links.filter((l) => l.to).map((l) => l.path), peeks: links.filter((l) => l.peek && l.to).length };
+  });
+  assert.equal(hit.eagerness, "moderate");
+  assert.ok(["/", "/openings/", "/explore/", "/learn/", "/privacy/"].every((p) => hit.yes.includes(p)), hit.yes.join());
+  assert.ok(!hit.yes.some((p) => /^\/(api|me|players|community)\//.test(p) || p.startsWith("#")) && !hit.peeks, hit.yes.join());
+});
+
+test("a page made ready early waits to be opened: no account calls, no moves on its own, and a fresh copy if things changed", async () => {
+  const context = await browser.newContext({ reducedMotion: "reduce" }), page = await context.newPage(), asked = [];
+  await context.addCookies([{ name: "sib-account", value: "someone", url: SITE }]);
+  page.on("request", (r) => { if (r.url().includes("/api/")) asked.push(r.url()); });
+  await page.route("**/api/**", (r) => r.fulfill({ status: 503, json: { error: "No" } }));
+  await page.addInitScript(() => { if (sessionStorage.getItem("opened")) return; window.away = true; Object.defineProperty(document, "prerendering", { get: () => window.away }); window.arrive = () => { window.away = false; sessionStorage.setItem("opened", "1"); document.dispatchEvent(new Event("prerenderingchange")); }; });
+  await page.goto(`${SITE}/openings/caro-kann-defense/?learn=b`, { waitUntil: "networkidle" });
+  const moved = () => page.locator('[data-board] [data-sq="e4"] .piece, [data-board] [data-sq="e4"][aria-label*="pawn"]').count();
+  await page.waitForTimeout(1200);
+  assert.deepEqual([asked.length, await moved()], [0, 0]);
+  await page.evaluate(() => window.arrive());
+  await page.waitForFunction(() => document.querySelector('[data-board] [data-sq="e4"]')?.getAttribute("aria-label")?.includes("pawn"));
+  assert.ok(asked.length > 0);
+  // From memory as Black, White moves once and then it's your turn.
+  await page.evaluate(() => sessionStorage.removeItem("opened"));
+  await page.goto(`${SITE}/openings/queens-gambit-declined/?m=d4_d5_c4_e6&learn=b&recall`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.arrive());
+  await page.waitForTimeout(2600);
+  assert.match(await page.innerText("[data-note]"), /White played 1\.d4/);
+  await page.evaluate(() => sessionStorage.removeItem("opened"));
+  await page.goto(`${SITE}/learn/`, { waitUntil: "networkidle" });
+  await page.evaluate(() => { localStorage.setItem("still-in-book:v1", "{}"); window.old = true; });
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => window.arrive())]);
+  assert.equal(await page.evaluate(() => window.old), undefined);
+  await context.close();
+});
+
+test("the book's data files are named after what's in them, so browsers can keep them", async () => {
+  const context = await browser.newContext(), page = await context.newPage(), files = [];
+  page.on("request", (r) => { if (r.url().endsWith(".json")) files.push(new URL(r.url()).pathname); });
+  for (const path of ["/explore/", "/openings/?view=lines"]) await page.goto(SITE + path, { waitUntil: "networkidle" });
+  assert.ok(files.length >= 2 && files.every((f) => /^\/assets\/\w+\.[\w-]{8}\.json$/.test(f)), files.join());
+  await context.close();
+});
+
+test("Explore's two pages start and end level", async () => {
+  for (const [width, height] of [[700, 900], [768, 1024], [820, 1180], [900, 700], [1024, 768], [1280, 720], [1440, 900], [1920, 1080]]) {
+    const page = await open("/explore/", { viewport: { width, height } });
+    await page.locator(".replies.full").waitFor();
+    const at = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { name: r("[data-idle] h1").top, board: r("[data-board]").top, list: r("[data-replies]").bottom, note: r(".stage").bottom, right: r("[data-board]").left - r("[data-replies]").right, over: document.documentElement.scrollWidth - innerWidth }; });
+    const said = `${width}x${height}: ${JSON.stringify(at)}`;
+    assert.ok(Math.abs(at.list - at.note) <= 2 && at.right > 0 && at.over <= 0 && at.note <= height, said);
+    if (width >= 900) assert.ok(Math.abs(at.name - at.board) <= 2, said);
+    const top = await page.locator("[data-replies]").boundingBox();
+    await page.click(".replies button >> nth=0");
+    await page.locator("[data-family]", { hasText: "King's Pawn Game" }).waitFor();
+    assert.ok(Math.abs((await page.locator("[data-board]").boundingBox()).y - at.board) <= 1, `${width}: the board stays put`);
+    assert.ok(Math.abs((await page.locator("[data-replies]").boundingBox()).y - top.y) <= 2, `${width}: the list stays put`);
+    await page.click(".replies .wide").catch(() => {});
+    await page.context().close();
+  }
+});
+
+test("tablets: an opening's moves sit beside its board, and nothing runs into anything else", async () => {
+  for (const [width, height] of [[700, 900], [768, 1024], [820, 1180], [899, 1200]]) for (const mode of ["watch", "learn", "reply"]) {
+    const page = await open("/openings/queens-gambit-declined/", { viewport: { width, height } });
+    await page.click(`[data-mode="${mode}"]`);
+    await page.waitForTimeout(150);
+    const m = await page.evaluate(() => { const see = [...document.querySelectorAll(".opening .next > *")].filter((e) => e.offsetHeight).map((e) => { const r = e.getBoundingClientRect(); return [e.className || "moves", r.left, r.top, r.right, r.bottom, e.scrollWidth - e.clientWidth]; }); const b = document.querySelector(".right").getBoundingClientRect(); see.push(["board", b.left, b.top, b.right, b.bottom, 0]); return { board: document.querySelector("[data-board]").getBoundingClientRect().width, hit: see.flatMap((a, i) => see.slice(i + 1).filter((c) => a[1] < c[3] - 1 && c[1] < a[3] - 1 && a[2] < c[4] - 1 && c[2] < a[4] - 1).map((c) => `${a[0]} on ${c[0]}`)), out: see.filter((x) => x[5] > 1).map((x) => x[0]), over: document.documentElement.scrollWidth - innerWidth }; });
+    assert.ok(m.board >= 320 && !m.hit.length && !m.out.length && m.over <= 0, `${width} ${mode}: ${JSON.stringify(m)}`);
+    const row = await page.evaluate(() => { const c = [...document.querySelectorAll(".stage .controls")].find((e) => e.offsetHeight).getBoundingClientRect(); return { end: c.bottom, tall: innerHeight, }; });
+    assert.ok(row.end <= row.tall, `${width} ${mode}: ${JSON.stringify(row)}`);
+    await page.context().close();
+  }
+});
+
+test("a phone held sideways fits the board and its buttons on one screen", async () => {
+  for (const [width, height] of [[667, 375], [844, 390], [932, 430]]) for (const path of ["/openings/italian-game/", "/explore/", "/"]) {
+    const page = await open(path, { viewport: { width, height }, hasTouch: true, isMobile: true });
+    await page.evaluate(() => scrollTo(0, 60));
+    await page.waitForTimeout(150);
+    const m = await page.evaluate(() => { const b = document.querySelector("[data-board]").getBoundingClientRect(), row = [...document.querySelectorAll(".stage .controls")].find((e) => e.offsetHeight), c = row.getBoundingClientRect(); return { top: b.top, end: c.bottom, row: c.height, tall: innerHeight }; });
+    assert.ok(m.top >= 0 && m.end <= m.tall && m.row <= 46, `${path} ${width}: ${JSON.stringify(m)}`);
+    if (path.startsWith("/openings/")) {
+      await page.click('[data-mode="learn"]');
+      await page.evaluate(() => scrollTo(0, 200));
+      const note = await page.locator("[data-note] p").first().boundingBox();
+      assert.ok(note.y + note.height <= height, `${width}: what to play is on screen, ${JSON.stringify(note)}`);
+      await page.click('[data-mode="reply"]');
+      await page.evaluate(() => scrollTo(0, 200));
+      const answer = await page.locator("[data-note] p").first().boundingBox();
+      assert.ok(answer.y + 20 <= height, `${width}: so is the answer, ${JSON.stringify(answer)}`);
+    }
+    await page.context().close();
+  }
 });
 
 const steps = (page) => page.evaluate(() => { const s = [...document.querySelectorAll(".track i")]; return { trod: s.filter((x) => x.classList.contains("trod")).length - 1, lost: s.findIndex((x) => x.classList.contains("lost")), at: +getComputedStyle(document.querySelector(".pawn")).getPropertyValue("--at"), down: document.querySelector(".pawn").classList.contains("down"), note: document.querySelector("[data-walk-note]").textContent }; });
@@ -905,7 +1020,7 @@ test("it still keeps trying for the book after several minutes", async () => {
   const page = await (await browser.newContext()).newPage();
   let asked = 0;
   await page.clock.install();
-  await page.route("**/data/graph.json", (r) => { asked++; return r.fulfill({ status: 503, body: "" }); });
+  await page.route("**/graph.*.json", (r) => { asked++; return r.fulfill({ status: 503, body: "" }); });
   await page.goto(SITE + "/");
   await page.getByText("We'll keep trying").waitFor();
   for (let i = 0; i < 60; i++) { await page.clock.runFor(5000); await page.waitForTimeout(10); }
@@ -932,7 +1047,7 @@ test("nothing jumps while a page loads", async () => {
 test("the book is asked for again by itself after the connection drops", async () => {
   const page = await (await browser.newContext()).newPage();
   let down = true;
-  await page.route("**/data/graph.json", (r) => (down ? r.abort() : r.continue()));
+  await page.route("**/graph.*.json", (r) => (down ? r.abort() : r.continue()));
   await page.goto(SITE + "/");
   await page.getByText("We'll keep trying").waitFor();
   await page.click("[data-board] [data-sq=e2]");
@@ -1036,7 +1151,7 @@ test("Try replies: a mate ends the game, and a book that doesn't load says so wi
   await tap(page, "d8", "h4");
   await page.getByText("That's checkmate. Black wins.").waitFor();
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: "reduce" }), cut = await ctx.newPage();
-  await cut.route(/data\/graph\.json/, (r) => r.abort());
+  await cut.route("**/graph.*.json", (r) => r.abort());
   await cut.goto(`${SITE}/openings/blumenfeld-countergambit/?try`);
   await cut.getByText("The book didn't load. We'll keep trying.").waitFor();
   assert.ok(await cut.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -1283,7 +1398,7 @@ test("Back from the story keeps your place in the line you're learning", async (
 test("Back after a search waits for the named lines, then returns to the same place", async () => {
   const page = await open("/openings/?q=gambit", { viewport: { width: 375, height: 800 } });
   await page.locator("[data-lines] li").first().waitFor();
-  await page.route("**/data/lines.json", async (r) => { await new Promise((x) => setTimeout(x, 400)); r.continue(); });
+  await page.route("**/lines.*.json", async (r) => { await new Promise((x) => setTimeout(x, 400)); r.continue(); });
   await page.evaluate(() => document.addEventListener("click", () => { sessionStorage.y = scrollY; }, true));
   await page.locator(".cards li:visible a").nth(12).click();
   await page.waitForURL(/openings\/[a-z-]+\//);

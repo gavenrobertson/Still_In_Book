@@ -26,6 +26,11 @@ const you: Link[] = [
   { id: "me", label: "Me", href: "/me/", who: "member" },
   { id: "in", label: "Sign in", href: "/me/?sign=in", who: "guest" },
 ];
+const but = (rule: object) => ({ not: rule });
+const ready = { prerender: [{ eagerness: "moderate", where: { and: [
+  { href_matches: `${url("/")}*` }, ...["api", "me", "players", "community"].map((p) => but({ href_matches: `${url(`/${p}/`)}*` })),
+  but({ selector_matches: 'a[data-peek], a[data-load], a[download], a[target], a[href^="#"], a[aria-current="page"]' }),
+] } }] };
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 ---
 <!doctype html>
@@ -40,9 +45,13 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <meta property="og:description" content={description} />
     {hidden && <meta name="robots" content="noindex" />}
     {canonical && !hidden && <link rel="canonical" href={canonical} />}
-    {early.map((path) => <link rel="preload" as="fetch" href={url(path)} crossorigin />)}
+    {early.map((path) => <link rel="preload" as="fetch" href={path} crossorigin />)}
+    {/* Rest on a link and the whole page behind it is made ready. Not for pages about accounts, nor lines, whose pop-up board is busy then. */}
+    <script is:inline type="speculationrules" set:html={JSON.stringify(ready)} />
     <link rel="icon" type="image/svg+xml" href={url("/favicon.svg?v=2")} />
-    <script is:inline>document.documentElement.classList.add("js"); if (!document.referrer.startsWith(location.origin)) document.documentElement.classList.add("arriving"); try { document.documentElement.classList.toggle("signed-in", /(?:^|; )sib-account=[\w-]/.test(document.cookie)); } catch {}</script>
+    <script is:inline>document.documentElement.classList.add("js"); if (!document.referrer.startsWith(location.origin)) document.documentElement.classList.add("arriving"); try { document.documentElement.classList.toggle("signed-in", /(?:^|; )sib-account=[\w-]/.test(document.cookie)); } catch {}
+      // A page made ready early may be out of date by the time it's opened: they signed in or out, or practised a line.
+      if (document.prerendering) { const kept = () => { try { return document.cookie + JSON.stringify(localStorage); } catch { return ""; } }, was = kept(); document.addEventListener("prerenderingchange", () => { if (kept() !== was) location.reload(); }, { once: true }); }</script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -50,14 +59,14 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <header class="site-head" data-head>
       <div class="head-bar">
         <div class="head-row">
-          <a class="brand" href={url("/")} aria-label="Still in Book, home">
+          <a class="brand" href={url("/")} data-astro-prefetch aria-label="Still in Book, home">
             <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
             <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
           </a>
           <nav aria-label="Main">
             <ul>
               {[...nav, ...you].map((n) => <li class={n.who}><a href={url(n.href)} data-astro-prefetch aria-current={current === n.id ? "page" : undefined}>{n.short ? <><span class="long">{n.label}</span><span class="short">{n.short}</span></> : n.label}</a></li>)}
-              <li class="guest"><a class="btn primary head-join" href={url("/me/?sign=up")}><span class="long">Sign up</span><span class="short">Join</span></a></li>
+              <li class="guest"><a class="btn primary head-join" data-astro-prefetch href={url("/me/?sign=up")}><span class="long">Sign up</span><span class="short">Join</span></a></li>
             </ul>
             {/* The same words in white on ink. Only the square the marker stands on shows (scripts/header.ts). */}
             <div class="marker" aria-hidden="true">{[...nav, ...you].map((n) => <span class={n.who} data-long={n.label} data-short={n.short ?? n.label}></span>)}</div>
@@ -73,12 +82,12 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
       <div class="wrap">
         <img src={url("/brand/book-logo-on-dark.svg")} alt="Still in Book" width="193" height="60" loading="lazy" />
         <ul>
-          <li><a href={url("/openings/")}>All {stats.families} openings</a></li>
-          <li><a href={url("/openings/?view=lines")}>All {stats.lines.toLocaleString("en")} named lines</a></li>
-          <li><a href={url("/explore/")}>Explore the book</a></li>
-          <li><a href={url("/learn/")}>Your practice</a></li>
-          <li><a href={url("/community/")}>Other players</a></li>
-          <li><a href={url("/privacy/")}>Privacy</a></li>
+          <li><a data-astro-prefetch href={url("/openings/")}>All {stats.families} openings</a></li>
+          <li><a data-astro-prefetch href={url("/openings/?view=lines")}>All {stats.lines.toLocaleString("en")} named lines</a></li>
+          <li><a data-astro-prefetch href={url("/explore/")}>Explore the book</a></li>
+          <li><a data-astro-prefetch href={url("/learn/")}>Your practice</a></li>
+          <li><a data-astro-prefetch href={url("/community/")}>Other players</a></li>
+          <li><a data-astro-prefetch href={url("/privacy/")}>Privacy</a></li>
         </ul>
         <div class="credit">
           {jar && <p class="leave-tip">Enjoying it? <a href={url("/tip/")}>Leave a tip</a></p>}

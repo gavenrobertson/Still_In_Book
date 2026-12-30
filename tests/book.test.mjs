@@ -9,8 +9,8 @@ import { TIPS, pay } from "../src/lib/tip.ts";
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url)));
 const families = json("src/data/generated/families.json");
 const stats = json("src/data/generated/stats.json");
-const graph = json("public/data/graph.json");
-const lines = json("public/data/lines.json");
+const graph = json("src/data/book/graph.json");
+const lines = json("src/data/book/lines.json");
 const next = (id, san) => { const m = graph.nodes[id][0].split(" ").find((s) => s.slice(0, s.lastIndexOf(">")) === san); return m && +m.slice(m.lastIndexOf(">") + 1); };
 const play = (moves) => { const c = new Chess(); for (const m of moves) c.move(m); return c; };
 

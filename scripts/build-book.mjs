@@ -6,7 +6,7 @@
 //   families.json  everything the pages need for each family
 //   stats.json     counts used in copy
 //   slugs.json     each opening and whose it is, for the account server
-// Output (public/data):
+// Output (src/data/book), fetched by the pages through src/lib/data.ts:
 //   graph.json     the position graph walked by the board
 //   lines.json     every named line, for search
 //   codes.json     a short code per position, to spot transpositions
@@ -23,7 +23,7 @@ import { positionCode } from "../src/lib/hash.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const gen = path.join(root, "src/data/generated");
-const pub = path.join(root, "public/data");
+const pub = path.join(root, "src/data/book");
 
 const slugify = (s) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

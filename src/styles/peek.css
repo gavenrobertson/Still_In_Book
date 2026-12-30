@@ -19,12 +19,12 @@
 .peek[data-from="top"] { --shut: inset(0 0 100% 0); --off: 0 -100%; --edge: 0 0 2px; }
 .peek[data-from="bottom"] { --shut: inset(100% 0 0 0); --off: 0 100%; --edge: 2px 0 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .peek { clip-path: inset(0); transition: clip-path 420ms ease-in-out, translate 420ms ease-in-out, display 420ms allow-discrete; }
-  .peek[hidden] { clip-path: var(--shut); transition-duration: 320ms; }
+  .peek { clip-path: inset(0); transition: clip-path 320ms ease-in-out, translate 420ms ease-in-out, display 320ms allow-discrete; }
+  .peek[hidden] { clip-path: var(--shut); transition-duration: 260ms; }
   @starting-style { .peek:not([hidden]) { clip-path: var(--shut); } }
   /* The outline of the moving edge travels with it, so the board is never cut open. */
-  .peek::after { content: ""; position: absolute; inset: -2px; border: 0 solid var(--ink); border-width: var(--edge); translate: 0 0; transition: translate 420ms ease-in-out; pointer-events: none; }
-  .peek[hidden]::after { translate: var(--off); transition-duration: 320ms; }
+  .peek::after { content: ""; position: absolute; inset: -2px; border: 0 solid var(--ink); border-width: var(--edge); translate: 0 0; transition: translate 320ms ease-in-out; pointer-events: none; }
+  .peek[hidden]::after { translate: var(--off); transition-duration: 260ms; }
   @starting-style { .peek:not([hidden])::after { translate: var(--off); } }
 }
 
@@ -43,10 +43,10 @@
 .peek-sheet { width: min(100vw, 520px); max-width: none; max-height: 100dvh; margin: auto auto 0; padding: var(--space-4) var(--gutter); overflow: auto; background: var(--paper); color: var(--ink); border: 0; border-top: 2px solid var(--ink); }
 .peek-sheet::backdrop { background: var(--ink); opacity: 0.6; }
 @media (prefers-reduced-motion: no-preference) {
-  .peek-sheet { translate: 0 100%; transition: translate 320ms ease-in-out, display 320ms allow-discrete, overlay 320ms allow-discrete; }
-  .peek-sheet::backdrop { opacity: 0; transition: opacity 320ms ease-in-out, display 320ms allow-discrete, overlay 320ms allow-discrete; }
-  .peek-sheet[open] { translate: 0 0; transition-duration: 420ms; }
-  .peek-sheet[open]::backdrop { opacity: 0.6; transition-duration: 420ms; }
+  .peek-sheet { translate: 0 100%; transition: translate 260ms ease-in-out, display 260ms allow-discrete, overlay 260ms allow-discrete; }
+  .peek-sheet::backdrop { opacity: 0; transition: opacity 260ms ease-in-out, display 260ms allow-discrete, overlay 260ms allow-discrete; }
+  .peek-sheet[open] { translate: 0 0; transition-duration: 320ms; }
+  .peek-sheet[open]::backdrop { opacity: 0.6; transition-duration: 320ms; }
   @starting-style { .peek-sheet[open] { translate: 0 100%; } .peek-sheet[open]::backdrop { opacity: 0; } }
 }
 .peek-sheet .peek-view { grid-template-columns: minmax(0, 1fr); }

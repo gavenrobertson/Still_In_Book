@@ -1,3 +1,4 @@
+import { DATA } from "../lib/data";
 import { api, file, JOBS, me, onSwitch, signedIn, type Account, type Job } from "../lib/account";
 import { button, el, fit, openingPage, playerPage, ratingText, type Opening, type Player } from "../lib/players";
 import { drawDiagram } from "../lib/draw";
@@ -119,7 +120,7 @@ early = { search: params().toString(), page: ask(params()) };
 early.page.catch(() => { /* load() says so. */ });
 // The openings give each row its board, and what you play marks the ones you share. The list still works without either.
 Promise.all([
-  file<Opening[]>("/data/openings.json").then((o) => { openings = o; }, () => {}),
+  file<Opening[]>(DATA.openings).then((o) => { openings = o; }, () => {}),
   signedIn() ? me().then((a) => { mine = a; }, () => {}) : null,
 ]).then(() => {
   // A mistyped or outdated link shows everyone.

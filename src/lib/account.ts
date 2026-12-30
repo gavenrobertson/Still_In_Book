@@ -1,4 +1,5 @@
 // Talks to the account server. Everything on the site works without it.
+import { unseen } from "./seen";
 import type { Look } from "./look";
 import { reducedMotion } from "./motion";
 import type { Side } from "./types";
@@ -52,6 +53,8 @@ export function onSwitch(then: () => void) {
 }
 
 export async function api<T = unknown>(method: "GET" | "PUT" | "POST" | "DELETE", path: string, data?: unknown): Promise<T> {
+  // A page got ready early asks for nothing until it's opened.
+  if (unseen) await unseen;
   let res: Response;
   const body = data ? JSON.stringify(data) : undefined;
   const headers: Record<string, string> = { ...(data ? { "Content-Type": "application/json" } : {}), ...(method !== "GET" && id ? { "X-Account": id } : {}) };
@@ -74,7 +77,7 @@ export const me = (again = false) => {
   return asked;
 };
 /** A file of ours. An error page counts as a failure. */
-export const file = async <T>(path: string): Promise<T> => { const res = await fetch(url(path)); if (!res.ok) throw new Error(`${path} ${res.status}`); return res.json(); };
+export const file = async <T>(path: string): Promise<T> => { const res = await fetch(path); if (!res.ok) throw new Error(`${path} ${res.status}`); return res.json(); };
 
 // ---- something the visitor pressed before signing in, finished for them when they come back
 export type Then = { do: "save"; slug: string; moves: string } | { do: "play" };
