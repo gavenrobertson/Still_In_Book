@@ -23,7 +23,6 @@
 .rank input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .rank svg { width: min(100%, 64px); aspect-ratio: 1; }
 .rank strong { font-size: var(--text-m); font-weight: 800; }
-.rank label:last-child strong { font-size: var(--text-s); }
 .rank label:hover span { text-decoration: underline; }
 .rank label:has(:checked) { background: var(--ink); color: var(--paper); --p-line: var(--paper); }
 .rank label:has(:checked) svg { --p-line: var(--ink); }
@@ -38,8 +37,12 @@
 
 @media (min-width: 900px) { .jar { width: min(100%, 560px, calc(100vh - var(--header) - 2 * var(--space-5))); } }
 @media (min-width: 700px) and (max-width: 899px) { .jar { width: 320px; } }
+@media (max-height: 520px) and (min-width: 700px) { .tips .right { align-items: start; } .jar { width: 260px; } }
 /* On a small phone the pieces to pick from are on the first screen, with the jar above them. */
-@media (max-width: 699px) { .tips .lead { font-size: var(--text-m); } .tips .right { padding-block: var(--space-3); } .tips .next { padding-top: var(--space-4); } .jar { width: 176px; } }
+@media (max-width: 699px) { .tips .lead { font-size: var(--text-m); } .tips .right { padding-block: var(--space-3); } .tips .next { padding-top: var(--space-4); } .jar { width: 176px; } .tips fieldset { margin-top: calc(-1 * var(--space-1)); } .tips .next { gap: var(--space-3); } }
+/* Short ones: the jar gives way, never the choices or the button. */
+@media (max-width: 699px) and (max-height: 700px) { .tips .head { padding-block: var(--space-3); } .jar { width: 136px; } }
+@media (max-width: 699px) and (max-height: 600px) { .tips .right { padding-block: var(--space-2) 0; } .jar { width: 84px; } .rank svg { width: 44px; } }
 
 /* The piece you pick drops in; the last one is lifted out first. */
 @media (prefers-reduced-motion: no-preference) {

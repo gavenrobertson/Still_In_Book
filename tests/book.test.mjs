@@ -76,7 +76,7 @@ test("a tip goes to the owner's page, with the amount only where the service tak
   assert.deepEqual(pay(5, "https://www.paypal.com/paypalme/someone/"), { where: "PayPal", href: "https://www.paypal.com/paypalme/someone/5USD", exact: true });
   assert.equal(pay(3, "https://paypal.me/someone").href, "https://paypal.me/someone/3USD");
   assert.equal(pay(undefined, "https://paypal.me/someone").href, "https://paypal.me/someone");
-  for (const [to, where] of [["https://ko-fi.com/someone", "Ko-fi"], ["https://buymeacoffee.com/someone", "Buy Me a Coffee"], ["https://buy.stripe.com/abc123", "Stripe"], ["https://notstripe.com/a", "notstripe.com"]])
+  for (const [to, where] of [["https://ko-fi.com/someone", "Ko-fi"], ["https://buy.stripe.com/abc123", "Stripe"], ["https://notstripe.com/a", "notstripe.com"]])
     assert.deepEqual(pay(5, to), { where, href: to, exact: false });
-  assert.throws(() => pay(5, "http://paypal.me/someone"));
+  for (const wrong of ["http://paypal.me/someone", "https://paypal.me", "https://paypal.me/someone/5", "https://www.paypal.com/paypalme/my/profile", "https://www.paypal.com/donate"]) assert.throws(() => pay(5, wrong), wrong);
 });

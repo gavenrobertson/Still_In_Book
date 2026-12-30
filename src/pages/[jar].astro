@@ -32,7 +32,7 @@ const { where } = pay();
             <label>
               <input type="radio" name="piece" value={t.piece} checked={t.piece === "n"} />
               <svg viewBox="0 0 140 140" aria-hidden="true"><use href={`#${t.piece}`} /></svg>
-              <span>{t.name}</span> <strong>{t.dollars ? `$${t.dollars}` : "You pick"}</strong>
+              <span>{t.name}</span> <strong>{t.dollars ? `$${t.dollars}` : "Any"}</strong>
             </label>
           ))}
         </div>
@@ -42,13 +42,13 @@ const { where } = pay();
           const to = pay(t.dollars);
           return (
             <div data-for={t.piece}>
-              <p>{t.why}{t.dollars && !to.exact ? ` You'll type it in on ${where}.` : ""}</p>
-              <a class="btn primary" href={to.href}>{t.dollars ? `Tip $${t.dollars}` : "Choose an amount"}</a>
+              <p>{t.why}{t.dollars && !to.exact ? ` Choose $${t.dollars} on ${where}.` : ""}</p>
+              <a class="btn primary" href={to.href}>{!to.exact ? `Go to ${where}` : t.dollars ? `Tip $${t.dollars}` : "Choose an amount"}</a>
             </div>
           );
         })}
       </div>
-      <p class="soft">You'll pay on {where}, so we never see your card. A tip is only a thank-you: it doesn't unlock anything, because nothing's locked.</p>
+      <p class="soft">Tips go to the person who makes Still in Book. You'll pay on {where}, so we never see your card. A tip is only a thank-you: it doesn't unlock anything, because nothing's locked.</p>
     </div>
   </section>
 </Base>

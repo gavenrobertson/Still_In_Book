@@ -309,10 +309,15 @@ test("the tip jar: closed with no way in, or open and it matches the piece you p
   const there = (await page.request.get(`${SITE}/tip/`)).status() === 200;
   assert.equal(await way.count(), there ? 1 : 0);
   if (!there) return;
-  for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 900 }]) {
+  for (const path of ["/openings/italian-game/", "/openings/", "/learn/", "/me/"]) {
+    const line = (await open(path)).locator(".leave-tip");
+    assert.deepEqual(await line.evaluate((p) => { const s = getComputedStyle(p); return [s.backgroundColor, s.paddingLeft, getComputedStyle(p, "::before").content]; }), ["rgba(0, 0, 0, 0)", "0px", "none"], path);
+  }
+  for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 812, height: 375 }, { width: 1440, height: 900 }]) {
     const jar = await open("/tip/", { viewport, javaScriptEnabled: false });
     const rank = await jar.locator(".rank").boundingBox();
-    assert.ok(rank.y + rank.height <= viewport.height, `${viewport.width}: the pieces are on the first screen`);
+    assert.ok(viewport.width === 812 || rank.y + rank.height <= viewport.height, `${viewport.width}: the pieces are on the first screen`);
+    assert.deepEqual(await jar.locator(".rank label > :is(span, strong)").evaluateAll((all) => all.filter((el) => el.offsetWidth > el.parentElement.clientWidth).map((el) => el.textContent)), [], `${viewport.width}: every word fits its square`);
     for (const [piece, says] of [["p", "Tip $1"], ["n", "Tip $3"], ["r", "Tip $5"], ["q", "Tip $9"], ["k", "Choose an amount"]]) {
       await jar.locator(`[value=${piece}]`).check();
       const button = jar.locator(".picked a:visible");
