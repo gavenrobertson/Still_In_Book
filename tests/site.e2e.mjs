@@ -316,7 +316,7 @@ test("the tip jar: closed with no way in, or open and it matches the piece you p
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const [jar, words, link] = await Promise.all([page.locator(".site-foot .tip-jar"), page.locator(".leave-tip > span"), way].map((l) => l.boundingBox()));
-    assert.ok(jar.height >= 60 && jar.x + jar.width < link.x && link.x + link.width <= width && Math.abs(jar.y + jar.height / 2 - words.y - words.height / 2) < 2, `${width}: the logo stands beside the link`);
+    assert.ok(jar.height >= 40 && jar.height <= 48 && jar.x + jar.width < link.x && link.x + link.width <= width && Math.abs(jar.y + jar.height / 2 - words.y - words.height / 2) < 2, `${width}: the logo stands beside the link`);
     await page.locator(".site-foot .tip-jar").scrollIntoViewIfNeeded();
     assert.ok(await page.evaluate(() => { const r = document.querySelector(".site-foot .tip-jar").getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("a")?.pathname.endsWith("/tip/"); }), `${width}: and is part of it`);
   }
