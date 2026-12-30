@@ -1,7 +1,7 @@
 // One opening on the board: watch it play, or learn it (follow, then from memory).
 import { unseen } from "../lib/seen";
 import { reducedMotion } from "../lib/motion";
-import { cameFrom, grow } from "../lib/list";
+import { cameFrom, fold } from "../lib/list";
 import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
 import { Board } from "../lib/board";
@@ -378,7 +378,7 @@ addEventListener("popstate", (e) => {
   history.replaceState({ line: was.line } satisfies Left, ""); // The place is only good for one return.
   requestAnimationFrame(() => {
     const row = document.querySelector<HTMLElement>(`[data-groups] a[data-load="${CSS.escape(was.at!)}"]`);
-    for (let p: HTMLElement | null = row?.parentElement ?? null; p && p.id !== "lines"; p = p.parentElement) { p.classList.remove("short"); if (p instanceof HTMLDetailsElement) p.open = true; }
+    for (let p: HTMLElement | null = row?.parentElement ?? null; p && p.id !== "lines"; p = p.parentElement) { if (p.classList.contains("short")) shorten(p, false); if (p instanceof HTMLDetailsElement) p.open = true; }
     scrollTo({ top: was.y, behavior: "instant" });
     row?.focus({ preventScroll: true });
     cameFrom(row);
@@ -387,10 +387,18 @@ addEventListener("popstate", (e) => {
 document.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-open-up]"), list = b?.parentElement!.previousElementSibling as HTMLElement | undefined;
   if (!list) return;
-  const first = [...list.children].findIndex((x) => !(x as HTMLElement).offsetHeight);
-  grow(list, () => list.classList.remove("short"));
-  list.children[first]?.querySelector<HTMLElement>("summary, a")?.focus({ preventScroll: true });
+  const short = !list.classList.contains("short"), first = [...list.children].findIndex((x) => !(x as HTMLElement).offsetHeight);
+  fold(list, () => shorten(list, short));
+  if (!short) list.children[first]?.querySelector<HTMLElement>("summary, a")?.focus({ preventScroll: true });
 });
+/** Its button says what the next press does. */
+function shorten(list: HTMLElement, short: boolean) {
+  const b = list.nextElementSibling!.querySelector<HTMLElement>("[data-open-up]")!;
+  b.dataset.openUp ||= b.textContent!;
+  b.textContent = short ? b.dataset.openUp : "Show fewer";
+  b.classList.toggle("up", !short);
+  list.classList.toggle("short", short);
+}
 const find = document.querySelector<HTMLInputElement>("[data-find]");
 find?.addEventListener("input", () => {
   const q = find.value.trim().toLowerCase().replace(/\s+/g, " ");

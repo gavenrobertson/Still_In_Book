@@ -88,11 +88,12 @@
 .lines .eco { font: 700 var(--text-m)/1.35 var(--font-display); color: var(--red-deep); font-variant-numeric: tabular-nums; }
 .lines .who { font: 600 var(--text-m)/1.35 var(--font-display); }
 .lines .san { grid-column: 2; font-weight: 500; font-size: var(--text-s); line-height: 1.5; color: var(--ink-soft); }
-.lines + p { margin-top: var(--space-4); }
+.lines + p { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
+@media (prefers-reduced-motion: no-preference) { .lines + p { transition: margin-top 320ms ease-in-out; } }
 /* More to come: the last rows thin out, and the button sits on their edge. */
-.lines.fades { mask: linear-gradient(var(--ink) calc(100% - 150px), transparent); }
+.lines.fades { --thin: 150px; mask: linear-gradient(var(--ink) calc(100% - var(--thin)), transparent); }
 .lines.fades:has(:focus-visible) { mask: none; }
-.lines.fades + p { position: relative; margin-top: calc(-1 * var(--space-3)); text-align: center; }
+.lines.fades + p { margin-top: calc(-1 * var(--space-3)); }
 .lib .credit { margin-top: var(--space-5); font-size: var(--text-s); color: var(--ink-soft); }
 
 @media (min-width: 640px) { .cards .meta { display: grid; grid-template-columns: 1fr 1fr; } .cards a { grid-template-columns: 132px minmax(0, 1fr); } .empty { grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-5); } }

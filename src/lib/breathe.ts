@@ -6,7 +6,7 @@ export function breathe<T extends HTMLElement>(el: T, opens = false): T {
   let was: number | null = null, now: Animation | null = null;
   new ResizeObserver(() => { if (!now) was = el.offsetHeight; }).observe(el);
   new MutationObserver(() => {
-    if (was === null || (!was && !opens) || !el.isConnected || reducedMotion()) return;
+    if (was === null || (!was && !opens) || !el.isConnected || reducedMotion() || el.classList.contains("folding")) return;
     const from = now ? el.getBoundingClientRect().height : was;
     now?.cancel();
     now = null;

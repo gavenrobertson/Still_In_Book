@@ -1,5 +1,6 @@
 import { DATA } from "../lib/data";
 import { api, dialog, file, me, onSwitch, para, signedIn, type SavedOpening } from "../lib/account";
+import { fold } from "../lib/list";
 import { pressed } from "../lib/press";
 import { display, printPage, warm } from "../lib/display";
 import { fresh, type Look } from "../lib/look";
@@ -43,15 +44,17 @@ async function start() {
     if (ratingText(p.chess)) { $("ratings").replaceChildren(...ratingRow(p.chess)); $("ratings").hidden = false; }
   }
   $("jobs").replaceChildren(...jobColumns(p.playing, find));
-  const draw = (all: boolean) => {
+  let all = false;
+  const draw = () => {
     $("saved").replaceChildren(...p.saved.slice(0, all ? undefined : FIRST).map((s) => { const li = el("li"); li.append(savedLink(s, find(s.slug), names).a); return li; }));
-    $("more").hidden = all || p.saved.length <= FIRST;
-    $("more").textContent = `Show all ${p.saved.length}`;
+    $("more").hidden = p.saved.length <= FIRST;
+    $("more").textContent = all ? "Show fewer" : `Show all ${p.saved.length}`;
+    $("more").classList.toggle("up", all);
     document.dispatchEvent(new Event("rows"));
   };
   $("saved-part").hidden = !p.saved.length;
-  draw(false);
-  $("more").addEventListener("click", () => { draw(true); $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus(); });
+  draw();
+  $("more").addEventListener("click", () => { all = !all; fold($("saved"), draw); if (all) $("saved").querySelectorAll<HTMLElement>("a[data-peek]")[FIRST]?.focus({ preventScroll: true }); });
   $("found").hidden = false;
   if (signedIn()) me().then((a) => { const own = a.user?.name === p.name; $("own").hidden = !own; $("flag").hidden = own; }, () => {});
 

@@ -1586,6 +1586,59 @@ test("the named lines start with the best known, load when pointed at, and Back 
   assert.deepEqual(page.errors, []);
 });
 
+test("every long list of lines shows more and fewer, and the button stays where you pressed it", async () => {
+  const lines = ["e4", "d4", "c4", "e4_e5", "e4_c5", "e4_e6", "e4_c6", "d4_d5", "d4_Nf6", "c4_e5"], saved = lines.map((moves, i) => ({ slug: "italian-game", moves, created: 1766000000 - i }));
+  const user = { id: "u1", name: "Tester", created: 1766000000, look: null, listed: true };
+  const lists = [
+    ["/openings/?view=lines", "[data-lines]", "[data-more]", "[data-fewer]", 12],
+    ["/openings/french-defense/", "[data-groups]", "[data-groups] + p button", "[data-groups] + p button", 8],
+    ["/openings/italian-game/", ".two .rows.short", ".two .open-up button", ".two .open-up button", 7],
+    ["/explore/", "[data-moves]", ".replies .wide", ".replies .wide"],
+    ["/me/", "[data-saved]", "[data-more]", "[data-more]", 6],
+  ];
+  await Promise.all(lists.map(async ([path, list, more, fewer, few], i) => { for (const [width, reducedMotion] of [[1280, "no-preference"], [375, "no-preference"], ...(i ? [] : [[1280, "reduce"]])]) {
+    const page = await open("/privacy/", { viewport: { width, height: 800 }, reducedMotion }), says = `${path} ${width} ${reducedMotion}`;
+    if (path === "/me/") {
+      await page.context().addCookies([{ name: "sib-account", value: "u1", url: SITE }]);
+      await page.route("**/api/**", (r) => r.fulfill(/\/api\/me$/.test(r.request().url()) ? { json: { user, playing: [], saved } } : { json: {} }));
+    }
+    await page.goto(SITE + path);
+    await page.locator(more).first().waitFor();
+    await page.evaluate((list) => { window.list = document.querySelector(list); }, list);
+    const count = () => page.evaluate(() => [...window.list.children].filter((li) => li.offsetHeight).length);
+    const quiet = () => page.waitForFunction(() => !window.list.classList.contains("folding"));
+    const at = async (button) => { await button.evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top - 600, behavior: "instant" })); await page.waitForTimeout(600); return (await button.boundingBox()).y; };
+    const was = await count();
+    if (few) assert.equal(was, few, says);
+    const first = page.locator(more).first(), said = await first.innerText();
+    await at(first);
+    await first.click();
+    await quiet();
+    const all = await count();
+    assert.ok(all > was, `${says}: ${was} to ${all}`);
+    const less = page.locator(fewer).first(), y = await at(less);
+    assert.equal((await less.innerText()).trim(), "Show fewer");
+    // Partway through and at the end, it's where it was pressed.
+    await less.click();
+    const seen = await page.evaluate(({ button }) => new Promise((done) => { const at = [], start = performance.now(); (function look() { const b = [...document.querySelectorAll(button)].find((el) => el.offsetHeight); at.push(Math.round(b.getBoundingClientRect().top)); if (performance.now() - start < 700) requestAnimationFrame(look); else done(at); })(); }), { button: more });
+    await quiet();
+    assert.equal(await count(), was, says);
+    assert.equal(await first.innerText(), said, says);
+    if (await page.evaluate(() => scrollY) > 1) assert.ok(seen.every((top) => Math.abs(top - y) <= 3), `${says}: pressed at ${y}, seen at ${seen}`);
+    assert.equal(await page.evaluate(() => window.list.getAnimations().length + window.list.querySelectorAll("[inert]").length), 0, says);
+    // Twice in a row ends where it should.
+    const quick = await page.evaluate(([more, fewer]) => new Promise((done) => {
+      const find = (q) => [...document.querySelectorAll(q)].find((el) => el.offsetHeight), top = () => find(more).getBoundingClientRect().top;
+      find(more).click();
+      setTimeout(() => { const from = top(), tall = window.list.offsetHeight; find(fewer).click(); const at = [], start = performance.now(); (function look() { at.push(Math.round(top() - from)); if (performance.now() - start < 700) requestAnimationFrame(look); else done({ at, tall, now: window.list.offsetHeight, y: scrollY }); })(); }, 150);
+    }), [more, fewer]);
+    assert.equal(await count(), was, `${says}, quickly`);
+    if (quick.y > 1) assert.ok(quick.at.every((by) => Math.abs(by) <= 3), `${says}, quickly: ${JSON.stringify(quick)}`);
+    assert.deepEqual(page.errors.filter((e) => !/ViewTransition opt-in disabled/.test(e)), []);
+    await page.context().close();
+  } }));
+});
+
 test("an opening's long list opens a part at a time, and Back returns to the line you pressed", async () => {
   for (const width of [1280, 375]) {
     const page = await open("/openings/french-defense/", { viewport: { width, height: 800 } });

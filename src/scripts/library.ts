@@ -1,6 +1,6 @@
 // The library: every filter narrows the static list in place, and the address keeps up so a view can be shared.
 import { DATA } from "../lib/data";
-import { cameFrom, goingTo, grow, plainPress } from "../lib/list";
+import { cameFrom, fold, goingTo, plainPress, settle } from "../lib/list";
 import { reducedMotion } from "../lib/motion";
 import { moveText, movesParam } from "../lib/text";
 
@@ -191,6 +191,7 @@ function distance(a: string, b: string) {
 
 function drawLines(found: Row[], lines: boolean, searching: boolean) {
   const box = $("named"), more = $<HTMLButtonElement>("more");
+  settle($("lines"));
   const size = lines ? START + (page - 1) * STEP : 8;
   box.hidden = !(lines || searching) || (!found.length && !failed);
   if (box.hidden) return;
@@ -212,6 +213,8 @@ function drawLines(found: Row[], lines: boolean, searching: boolean) {
   }));
   document.dispatchEvent(new Event("rows"));
   more.hidden = found.length <= size;
+  more.classList.toggle("turns", lines); // In a search it goes to the whole list instead.
+  $("fewer").hidden = !lines || Math.min(size, found.length) <= START;
   $("lines").classList.toggle("fades", !more.hidden);
   more.textContent = lines ? `Show ${Math.min(STEP, found.length - size)} more` : `See all ${found.length.toLocaleString("en")} lines`;
 }
@@ -331,9 +334,10 @@ $("more").addEventListener("click", () => {
   if (view !== "lines") { view = "lines"; page = 1; lib.scrollIntoView(); return update(); }
   const first = $("lines").children.length;
   page++;
-  grow($("lines"), () => update());
+  fold($("lines"), () => update());
   $("lines").children[first]?.querySelector("a")!.focus({ preventScroll: true });
 });
+$("fewer").addEventListener("click", () => { page = 1; fold($("lines"), () => update()); $("more").focus({ preventScroll: true }); });
 $("clear").addEventListener("click", () => { q.value = ""; boxes.forEach((b) => { b.checked = false; }); page = 1; reflow(update); });
 
 $("suggest").addEventListener("click", () => { q.value = $("suggest").textContent!; page = 1; update(); q.focus({ preventScroll: true }); });
