@@ -11,7 +11,7 @@
 .person .both { font-weight: 700; color: var(--red-deep); }
 .person .plays { grid-column: 2; display: grid; gap: var(--space-2); align-content: start; }
 .person .plays .soft { font-size: var(--text-s); }
-.person .play { display: grid; gap: 0 var(--space-3); font: 600 var(--text-m)/1.35 var(--font-display); }
+.person .play { display: grid; align-content: start; gap: 0 var(--space-3); font: 600 var(--text-m)/1.35 var(--font-display); }
 .person .when { font-weight: 500; font-size: var(--text-s); color: var(--ink-soft); }
 .people-page > .actions { margin-top: var(--space-4); }
 .join { margin-top: var(--space-4); }
@@ -26,6 +26,7 @@
 .page-head .fits { font-size: min(var(--text-2xl), 100cqi / (var(--len) * 0.62)); }
 .door > div:has(> .fits) { container-type: inline-size; min-width: 0; }
 @media (min-width: 640px) { .person { grid-template-columns: 132px minmax(0, 1fr); } }
+@media (min-width: 640px) and (max-width: 899px) { .person .plays:has(.play) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); } }
 @media (min-width: 900px) {
   .person { grid-template-columns: 148px minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: none; gap: var(--space-5); }
   .person .diagram { grid-row: auto; }

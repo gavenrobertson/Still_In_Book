@@ -1,4 +1,5 @@
 // One opening on the board: watch it play, or learn it (follow, then from memory).
+import { unseen } from "../lib/seen";
 import { cameFrom, grow } from "../lib/list";
 import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
@@ -182,6 +183,8 @@ function turn() {
   if (at >= line.length) return finish();
   const m = line[at], before = at ? moveNote(at - 1) : null;
   if (m.color !== side) {
+    // Nobody's watching yet, so the first move waits.
+    if (unseen) { void unseen.then(turn); return; }
     if (before) say.replaceChildren(before);
     else put("White moves first.");
     timer = window.setTimeout(() => { show(at + 1); turn(); }, at ? 1000 : 700);

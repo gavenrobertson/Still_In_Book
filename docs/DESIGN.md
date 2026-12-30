@@ -73,6 +73,9 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 - Radius: `--radius-control` on controls and board corners, 0 on sections. No pills.
 - Controls are at least 44 px tall on touch screens.
 - On phones the opening's name, the board and its buttons fit one screen, 375 by 667 included.
+- On phones held sideways the board and its buttons fit the height of the screen together, and on an opening they stay there while the page scrolls.
+- On tablets held upright, from 700 px, Explore and the openings put the moves beside the board, under a name that runs right across. An opening's buttons and facts share the row under them.
+- Explore from 900 px: the headline starts level with the board, and the list ends level with the words under it. It shows as many moves as fit there, then "Show more". The owner asked for the two sides to be even.
 - Every board has solid dark squares, printed or playable. The owner asked for this. Small ones get a heavier piece outline.
 - Home page, first screen: the page is the board. The red page is a field of squares in two reds, the size of the board's and level with its rows, ending on whole squares at the fold and at the pawn's strip. The far left edge can cut a square, as the edge of any page does. The board itself stands on plain white, with no squares around it: the owner found squares running into the board looked bad. The headline, and then the opening's name, sets one line of type per row. A name with a long word steps down in size but keeps to the rows. The moves played sit above the first row. On phones the pawn's walk runs along the top of the board, so every move shows it.
 - The menu is an island: a white bar with an ink border, clear of the edges, with the page's own red or squares running up behind it. The current page sits on an ink square. "Sign up" is the one red button in it ("Join" on phones), and people who are signed in see "Me" instead.
@@ -94,7 +97,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Page load: the board sets itself up once, back rank to pawns, under 700 ms. On the home page the set falls onto it from above the screen, a file at a time, in about a second.
 - Home page, red page: a black knight lands after the set, always on the same square in the page's bottom corner nearest the board, and stays there. If words need its square, it fades until they're gone.
 - Diagrams play themselves from the starting position to the shown position when they scroll into view, once, in about a second.
-- Boards on hover: resting on a line opens a 320px board that plays its moves once. It unrolls from the edge nearest the line in 420ms and rolls back up into it in 320ms, both eased in and out. Point at another line and it glides there while its pieces slide back to the start. On touch the same board slides up from the bottom of the screen, and back down. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
+- Boards on hover: resting on a line opens a 320px board that plays its moves once. It unrolls from the edge nearest the line in 320ms and rolls back up into it in 260ms, both eased in and out. Point at another line and it glides there while its pieces slide back to the start. On touch the same board slides up from the bottom of the screen, and back down. Small boards already on the page play theirs in place, one move at a time, and settle back when the pointer leaves.
 - Home page naming section: the board sticks while four short steps scroll by, one move per step. It follows normal scrolling and is under three screens tall.
 - Section rules draw from left to right as they enter.
 - Home page, first screen: a pawn walks a strip of 37 squares, a starting square and one for each move of the longest line in the book. It steps forward with every book move and back with every take-back. Leave the book and it steps onto a hatched square and falls over, as the king does in the footer. Come back by another move order and it gets up, with the hatched squares left behind it.
@@ -167,6 +170,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 ## Feeling fast
 - Nothing moves once it's drawn. Late content gets its room first, the footer waits below the screen, and the stand-in font takes up the same width as Gabarito.
 - Save and Remove answer at once and tell the account after. If that fails they go back and say why. Anything about privacy, passwords or who can see you waits for the account to confirm.
-- Links to openings and named lines start loading when they're pointed at, touched or reached with the keyboard.
+- Links start loading when they're pointed at, touched or reached with the keyboard. Where the browser can, resting on one gets the whole next page ready, except the account pages.
+- The book's data files are kept by the browser for good. Their names change when their contents do.
 - When the connection drops, the page keeps trying by itself.
 - No spinners or progress bars. Work in hand shows on the button that was pressed, and only the Me page has a loading shape, after 200ms.

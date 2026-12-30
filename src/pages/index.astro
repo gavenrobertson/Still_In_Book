@@ -58,7 +58,7 @@ const italian = get("italian-game");
               <div>
                 <p class="pick-name"><a data-astro-prefetch href={url(`/openings/${f.slug}/`)}>{f.name}</a></p>
                 <p>{s.then}</p>
-                <p class="actions"><a class="btn" href={url(`/openings/${f.slug}/?learn=${f.side}`)}>Learn it</a><span class="soft">or try the <a data-astro-prefetch href={url(`/openings/${alt.slug}/`)}>{alt.name}</a></span></p>
+                <p class="actions"><a class="btn" data-astro-prefetch href={url(`/openings/${f.slug}/?learn=${f.side}`)}>Learn it</a><span class="soft">or try the <a data-astro-prefetch href={url(`/openings/${alt.slug}/`)}>{alt.name}</a></span></p>
               </div>
             </div>
           </li>

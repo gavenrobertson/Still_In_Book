@@ -26,6 +26,24 @@
 /* The board stays beside the list you're reading. */
 @media (min-width: 900px) and (min-height: 600px) { .opening .stage { position: sticky; top: calc(var(--bar) + var(--space-4)); } }
 
+/* On a phone held sideways too, where the board and its buttons are the whole height. */
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .opening .stage { position: sticky; top: var(--space-3); }
+  .modes button { font-size: var(--text-s); }
+}
+/* Tablets held upright: what you're doing is beside the board, and the opening's buttons and facts share the row under them. */
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 501px) {
+  .opening { background: var(--red); grid-template-areas: "head head" "set board" "now board" "mine facts" "more facts"; grid-template-rows: auto auto 1fr auto auto; }
+  .opening > .right { background: var(--paper); }
+  .opening .next { display: contents; }
+  .opening .next > * { margin-left: var(--gutter); margin-right: var(--space-4); }
+  .opening .settings { grid-area: set; margin-block: var(--space-4); }
+  .opening .next > [data-for] { grid-area: now; align-content: start; padding-bottom: var(--space-4); }
+  .opening[data-opening] .mine { grid-area: mine; padding-block: var(--space-4); border-top: 0; }
+  .opening .more-on { grid-area: more; align-content: start; margin-bottom: var(--space-5); }
+  .opening .facts { grid-area: facts; margin: var(--space-4) var(--gutter) var(--space-5); padding: 0; border: 0; align-content: start; }
+}
+
 /* What the choice above needs to know, each with its question beside it. */
 .settings { display: grid; gap: var(--space-3); }
 .pick { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--space-3); align-items: center; font-family: var(--font-display); font-weight: 600; }
@@ -68,7 +86,7 @@
   }
 }
 
-.score { border-top: 2px solid var(--paper); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
+.score { border-top: 2px solid var(--paper); max-height: max(38vh, 17.25rem); overflow-y: auto; overscroll-behavior: contain; }
 .score li { display: grid; grid-template-columns: 2.5rem 1fr 1fr; align-items: stretch; border-bottom: 1px solid var(--red-line); font: 600 1.125rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .score .no { display: flex; align-items: center; color: var(--red-soft); }
 .score .mv { display: flex; align-items: center; min-height: 40px; padding: 0 var(--space-3); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
@@ -108,11 +126,11 @@
   .quick > .btn { min-width: var(--control); }
   [data-try-back] { display: none; } /* It's in the row above, beside the moves. */
 }
-@media (max-width: 479px) {
+@media (max-width: 479px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
   .quick div .btn:nth-child(3) { display: none; }
 }
 .tries:focus { outline: 0; } /* It only holds the keyboard while the board answers. */
-.coach { display: grid; gap: var(--space-4); }
+.coach { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .coach { padding-top: var(--space-4); border-top: 2px solid var(--paper); }
 .step { color: var(--red-soft); line-height: 1.45; }
 .step strong { display: block; color: var(--paper); font: 800 var(--text-l)/1.2 var(--font-display); margin-bottom: var(--space-1); }
@@ -288,7 +306,7 @@
 input[type="search"] { width: 100%; min-height: var(--control); padding: 0 var(--space-3); border: 2px solid var(--line-strong); border-radius: var(--radius-control); background: var(--paper); font: 500 var(--text-m)/1.2 var(--font-display); }
 input[type="search"]:focus { border-color: var(--ink); }
 input::placeholder { color: var(--ink-soft); opacity: 1; }
-@media (max-width: 479px) { .opening [data-end] { display: none; } }
+@media (max-width: 479px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { .opening [data-end] { display: none; } }
 .opening .head .modes { margin-top: var(--space-2); }
 .after { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 @media (max-width: 599px) {

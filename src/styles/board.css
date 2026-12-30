@@ -36,7 +36,7 @@
 .spread > .next { grid-area: next; padding: var(--space-5) var(--gutter); }
 .stage { width: 100%; margin-inline: auto; }
 .stage .board { border-inline: 0; border-radius: 0; border-top: 0; }
-.under { padding: var(--space-3) var(--gutter) 0; display: grid; gap: var(--space-3); }
+.under { padding: var(--space-3) var(--gutter) 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .controls .btn { padding-inline: var(--space-3); min-width: var(--control); }
 .controls .grow { flex: 1 1 auto; }
@@ -91,7 +91,7 @@
 /* Phones held sideways: the board takes the full height. */
 @media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
   .site-head { position: relative; }
-  .stage { max-width: calc(100vh - 2 * var(--space-3)); }
+  .stage { max-width: calc(100vh - 3 * var(--space-3) - var(--control)); } /* Its buttons fit under it. */
   .spread > .right { padding: var(--space-3) var(--gutter); }
 }
 /* Phones: name, board and buttons fit one screen, so every move shows its result. */
@@ -103,6 +103,44 @@
   .naming .head { min-height: 10rem; padding-block: var(--space-3); }
   .naming .fit .big, .naming .fit.head .big { font-size: 11cqi; }
 }
+/* Tablets held upright: the moves pair up, so the list is half as long. */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) {
+  .naming .replies { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-5); }
+  .naming .replies li:has(.wide) { grid-column: 1 / -1; }
+  .naming .replies button { height: 100%; }
+  .level > .head { min-height: 12rem; }
+}
+/* On all but the smallest, Explore and the openings put the moves beside the board, under a name that runs right across. */
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 501px) {
+  .level, .opening { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
+  .level { grid-template-areas: "head head" "next board"; }
+  main:has(> .level) { background: linear-gradient(90deg, var(--red) calc(100% * 5 / 13), var(--paper) 0); }
+  .level .replies { display: block; }
+  .level > .next { padding-block: var(--space-4); padding-right: var(--space-4); }
+  .level .stage, .opening .stage { max-width: 100%; }
+}
+/* Explore: both pages start and end level. The list's length is set in scripts/naming.ts. */
+@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  main:has(> .level) { background: linear-gradient(90deg, var(--red) calc(100% * 5 / 12), var(--paper) 0); }
+  .level { min-height: 0; }
+}
+@media (min-width: 700px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .level > .next { display: flex; flex-direction: column; }
+  .level .note { min-height: 3.2em; }
+  .level [data-in-book]:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+  .level .replies.full { flex: 1; display: flex; flex-direction: column; }
+  .level .replies.full li { flex: 1 0 auto; display: grid; }
+}
+@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .level > .head { justify-content: start; min-height: 0; padding-block: var(--space-5) var(--space-4); }
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  /* The headline takes two lines, which is the room a long opening name needs, so the list never moves. */
+  .level [data-idle], .level .said { min-height: 13.5rem; }
+  .level [data-idle] .big { font-size: 17cqi; max-width: 6em; }
+  .level .stage { max-width: max(380px, min(100%, calc(100vh - var(--header) - 2 * var(--space-5) - var(--control) - 2 * var(--space-3) - 3.4rem))); }
+}
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { .level > .head { padding-block: var(--space-3); } .level > .next { padding-bottom: var(--space-3); } .controls .btn { white-space: nowrap; } .controls .grow { padding-inline: var(--space-2); } }
 /* A narrow button row swaps words for icons instead of wrapping. */
 .under { container-type: inline-size; }
 @container (max-width: 480px) {
