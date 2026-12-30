@@ -54,7 +54,7 @@ const facts = [["What it is", `${KINDS[f.kind]} for ${SIDES[f.side]}`], ["Style"
 <Base title={`${f.name}: moves, plans and practice | Still in Book`} description={`${f.blurb} Watch the ${f.name} move by move, then learn to play it from memory.`} current="openings">
   <section class="spread opening" data-opening data-slug={f.slug} data-name={f.name} data-side={f.side} data-jobs={f.jobs.join(" ")} data-from={f.start.length} data-plan={f.side === "w" ? f.white : f.black} aria-label={`${f.name} on the board`}>
     <div class="head on-red fit">
-      <p class="crumb wide-only"><a href={url("/openings/")}>Openings</a></p>
+      <p class="crumb wide-only"><a data-astro-prefetch href={url("/openings/")}>Openings</a></p>
       <h1 class="big" data-title aria-live="polite">{f.name}</h1>
       <p class="now-in" data-try-variation hidden></p>
       <p class="blurb wide-only">{f.blurb}</p>

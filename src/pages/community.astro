@@ -1,10 +1,11 @@
 ---
+import { DATA } from "../lib/data";
 import Base from "../layouts/Base.astro";
 import { url } from "../lib/text";
 import "../styles/library.css";
 import "../styles/community.css";
 ---
-<Base early={["/data/openings.json"]} title="Find other players | Still in Book" description="Search for players by username or opening, and see what they play as White and as Black." current="community">
+<Base early={[DATA.openings]} title="Find other players | Still in Book" description="Search for players by username or opening, and see what they play as White and as Black." current="community">
   <section class="on-red lib-head">
     <div class="wrap">
       <div>

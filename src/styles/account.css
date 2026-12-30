@@ -229,6 +229,13 @@ p > .lap { margin-right: var(--space-2); }
   .door .problem { grid-column: 1 / -1; }
 }
 @media (min-width: 700px) { .keeps > div { grid-template-columns: 14rem minmax(0, 1fr); } }
+/* Tablets: your first choice and your second sit side by side. */
+@media (min-width: 700px) and (max-width: 999px) {
+  .job:has(> .rank2) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-5); }
+  .job:has(> .rank2) > :not(.slot) { grid-column: 1 / -1; }
+  .job > .rank2 { margin-top: 0; padding-top: 0; border-top: 0; }
+  .job:has(> .rank2) h3 + .slot, .job h3 + .slot + .rank2 { margin-top: var(--space-3); }
+}
 @media (min-width: 1000px) { .jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---- the community part of the Me page, and Chess.com ---- */

@@ -1,5 +1,5 @@
 import { positionCode } from "./hash.js";
-import { url } from "./text";
+import { DATA } from "./data";
 
 type Row = [moves: string, name: number, family: number, eco: string, note?: string];
 interface Raw { slugs: string[]; families: string[]; names: string[]; nodes: Row[] }
@@ -13,7 +13,7 @@ export class Book {
   constructor(private raw: Raw) {}
 
   static async load() {
-    const res = await fetch(url("/data/graph.json"));
+    const res = await fetch(DATA.graph);
     if (!res.ok) throw new Error(`Couldn't load the book (${res.status})`);
     return new Book(await res.json());
   }
@@ -37,7 +37,7 @@ export class Book {
   /** Loads what find() needs. Only worth doing once a game has left the book. */
   async loadCodes() {
     if (this.codes) return;
-    const res = await fetch(url("/data/codes.json"));
+    const res = await fetch(DATA.codes);
     if (!res.ok) throw new Error(`Couldn't load the position list (${res.status})`);
     this.codes = new Map((await res.json() as string[]).map((c, i) => [c, i]));
   }

@@ -1,4 +1,5 @@
 // One opening on the board: watch it play, or learn it (follow, then from memory).
+import { unseen } from "../lib/seen";
 import { cameFrom, grow } from "../lib/list";
 import { accountId } from "../lib/account";
 import { Chess, type Move } from "chess.js";
@@ -175,6 +176,7 @@ function steps() {
   cta.classList.toggle("primary", stage === "done");
   $("again").textContent = stage === "done" ? "Follow along again" : "Start again";
 }
+let waits: Promise<void> | null = null;
 function turn() {
   steps();
   tries = 0;
@@ -182,8 +184,11 @@ function turn() {
   if (at >= line.length) return finish();
   const m = line[at], before = at ? moveNote(at - 1) : null;
   if (m.color !== side) {
+    // Nobody's watching yet, so the first move waits.
+    if (unseen) { waits ??= unseen.then(() => { waits = null; turn(); }); return; }
     if (before) say.replaceChildren(before);
     else put("White moves first.");
+    clearTimeout(timer);
     timer = window.setTimeout(() => { show(at + 1); turn(); }, at ? 1000 : 700);
     return;
   }

@@ -13,6 +13,8 @@ const walk = root.querySelector<HTMLElement>("[data-walk]");
 // Beside the big headline there's room for three moves, so the pawn's walk stays on the first screen.
 const roomy = matchMedia("(min-width: 900px)");
 const limit = () => (walk && roomy.matches ? 3 : Number(root.dataset.limit));
+// Explore's list ends level with the board's side of the page, so it shows as many moves as fit beside it.
+const level = walk ? null : matchMedia("(min-width: 700px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape)");
 const keepsUrl = location.pathname.endsWith("/explore/");
 
 const game = new Chess();
@@ -117,20 +119,32 @@ function name(b: Book, hist: Move[]) {
     $<HTMLAnchorElement>("read-off").href = read;
     return;
   }
-  replies(b, hist);
   const link = $<HTMLAnchorElement>("read");
   link.hidden = !hist.length || !here.family;
   link.href = read;
   link.textContent = `Read about the ${here.family}`;
+  replies(b, hist);
 }
 
 /** Lists the book's moves from here. With keep, focus stays at the same place in the list. */
 function replies(b: Book, hist: Move[], keep = false) {
+  const el = $("replies"), n = b.moves(ids.at(-1)!).size;
+  el.classList.remove("full");
+  if (!level?.matches || all) return rowsFor(b, hist, keep);
+  const link = $("read").hidden ? 0 : $("read").parentElement!.offsetHeight;
+  const room = root.querySelector(".stage")!.getBoundingClientRect().bottom - el.getBoundingClientRect().top - link;
+  // The last row is for "Show more". Long names take two lines, so it may take a try or two.
+  const least = innerHeight > 500 ? 4 : 3;
+  let rows = Math.max(least, Math.floor(room / 44));
+  for (; ; rows--) { rowsFor(b, hist, keep, n <= rows ? n : rows - 1); if (rows === least || el.scrollHeight <= room + 1) break; }
+  el.classList.toggle("full", n >= rows);
+}
+function rowsFor(b: Book, hist: Move[], keep: boolean, most = limit()) {
   const here = b.at(ids.at(-1)!);
   const next = [...b.moves(here.id)];
   const white = hist.length % 2 === 0;
   $("next-title").textContent = !hist.length ? "First moves in the book" : next.length ? `Book moves for ${white ? "White" : "Black"}` : "The book ends here";
-  const show = all ? next : next.slice(0, limit());
+  const show = all ? next : next.slice(0, most);
   const items = show.map(([san, to]) => {
     const p = b.at(to);
     const li = document.createElement("li"), btn = document.createElement("button"), mv = document.createElement("span"), label = document.createElement("span");
@@ -228,6 +242,8 @@ $("return").addEventListener("click", () => { stop(); undo(game.history().length
 $("flip").addEventListener("click", () => { board.flip(); });
 
 if (walk) { roomy.addEventListener("change", () => { if (book && inBook()) replies(book, game.history({ verbose: true }), true); }); addEventListener("resize", step); }
+
+if (level) new ResizeObserver(() => { if (book && inBook() && !all) replies(book, game.history({ verbose: true }), true); }).observe(root.querySelector(".stage")!);
 
 // ---- set up the pieces once, back rank first
 if (!reducedMotion()) {

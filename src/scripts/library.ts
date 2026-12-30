@@ -1,7 +1,8 @@
 // The library: every filter narrows the static list in place, and the address keeps up so a view can be shared.
+import { DATA } from "../lib/data";
 import { cameFrom, goingTo, grow, plainPress } from "../lib/list";
 import { reducedMotion } from "../lib/motion";
-import { moveText, movesParam, url } from "../lib/text";
+import { moveText, movesParam } from "../lib/text";
 
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
 const GROUPS = ["side", "first", "kind", "style", "level", "common", "eco"] as const;
@@ -253,7 +254,7 @@ function arrange() {
 /** The list was asked for before the named lines had arrived. */
 let glide = false;
 function loadRows() {
-  wanted ??= fetch(url("/data/lines.json"))
+  wanted ??= fetch(DATA.lines)
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then((data: Row[]) => {
       for (const [, , moves] of data) { let at = ""; for (const m of moves.split(" ")) { at += (at && " ") + m; branches.set(at, (branches.get(at) ?? 0) + 1); } }

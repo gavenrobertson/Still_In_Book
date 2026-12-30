@@ -10,7 +10,7 @@ interface Props {
 }
 const { headline, sub, limit, rows } = Astro.props;
 ---
-<section class:list={["spread naming", { opener: rows }]} data-naming data-limit={limit} aria-label="Naming board">
+<section class:list={["spread naming", { opener: rows, level: !rows }]} data-naming data-limit={limit} aria-label="Naming board">
   <div class="head on-red fit">
     {rows && <svg class="rover b" viewBox="0 0 140 140" aria-hidden="true"><use href="#n" width="140" height="140"></use></svg>}
     <div data-idle>

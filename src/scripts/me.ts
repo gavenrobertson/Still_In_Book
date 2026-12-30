@@ -1,3 +1,4 @@
+import { DATA } from "../lib/data";
 import { api, arrive, dialog, file, JOB_HELP, JOBS, me, onSwitch, para, RANKS, signedIn, signedOutHere, type Account, type Job, type Linked, type Playing } from "../lib/account";
 import { display, printPage } from "../lib/display";
 import { fresh, inkOf, KINDS, room, type Kind, type Look } from "../lib/look";
@@ -83,7 +84,7 @@ async function saved() {
   const list = account.saved;
   counts();
   if (list.some((s) => s.moves) && !lineNames) {
-    const rows = await file<[string, string, string][]>("/data/lines.json").catch(() => []);
+    const rows = await file<[string, string, string][]>(DATA.lines).catch(() => []);
     lineNames = new Map(rows.map((r) => [r[2].replaceAll(" ", "_"), r[1]]));
   }
   $("saved-note").textContent = list.length ? "Newest first." : "Nothing yet.";
@@ -438,7 +439,7 @@ async function start() {
   const sign = params.get("sign");
   if (said || sign) history.replaceState(null, "", location.pathname);
   const tell = () => { if (said) problem(PROBLEMS[said] ?? PROBLEMS.failed); };
-  const early = signedIn() ? file<Opening[]>("/data/openings.json").catch(() => null) : null;
+  const early = signedIn() ? file<Opening[]>(DATA.openings).catch(() => null) : null;
   try { account = await me(); }
   catch (e) { $("wait").remove(); $("out").hidden = false; $("profile").classList.add("bare"); return problem((e as Error).message); }
   if (!account.user) {
@@ -450,7 +451,7 @@ async function start() {
     if (matchMedia("(min-width: 1000px)").matches) display($("display"), fresh());
     return tell();
   }
-  try { openings = await early ?? await file("/data/openings.json"); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
+  try { openings = await early ?? await file(DATA.openings); } catch { problem("Some of this page didn't load, so your openings may be missing below. Reload to try again."); }
   dress(); who(); jobs(); practice(); community(); chess();
   const shaped = getComputedStyle($("wait").firstElementChild!).visibility === "visible";
   $("wait").remove();
