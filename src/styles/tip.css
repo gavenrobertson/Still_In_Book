@@ -1,16 +1,17 @@
 /* The tip jar. Picking a piece needs no script: the page watches which one is checked. */
 .tips h1 { font-size: var(--text-2xl); }
 .tips .lead { margin-top: var(--space-3); color: var(--red-soft); }
-.tips .right { display: grid; place-items: center; padding-top: var(--space-4); }
+.tips .right { display: grid; place-items: center; padding-top: var(--space-4); overflow: clip; }
 @media (max-width: 899px) { .tips { min-height: calc(100svh - var(--header)); grid-template-rows: auto auto 1fr; } }
-.jar { display: block; width: min(100%, 200px); height: auto; overflow: hidden; }
+.jar { display: block; width: min(100%, 200px); height: auto; overflow: visible; }
 .jar .glass { fill: var(--paper-deep); }
 .jar .line { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
 .jar .lip { fill: var(--paper); stroke: var(--ink); stroke-width: 4; }
 .jar .tag { fill: var(--red); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
 .jar text { fill: var(--paper); font: 800 27px/1 var(--font-display); }
 .jar .squares { fill: var(--red); }
-.jar .in { translate: 0 -320px; }
+/* Out of the jar means off the top of the white page, which hides it, however tall the window is. */
+.jar .in { translate: 0 -720px; }
 .tips:has([value="p"]:checked) [data-in="p"], .tips:has([value="n"]:checked) [data-in="n"], .tips:has([value="r"]:checked) [data-in="r"], .tips:has([value="q"]:checked) [data-in="q"], .tips:has([value="k"]:checked) [data-in="k"] { translate: 0 0; }
 
 /* One rank of a board, a piece on each square. */
@@ -36,7 +37,7 @@
 .tips .whole { white-space: nowrap; }
 .tips .soft { max-width: 52ch; font-size: var(--text-s); }
 
-@media (min-width: 900px) { .jar { width: min(100%, 560px, calc(100vh - var(--header) - 2 * var(--space-5))); } }
+@media (min-width: 900px) { .tips .right { overflow: visible; clip-path: inset(calc(-1 * var(--header)) 0 0); } .jar { width: min(100%, 560px, calc(100vh - var(--header) - 2 * var(--space-5))); } }
 @media (min-width: 700px) and (max-width: 899px) { .jar { width: 320px; } }
 @media (max-height: 520px) and (min-width: 700px) { .tips .right { align-items: start; } .jar { width: 260px; } }
 /* On a small phone the pieces to pick from are on the first screen, with the jar above them. */
@@ -47,7 +48,7 @@
 
 /* The piece you pick drops in; the last one is lifted out first. */
 @media (prefers-reduced-motion: no-preference) {
-  .jar .in { transition: translate 260ms ease-in; }
+  .jar .in { transition: translate 320ms ease-in; }
   .tips:has([value="p"]:checked) [data-in="p"], .tips:has([value="n"]:checked) [data-in="n"], .tips:has([value="r"]:checked) [data-in="r"], .tips:has([value="q"]:checked) [data-in="q"], .tips:has([value="k"]:checked) [data-in="k"] { transition: translate 420ms var(--ease-fall) 200ms; }
   .rank label { transition: background-color var(--dur-fast) ease-in-out, color var(--dur-fast) ease-in-out; }
 }
