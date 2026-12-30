@@ -1,7 +1,7 @@
 import { DATA } from "../lib/data";
 import { api, dialog, file, me, onSwitch, para, signedIn, type SavedOpening } from "../lib/account";
 import { pressed } from "../lib/press";
-import { display, printPage } from "../lib/display";
+import { display, printPage, warm } from "../lib/display";
 import { fresh, type Look } from "../lib/look";
 import { button, el, fit, jobColumns, ratingRow, ratingText, savedLink, type Opening, type Player } from "../lib/players";
 import { askToSignIn } from "../lib/signin";
@@ -12,6 +12,7 @@ const FIRST = 8;
 
 async function start() {
   let p: Player & { since: string; saved: SavedOpening[]; look: Look | null };
+  if (asked) warm().catch(() => {});
   const early = asked ? file<Opening[]>(DATA.openings).catch(() => []) : [];
   try { p = await api("GET", `/players/${asked}`); }
   catch (e) {

@@ -27,6 +27,9 @@ class Flat implements Scene {
   step(right: number, down: number): [number, number] { return [right, down]; }
 }
 
+/** Fetches what draws the solid pieces. Asked for early, it's there by the time there's a board to draw. */
+export const warm = () => import("./solid").then((m) => { m.castAll(); return m; });
+
 export function display(root: HTMLElement, first: Look, { owner = "", onChange = (_: Look) => {} } = {}) {
   const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const floor = $("plinth"), holds = $("holds"), canvas = root.querySelector("canvas")!, still = $<HTMLButtonElement>("still"), buttons = new Map<Kind, HTMLButtonElement>();
@@ -117,16 +120,15 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
   $("turn").addEventListener("click", () => scene?.turnBy(Math.PI / 4, reducedMotion()));
   still.addEventListener("click", () => { look = { ...look, still: !look.still }; draw(); onChange(look); });
 
-  // Everything else on the page comes first.
   const start = async () => {
-    try { scene = new (await import("./solid")).Solid(canvas); }
+    try { scene = new (await warm()).Solid(canvas); }
     catch { scene = new Flat(floor); $("turn").hidden = true; root.querySelector(".handy span")!.textContent = "Drag a piece to move it."; }
     scene.onPlace = lay;
     draw();
     root.classList.add("ready");
   };
-  if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
   draw();
+  start();
   return { get look() { return look; }, wear(next: Look) { look = next; draw(); },
     /** Every piece turns round once, one after another. */
     parade() { if (!reducedMotion() && !look.still) KINDS.filter((k) => look.set[k] !== undefined).forEach((k, i) => setTimeout(() => { if (look.set[k] !== undefined) scene?.twirl(k); }, i * 70)); } };

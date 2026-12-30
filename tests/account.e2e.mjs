@@ -686,9 +686,10 @@ test("the header and the community fit the narrowest phones", async () => {
     const page = await visitor("/community/", { viewport: { width, height } });
     await page.locator(".people > li, .none:visible").first().waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     const links = await page.locator(".site-head nav a").evaluateAll((all) => all.filter((a) => a.offsetWidth).map((a) => { const b = a.getBoundingClientRect(); return [b.left, b.right, b.height]; }));
-    assert.equal(links.length, 5);
-    for (const [i, [left, right, tall]] of links.entries()) assert.ok(right <= width && tall >= 44 && (!i || left >= links[i - 1][1]), `${width}: ${links}`);
+    assert.equal(links.length, 6);
+    for (const [left, right, tall] of links) assert.ok(left >= 0 && right <= width && tall >= 44, `${width}: ${links}`);
     await page.context().close();
   }
 });

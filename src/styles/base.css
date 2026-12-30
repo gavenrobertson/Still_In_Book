@@ -45,45 +45,68 @@ img, svg { display: block; }
 .head-edge { height: 0; background: var(--checks); }
 .brand { display: flex; align-items: center; height: var(--control); }
 .brand img { height: 28px; width: auto; }
-.brand .full { display: none; }
-.site-head nav { position: relative; }
-/* The marker repeats the row, so the space between links is the same in both. */
-.site-head nav ul, .site-head .marker { display: flex; align-items: center; gap: var(--space-2); }
-.site-head nav a, .site-head .marker span { display: flex; align-items: center; justify-content: center; height: var(--control); padding-inline: var(--space-2); font: 600 var(--text-s)/1 var(--font-display); text-decoration: none; white-space: nowrap; }
-.site-head nav a:not(.btn) { color: var(--ink); }
-.site-head nav:not(.marked) a[aria-current] { background: linear-gradient(var(--ink) 0 0) center / 100% calc(100% - 2 * var(--air)) no-repeat; color: var(--paper); }
-.site-head nav a:focus-visible { outline-offset: -4px; }
-/* The marker covers that ring, so there's a white one on top of it. */
-.site-head nav a { position: relative; }
-.site-head nav.marked a.has-square:focus-visible, .site-head .head-join:focus-visible { outline-color: transparent; }
-.site-head nav.marked a.has-square:focus-visible::after, .site-head .head-join:focus-visible::after { content: ""; position: absolute; inset: calc(var(--air) + 3px) 3px; z-index: 1; border: 2px solid var(--paper); border-radius: var(--space-1); }
-/* Clear borders over and under it keep the red as tall as the ink square, while the whole height still takes a press. */
-.site-head nav a.btn.head-join { min-height: 0; border: solid transparent; border-width: var(--air) 0; background-clip: padding-box; border-radius: var(--space-1) / calc(var(--space-1) + var(--air)); font-weight: 700; }
-/* Its ring goes inside the red. The clear borders are already outside this box. */
-.site-head .head-join:focus-visible::after { inset: 3px; }
+.brand .mark { display: none; }
+/* Phones: the links are in a panel under the bar, opened by one button. Browsers without popovers get .open from scripts/header.ts. */
+.head-menu { display: grid; place-items: center; flex: none; width: var(--control); height: var(--control); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.head-menu:focus-visible { outline-offset: -4px; }
+.head-menu svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: square; }
+.head-menu path { transform-origin: 50% 50%; }
+.head-row:has(nav:is(:popover-open, .open)) .head-menu path:nth-child(1) { transform: rotate(45deg) translateY(7px); }
+.head-row:has(nav:is(:popover-open, .open)) .head-menu path:nth-child(2) { opacity: 0; }
+.head-row:has(nav:is(:popover-open, .open)) .head-menu path:nth-child(3) { transform: rotate(-45deg) translateY(-7px); }
+.signed-in .site-head .guest, html:not(.signed-in) .site-head .member { display: none; }
+@media (max-width: 719px) {
+  .site-head nav { position: fixed; inset: calc(var(--shore) + var(--control) + var(--check) + var(--space-3)) var(--shore) auto; width: auto; max-height: calc(100dvh - 2 * var(--header)); margin: 0; padding: 0; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-control); }
+  .site-head nav:not(:is(:popover-open, .open)) { display: none; }
+  /* A tap that closes the menu doesn't also press what's under it. */
+  body:has(#site-menu:is(:popover-open, .open)) :is(main, .site-foot) { pointer-events: none; }
+  .site-head nav ul { padding: var(--space-2) var(--space-3) var(--space-3); }
+  .site-head nav a:not(.btn) { display: flex; align-items: center; min-height: 52px; padding-inline: var(--space-2); font: 700 var(--text-l)/1 var(--font-display); color: var(--ink); text-decoration: none; }
+  .site-head nav li:has(a:not(.btn)) + li:has(a:not(.btn)) { border-top: 1px solid var(--line); }
+  .site-head nav a[aria-current] { background: var(--ink); color: var(--paper); border-radius: var(--space-1); }
+  .site-head nav a:focus-visible { outline-offset: -4px; }
+  .site-head nav a:is([aria-current], .head-join):focus-visible { outline-color: var(--paper); }
+  .site-head .head-join { width: 100%; margin-top: var(--space-2); }
+  .site-head .marker { display: none; }
+}
+/* Held sideways there isn't the height for one column. */
+@media (max-width: 719px) and (max-height: 500px) { .site-head nav ul { display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: var(--space-4); } .site-head nav li:has(a:not(.btn)) + li:has(a:not(.btn)) { border-top: 0; } .site-head .head-join { margin-top: 0; } }
+@media (max-width: 719px) and (prefers-reduced-motion: no-preference) {
+  .head-menu path { transition: transform var(--dur-move) var(--ease-out), opacity var(--dur-fast); }
+  /* It unrolls from under the bar and rolls back up. */
+  .site-head nav { clip-path: inset(0 0 100% 0); transition: clip-path var(--dur-move) var(--ease-out), display var(--dur-move) allow-discrete, overlay var(--dur-move) allow-discrete; }
+  .site-head nav:is(:popover-open, .open) { clip-path: inset(0); }
+  @starting-style { .site-head nav:is(:popover-open, .open) { clip-path: inset(0 0 100% 0); } }
+}
 /* How far in from each end of the row the marker stands. Registered so each can move at its own pace. */
 @property --l { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.site-head nav .marker { display: none; }
-.site-head nav.marked .marker { display: flex; position: absolute; inset: 0 auto 0 0; background: var(--ink); color: var(--paper); clip-path: inset(var(--air) var(--r) var(--air) var(--l) round var(--space-1)); pointer-events: none; }
-.site-head nav .marker:not(.on) { visibility: hidden; }
-.site-head .marker span::before { content: attr(data-short); }
-.signed-in .site-head .guest, html:not(.signed-in) .site-head .member { display: none; }
-.site-head .short { display: inline; }
-.site-head .long { display: none; }
-/* Phones: "Join" stands in for both ways in. The page it opens has the other. */
-@media (max-width: 719px) { .site-head .guest:not(:has(.head-join)) { display: none; } }
-@media (max-width: 399px) { .site-head nav a, .site-head .marker span { padding-inline: 6px; font-size: var(--text-xs); } .brand img { height: 24px; } }
-@media (max-width: 359px) { .site-head nav ul, .site-head .marker { gap: 0; } .site-head nav a, .site-head .marker span { padding-inline: var(--space-1); } .head-row { padding-left: var(--space-1); } .site-head nav.marked a.has-square:focus-visible::after { inset-inline: 0; } .site-head .head-join:focus-visible::after { inset-inline: 1px; } }
 @media (min-width: 720px) {
+  .head-menu { display: none; }
   .head-bar { width: min(100% - 2 * var(--gutter), var(--page) - 2 * var(--gutter)); }
   .head-row { height: 52px; padding: 0 var(--space-1) 0 var(--space-3); gap: var(--space-5); }
-  .site-head nav a, .site-head .marker span { padding-inline: var(--space-3); font-size: var(--text-m); border-radius: var(--space-1); }
-  .site-head .marker { border-radius: var(--space-1); }
-  .site-head .marker span::before { content: attr(data-long); }
-  .site-head .head-join { margin-left: var(--space-1); padding-inline: var(--space-4); }
-  .site-head .short { display: none; }
-  .site-head .long { display: inline; }
+  .brand .full { display: none; }
+  .brand .mark { display: block; }
+  /* The rest undoes the pop-up: here the links are part of the bar. */
+  .site-head nav { display: block; position: relative; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; }
+  /* The marker repeats the row, so the space between links is the same in both. */
+  .site-head nav ul, .site-head .marker { display: flex; align-items: center; gap: var(--space-2); }
+  .site-head nav a, .site-head .marker span { display: flex; align-items: center; justify-content: center; height: var(--control); padding-inline: var(--space-3); border-radius: var(--space-1); font: 600 var(--text-m)/1 var(--font-display); text-decoration: none; white-space: nowrap; }
+  .site-head nav a:not(.btn) { color: var(--ink); }
+  .site-head nav:not(.marked) a[aria-current] { background: linear-gradient(var(--ink) 0 0) center / 100% calc(100% - 2 * var(--air)) no-repeat; color: var(--paper); }
+  .site-head nav a:focus-visible { outline-offset: -4px; }
+  /* The marker covers that ring, so there's a white one on top of it. */
+  .site-head nav a { position: relative; }
+  .site-head nav.marked a.has-square:focus-visible, .site-head .head-join:focus-visible { outline-color: transparent; }
+  .site-head nav.marked a.has-square:focus-visible::after, .site-head .head-join:focus-visible::after { content: ""; position: absolute; inset: calc(var(--air) + 3px) 3px; z-index: 1; border: 2px solid var(--paper); border-radius: var(--space-1); }
+  /* Clear borders over and under it keep the red as tall as the ink square, while the whole height still takes a press. */
+  .site-head nav a.btn.head-join { min-height: 0; margin-left: var(--space-1); padding-inline: var(--space-4); border: solid transparent; border-width: var(--air) 0; background-clip: padding-box; border-radius: var(--space-1) / calc(var(--space-1) + var(--air)); font-weight: 700; }
+  /* Its ring goes inside the red. The clear borders are already outside this box. */
+  .site-head .head-join:focus-visible::after { inset: 3px; }
+  .site-head nav .marker { display: none; border-radius: var(--space-1); }
+  .site-head nav.marked .marker { display: flex; position: absolute; inset: 0 auto 0 0; background: var(--ink); color: var(--paper); clip-path: inset(var(--air) var(--r) var(--air) var(--l) round var(--space-1)); pointer-events: none; }
+  .site-head nav .marker:not(.on) { visibility: hidden; }
+  .site-head .marker span::before { content: attr(data-label); }
 }
 @media (min-width: 860px) { .site-head nav ul, .site-head .marker { gap: var(--space-4); } }
 @media (min-width: 960px) { .brand .full { display: block; height: 32px; } .brand .mark { display: none; } }
