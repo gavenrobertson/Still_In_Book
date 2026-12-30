@@ -360,7 +360,9 @@ addEventListener("popstate", (e) => {
   if (!was?.line) return;
   // The same line is already up when all that changed is the place on the page, as with "The story behind it".
   const same = was.line.join() === line.map((m) => m.san).join();
-  if (!same) load(was.line, 0, new URLSearchParams(location.search).has("m"));
+  const named = new URLSearchParams(location.search).has("m");
+  if (!same) load(was.line, 0, named);
+  else if (!named && select.selectedIndex && select.value === select.options[0].value) { select.selectedIndex = 0; root.dispatchEvent(new Event("line")); }
   if (was.y === undefined) { if (!same) toBoard(); return; }
   history.replaceState({ line: was.line } satisfies Left, ""); // The place is only good for one return.
   requestAnimationFrame(() => {

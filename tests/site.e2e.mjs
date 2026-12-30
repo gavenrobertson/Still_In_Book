@@ -1329,6 +1329,9 @@ test("the picture beside the title touches no words, and a line with a picture o
   const fool = await open("/openings/barnes-opening/", { viewport: { width: 1440, height: 900 } });
   await fool.locator("#lines a[data-load]", { hasText: "Fool's Mate" }).first().click();
   assert.match(await fool.locator("[data-flair]:visible").getAttribute("aria-label"), /jester/);
+  await fool.goBack();
+  await fool.waitForFunction(() => document.querySelector("[data-line]").selectedIndex === 0);
+  assert.equal(await fool.locator("[data-flair]:visible").getAttribute("aria-label"), null);
   // Pointing at it makes it hop, and it doesn't rise again afterwards.
   const moving = await open("/openings/italian-game/", { viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
   await moving.evaluate(() => { const s = document.querySelector("[data-line]"); [...s.options].find((o) => o.text.includes("Fried Liver Attack")).selected = true; s.dispatchEvent(new Event("change", { bubbles: true })); });
