@@ -657,7 +657,11 @@ test("a phone held sideways fits the board and its buttons on one screen", async
       await page.click('[data-mode="learn"]');
       await page.evaluate(() => scrollTo(0, 200));
       const note = await page.locator("[data-note] p").first().boundingBox();
-      assert.ok(note.y + 34 <= height, `${width}: what to play is on screen, ${JSON.stringify(note)}`);
+      assert.ok(note.y + note.height <= height, `${width}: what to play is on screen, ${JSON.stringify(note)}`);
+      await page.click('[data-mode="reply"]');
+      await page.evaluate(() => scrollTo(0, 200));
+      const answer = await page.locator("[data-note] p").first().boundingBox();
+      assert.ok(answer.y + 20 <= height, `${width}: so is the answer, ${JSON.stringify(answer)}`);
     }
     await page.context().close();
   }
