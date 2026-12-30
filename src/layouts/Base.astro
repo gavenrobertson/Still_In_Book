@@ -7,6 +7,7 @@ import "../styles/board.css";
 import "../styles/peek.css";
 import "../styles/account.css";
 import Fallen from "../components/Fallen.astro";
+import Mode from "../components/Mode.astro";
 import Sprite from "../components/Sprite.astro";
 import TipJar from "../components/TipJar.astro";
 import stats from "../data/generated/stats.json";
@@ -41,7 +42,8 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#bf2f1f" />
+    {/* --red-page in each mode, for the browser's own bar. */}
+    <meta name="theme-color" content="#bf2f1f" data-light="#bf2f1f" data-dark="#952014" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {hidden && <meta name="robots" content="noindex" />}
@@ -51,6 +53,8 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <script is:inline type="speculationrules" set:html={JSON.stringify(ready)} />
     <link rel="icon" type="image/svg+xml" href={url("/favicon.svg?v=2")} />
     <script is:inline>document.documentElement.classList.add("js"); if (!document.referrer.startsWith(location.origin)) document.documentElement.classList.add("arriving"); try { document.documentElement.classList.toggle("signed-in", /(?:^|; )sib-account=[\w-]/.test(document.cookie)); } catch {}
+      // Light or dark, before anything is drawn. After this src/scripts/mode.ts looks after it.
+      { let mode; try { mode = localStorage.getItem("still-in-book:mode"); } catch {} if (mode ? mode === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) { document.documentElement.classList.add("dark"); const bar = document.querySelector('meta[name="theme-color"]'); bar.content = bar.dataset.dark; } }
       // A page made ready early may be out of date by the time it's opened: they signed in or out, or practised a line.
       if (document.prerendering) { const kept = () => { try { return document.cookie + JSON.stringify(localStorage); } catch { return ""; } }, was = kept(); document.addEventListener("prerenderingchange", () => { if (kept() !== was) location.reload(); }, { once: true }); }</script>
   </head>
@@ -61,7 +65,8 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
       <div class="head-bar">
         <div class="head-row">
           <a class="brand" href={url("/")} data-astro-prefetch aria-label="Still in Book, home">
-            <img class="full" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
+            <img class="full by-day" src={url("/brand/book-logo-one-line-small.svg")} alt="" width="217" height="34" />
+            <img class="full by-night" src={url("/brand/book-logo-one-line-small-on-dark.svg")} alt="" width="217" height="34" />
             <img class="mark" src={url("/brand/book-mark-small.svg")} alt="" width="47" height="34" />
           </a>
           {/* Phones: the links are behind this button. It's the browser's own pop-up, so Escape and a tap outside close it, with or without scripts. */}
@@ -74,6 +79,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
             {/* The same words in white on ink. Only the square the marker stands on shows (scripts/header.ts). */}
             <div class="marker" aria-hidden="true">{[...nav, ...you].map((n) => <span class={n.who} data-label={n.label}></span>)}</div>
           </nav>
+          <Mode />
         </div>
         <div class="head-edge" aria-hidden="true"></div>
       </div>
@@ -98,6 +104,6 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
         </div>
       </div>
     </footer>
-    <script>import "../scripts/header"; import "../scripts/reveal"; import "../scripts/peek"; import "../scripts/loose";</script>
+    <script>import "../scripts/header"; import "../scripts/mode"; import "../scripts/reveal"; import "../scripts/peek"; import "../scripts/loose";</script>
   </body>
 </html>

@@ -8,7 +8,7 @@
   --sq: calc((var(--stage) - 2 * var(--edge)) / 8);
 }
 .opener .stage { max-width: var(--stage); }
-.opener > .head::before, .opener > .next, .opener::before { background: repeating-conic-gradient(var(--red-field) 0 25%, var(--red) 0 50%) 100% 100% / calc(2 * var(--sq)) calc(2 * var(--sq)); }
+.opener > .head::before, .opener > .next, .opener::before { background: repeating-conic-gradient(var(--red-field) 0 25%, var(--red-page) 0 50%) 100% 100% / calc(2 * var(--sq)) calc(2 * var(--sq)); }
 /* The squares carry on up behind the menu. */
 .opener { margin-top: calc(-1 * var(--header)); padding-top: var(--header); }
 .opener > .head { background: none; box-shadow: none !important; }
@@ -177,7 +177,7 @@
 .suits-in { display: grid; gap: var(--space-5); }
 .sentence { max-width: none; font: 800 var(--text-xl)/1.45 var(--font-display); letter-spacing: -0.015em; }
 .sentence span { display: inline-block; margin-right: 0.2em; }
-.sentence select { appearance: none; border: 0; border-bottom: 3px solid var(--red); border-radius: 0; padding: 0 0.62em 0 0; font: inherit; letter-spacing: inherit; color: var(--red); cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3h10L6 10z' fill='%23bf2f1f'/%3E%3C/svg%3E") no-repeat right center / 0.42em; field-sizing: content; }
+.sentence select { appearance: none; border: 0; border-bottom: 3px solid var(--red); border-radius: 0; padding: 0 0.62em 0 0; font: inherit; letter-spacing: inherit; color: var(--red); cursor: pointer; background: var(--arrow) no-repeat right center / 0.42em; field-sizing: content; }
 .sentence select:hover { background-color: var(--red-wash); }
 .sentence option { font-size: var(--text-m); color: var(--ink); }
 .suits .actions { margin-top: var(--space-5); }

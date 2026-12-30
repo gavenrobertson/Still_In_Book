@@ -1,5 +1,6 @@
 /* Mirrors docs/DESIGN.md. Change it there first. */
 :root {
+  color-scheme: light;
   --red:         oklch(53.1% 0.183 30.3);
   --red-deep:    oklch(41% 0.15 30);
   --red-square:  oklch(76% 0.105 32);
@@ -14,8 +15,15 @@
   --paper-deep:  oklch(96.8% 0.006 30);
   --line:        oklch(85% 0.015 30);
   --line-strong: oklch(58% 0.03 30);
+  --white:       oklch(100% 0 0);
+  --black:       oklch(21.3% 0.024 32.5);
+  --outline:     var(--black);
+  --focus:       var(--ink);
+  --red-page:    oklch(53.1% 0.183 30.3);
 
   --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M-2 16L16 -2M-9 9L9 -9M5 23L23 5' stroke='%23bf2f1f' stroke-width='4'/%3E%3C/svg%3E") 0 0 / 14px 14px;
+
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3h10L6 10z' fill='%23bf2f1f'/%3E%3C/svg%3E");
 
   /* Two rows of small board squares. --check is the width of one. */
   --check: 6px;
@@ -62,3 +70,53 @@
 .follows { --bar: var(--header-slim); }
 /* Phones held sideways: the menu doesn't follow, so the board gets the full height. */
 @media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { :root { --bar: 0px; } }
+
+/* ---- dark mode. <html> has .dark (see layouts/Base.astro). The page's own inks swap. ---- */
+:root.dark {
+  color-scheme: dark;
+  --paper:       oklch(20.5% 0.014 32);
+  --paper-deep:  oklch(25% 0.016 32);
+  --ink:         oklch(94.5% 0.01 40);
+  --ink-square:  oklch(86% 0.014 40);
+  --ink-soft:    oklch(77% 0.022 35);
+  --red:         oklch(73.5% 0.14 31);
+  --red-deep:    oklch(79% 0.108 32);
+  --red-square:  oklch(50% 0.13 31);
+  --red-wash:    oklch(27.5% 0.045 30);
+  --line:        oklch(37% 0.022 32);
+  --line-strong: oklch(60% 0.03 32);
+  --white:       oklch(94.5% 0.008 40);
+  --black:       oklch(15.5% 0.014 32);
+  --outline:     var(--ink);
+  --red-page:    oklch(47.5% 0.168 30);
+  --red-field:   oklch(42.5% 0.152 30);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3h10L6 10z' fill='%23f48572'/%3E%3C/svg%3E");
+}
+/* Whatever is printed keeps the inks it's printed in, a little dimmer: red pages, boards, pictures and the footer. */
+:root.dark :is(.on-red, .site-foot, .walk, .board, .diagram, .plate, .profile, .dab) {
+  color-scheme: light;
+  --paper:       var(--white);
+  --paper-deep:  oklch(90% 0.012 32);
+  --ink:         var(--black);
+  --ink-square:  oklch(25% 0.02 32);
+  --ink-soft:    oklch(40% 0.03 30);
+  --red:         oklch(47.5% 0.168 30);
+  --red-deep:    oklch(37% 0.135 30);
+  --red-square:  oklch(72% 0.105 32);
+  --red-soft:    oklch(93% 0.025 32);
+  --red-line:    oklch(60% 0.13 30);
+  --red-wash:    oklch(90% 0.022 32);
+  --line:        oklch(80% 0.015 30);
+  --line-strong: oklch(55% 0.03 30);
+  --outline:     var(--black);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3h10L6 10z' fill='%23bf2f1f'/%3E%3C/svg%3E");
+}
+/* The footer's pieces stand on black, so their red stays bright. */
+:root.dark .site-foot { --red: oklch(53.1% 0.183 30.3); }
+/* Red things that carry white words, on the dark page. */
+:root.dark :is(.btn.primary:not(:disabled, [data-work="no"], [data-work="done"], [aria-disabled]:not([data-work])), .going, .slots [aria-pressed="true"], .peek-moves .on) {
+  --red:         oklch(53.1% 0.183 30.3);
+  --red-deep:    oklch(47% 0.168 30);
+  --paper:       var(--white);
+  --ink:         var(--black);
+}

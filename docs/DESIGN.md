@@ -9,7 +9,7 @@ Screens with a board are laid out as an open book: a red page with the words, a 
 
 **Reference:** the logo (flat red, white cut-outs, soft small corners) and two-colour chess manuals (one ink plus one red, hatched squares, ruled move lists). Take the ink limits, and keep the hatch for warnings, not the boards. Don't take the cramped layouts.
 
-**Directions considered and rejected:** "Walnut and brass" (wood textures, serif display) and "dark analysis dashboard" (near-black, neon accent) are what every other chess site does. "Tournament score sheet" was the runner-up: its ruled, numbered move columns survive in the move list. The owner chose the book over the score sheet and a night board.
+**Directions considered and rejected:** "Walnut and brass" (wood textures, serif display) and "dark analysis dashboard" (near-black, neon accent) are what every other chess site does. "Tournament score sheet" was the runner-up: its ruled, numbered move columns survive in the move list. The owner chose the book over the score sheet and a night board. They later asked for a dark mode as well, so it's the same book read by lamplight, not a dashboard: see Light and dark.
 
 ## Tokens
 ```css
@@ -28,6 +28,13 @@ Screens with a board are laid out as an open book: a red page with the words, a 
   --paper-deep: oklch(96.8% 0.006 30);
   --line:       oklch(85% 0.015 30);
   --line-strong: oklch(58% 0.03 30);      /* borders of controls, 3:1 on paper */
+
+  --white:      oklch(100% 0 0);          /* white pieces and other fixed whites: never swaps with the page */
+  --black:      oklch(21.3% 0.024 32.5);  /* black pieces, the footer, the shade behind a pop-up: never swaps */
+  --outline:    var(--black);             /* the line round a black piece: pale on the dark page */
+  --focus:      var(--ink);               /* the keyboard's ring: paper on red pages and the footer */
+  --red-page:   oklch(53.1% 0.183 30.3);  /* whole red pages, when they're drawn by something that isn't red itself */
+  /* --arrow: the small red arrow on a select (see tokens.css) */
 
   /* --hatch: the diagonal hatch as a tile, red on whatever is behind it (see tokens.css) */
   /* --checks: red squares on paper as a tile, each --check wide (see tokens.css) */
@@ -130,6 +137,69 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.
 - With `prefers-reduced-motion`, pieces jump straight to position and rules are already drawn. The menu stays full width at the top, and the footer's pieces are already standing. They can still be picked up. The solid pieces stay still until you move them, and choices swap without gliding. Forms change their words and don't wait, except to say no, which stays long enough to read.
 
+## Light and dark
+The owner asked for a pawn that switches between the two, with every color properly contrasted. `<html>` gets `.dark`.
+
+- **The page's inks swap.** Paper goes warm black, ink goes warm white, and red words get lighter. Rules keep using `--paper`, `--ink`, `--red` and the rest, and are right in both modes.
+- **Printed things keep their inks:** red pages, boards, diagrams, pictures, the footer, the pawn's walk and the color someone chose for their profile. In the dark those inks are a little dimmer, so a white board doesn't glare.
+- **Pieces never swap.** Use `--white` and `--black` for them. A black piece straight on the dark page gets a pale outline.
+- A story's picture sits on a white plate in the dark, because it's drawn in black line.
+- Filled red buttons keep the brand red with white words in both modes. Red words on the dark page use the lighter red.
+- **Contrast:** 4.5:1 for words, 3:1 for large words, control borders and icons, in both modes. The site tests measure every word and the keyboard's ring on the drawn pages (`tests/contrast.mjs`). Borders, icons, dialogs and the signed-in pages are checked by eye, so look at those in both modes when they change.
+- **The switch:** a white square and a black square in the menu bar, with a pawn on the one that's on, white on white for light and black on black for dark. It follows the device until it's pressed, then remembers. It hops across in 420ms and changes color at the top of the hop, while the new mode spreads out from it in 600ms.
+
+```css
+/* ---- dark mode. <html> has .dark (see layouts/Base.astro). The page's own inks swap. ---- */
+:root.dark {
+  color-scheme: dark;
+  --paper:       oklch(20.5% 0.014 32);
+  --paper-deep:  oklch(25% 0.016 32);
+  --ink:         oklch(94.5% 0.01 40);
+  --ink-square:  oklch(86% 0.014 40);
+  --ink-soft:    oklch(77% 0.022 35);
+  --red:         oklch(73.5% 0.14 31);
+  --red-deep:    oklch(79% 0.108 32);
+  --red-square:  oklch(50% 0.13 31);
+  --red-wash:    oklch(27.5% 0.045 30);
+  --line:        oklch(37% 0.022 32);
+  --line-strong: oklch(60% 0.03 32);
+  --white:       oklch(94.5% 0.008 40);
+  --black:       oklch(15.5% 0.014 32);
+  --outline:     var(--ink);
+  --red-page:    oklch(47.5% 0.168 30);
+  --red-field:   oklch(42.5% 0.152 30);
+  /* --arrow: the same arrow in this red */
+}
+/* Whatever is printed keeps the inks it's printed in, a little dimmer: red pages, boards, pictures and the footer. */
+:root.dark :is(.on-red, .site-foot, .walk, .board, .diagram, .plate, .profile, .dab) {
+  color-scheme: light;
+  --paper:       var(--white);
+  --paper-deep:  oklch(90% 0.012 32);
+  --ink:         var(--black);
+  --ink-square:  oklch(25% 0.02 32);
+  --ink-soft:    oklch(40% 0.03 30);
+  --red:         oklch(47.5% 0.168 30);
+  --red-deep:    oklch(37% 0.135 30);
+  --red-square:  oklch(72% 0.105 32);
+  --red-soft:    oklch(93% 0.025 32);
+  --red-line:    oklch(60% 0.13 30);
+  --red-wash:    oklch(90% 0.022 32);
+  --line:        oklch(80% 0.015 30);
+  --line-strong: oklch(55% 0.03 30);
+  --outline:     var(--black);
+  /* --arrow: back to the red it has in light mode */
+}
+/* The footer's pieces stand on black, so their red stays bright. */
+:root.dark .site-foot { --red: oklch(53.1% 0.183 30.3); }
+/* Red things that carry white words, on the dark page. */
+:root.dark :is(.btn.primary:not(:disabled, [data-work="no"], [data-work="done"], [aria-disabled]:not([data-work])), .going, .slots [aria-pressed="true"], .peek-moves .on) {
+  --red:         oklch(53.1% 0.183 30.3);
+  --red-deep:    oklch(47% 0.168 30);
+  --paper:       var(--white);
+  --ink:         var(--black);
+}
+```
+
 ## Signature
 - **The one idea:** book is the part of the game that's already written.
 - **Signature feature:** the naming board. The headline is replaced by the opening's name, live, and the pawn's walk shows how far into the book you got.
@@ -149,7 +219,7 @@ Why each of these is listed, and what to do instead: `docs/LOOK.md`.
 **Motion:** fade-up reveals on sections · hover scale
 
 ### Chosen on purpose
-- White page (#fff): the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
+- White page (#fff) in light mode: the logo's pawn is literally cut out of the red in white, and white pieces have to match the page. It is the page and the light squares, with tinted neutrals beside it. There are no white cards on it.
 - Scroll-driven motion on the home page: the owner asked for scroll animation. It is limited to pieces moving and rules drawing, so it demonstrates the product instead of decorating it.
 - Falling pieces, loose pieces and an island menu: the owner asked for all three. The island's corners are the same 6px as every control, so it isn't a pill.
 - The menu's shrink and glide and the cards' glide are animations from the owner's own library, Frontend Sugar ("Sticky header shrink", "Tab pill glide", "Filter reflow", "Accordion glide", "Dark-mode wipe", "Button to progress", "Checkmark draw", "Modal pop", "Skeleton handoff", "Pulse to confirm", "Send button", "Inline validation", "Errors explain the fix", "Explain disabled buttons", "Show progress", "Smart defaults", "Preserve scroll position", "Prefetch on hover" and "Soft carousel edges"), with its timings. Their curve goes slightly past and settles. Only the menu, the cards and lines, and the picked choice may do that.

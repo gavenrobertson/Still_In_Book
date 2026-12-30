@@ -28,6 +28,7 @@
 .rank label:has(:checked) { background: var(--ink); color: var(--paper); --p-line: var(--paper); }
 .rank label:has(:checked) svg { --p-line: var(--ink); }
 .rank label:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: -5px; }
+.rank label:has(:checked:focus-visible) { outline-color: var(--paper); }
 
 /* Every answer keeps its room, so nothing below moves when the piece changes. */
 .picked { display: grid; }

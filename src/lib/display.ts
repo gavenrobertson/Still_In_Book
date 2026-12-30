@@ -129,6 +129,7 @@ export function display(root: HTMLElement, first: Look, { owner = "", onChange =
   };
   draw();
   start();
+  document.addEventListener("mode", () => scene?.dress(shown(), look.page, reducedMotion()));
   return { get look() { return look; }, wear(next: Look) { look = next; draw(); },
     /** Every piece turns round once, one after another. */
     parade() { if (!reducedMotion() && !look.still) KINDS.filter((k) => look.set[k] !== undefined).forEach((k, i) => setTimeout(() => { if (look.set[k] !== undefined) scene?.twirl(k); }, i * 70)); } };

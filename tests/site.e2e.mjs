@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { faint, ring } from "./contrast.mjs";
 
 const SITE = process.env.SITE_URL || "http://localhost:4321";
 let browser;
@@ -1224,6 +1225,8 @@ test("phones: one button opens the menu, and Escape, a tap outside, Back or a wi
     await button.click();
     await is(true);
     await nav.getByRole("link", { name: "Sign up" }).focus();
+    await page.keyboard.press("Tab"); // To the pawn, which the panel doesn't cover.
+    await is(true);
     await page.keyboard.press("Tab");
     await is(false);
     if (width === 667) {
@@ -1704,4 +1707,71 @@ test("Back after a search waits for the named lines, then returns to the same pl
   assert.ok(y > 1000);
   await page.goBack();
   await page.waitForFunction((want) => document.querySelectorAll("[data-lines] li").length && Math.abs(scrollY - want) < 3, y);
+});
+test("the pawn switches light and dark, on every page and in every tab, and starts with what the device is set to", async () => {
+  const page = await open("/privacy/", { colorScheme: "dark" }), pawn = page.getByRole("switch", { name: "Dark mode" });
+  const paper = (p) => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const night = await paper(page);
+  assert.equal(await pawn.getAttribute("aria-checked"), "true");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
+  const other = await page.context().newPage();
+  await other.goto(`${SITE}/learn/`);
+  await pawn.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await pawn.getAttribute("aria-checked"), "true");
+  assert.equal(await paper(page), night);
+  await other.waitForFunction(() => document.documentElement.classList.contains("dark"));
+  await page.goto(`${SITE}/explore/`);
+  assert.equal(await paper(page), night, "it's remembered, though the device is set to light");
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#952014");
+  await pawn.click();
+  assert.equal(await pawn.getAttribute("aria-checked"), "false");
+  assert.deepEqual(page.errors, []);
+});
+
+test("the pawn stays inside the menu bar at every width, and the new mode spreads from it without getting in the way", async () => {
+  for (const width of [320, 375, 719, 720, 768, 860, 960, 1100, 1440]) {
+    const page = await open("/privacy/", { viewport: { width, height: 800 }, reducedMotion: "no-preference" });
+    const clear = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), bar = r(".head-bar"), pawn = r(".mode"), logo = r(".brand"); return pawn.right <= bar.right - 2 && pawn.left >= logo.right && pawn.width >= 44 && pawn.height >= 44; });
+    assert.ok(clear, `at ${width}px`);
+    if (width === 375) {
+      await page.click(".mode");
+      await page.click(".head-menu");
+      await page.locator("#site-menu a", { hasText: "Openings" }).waitFor();
+      await page.waitForFunction(() => !document.documentElement.matches(".wiping, .whole, .hops"));
+      assert.deepEqual(page.errors, []);
+    }
+    await page.context().close();
+  }
+});
+
+for (const path of ["/", "/openings/", "/openings/kings-gambit/", "/explore/", "/learn/", "/community/", "/tip/"]) test(`every word stands out from what's behind it, in light and in dark: ${path}`, async () => {
+  await Promise.all(["light", "dark"].flatMap((colorScheme) => [375, 1440].map(async (width) => {
+    const page = await open(path, { colorScheme, viewport: { width, height: 900 } });
+    for (let screen = 0, more = true; more && screen < 12; screen++) {
+      const { count, bad } = await faint(page);
+      assert.ok(count, "it found some words");
+      assert.deepEqual(bad, [], `${colorScheme}, ${width}px, ${screen} screens down`);
+      more = await page.evaluate(() => { const was = scrollY; scrollBy(0, innerHeight * 0.8); return scrollY > was + 2; });
+    }
+    await page.context().close();
+  })));
+});
+
+for (const colorScheme of ["light", "dark"]) test(`the keyboard's ring shows up wherever it goes: ${colorScheme}`, async () => {
+  await Promise.all([["/", 45], ["/openings/", 30], ["/openings/italian-game/", 45], ["/explore/", 20], ["/tip/", 14]].map(async ([path, stops]) => {
+    const page = await open(path, { colorScheme });
+    if (path === "/explore/") { await tap(page, "a2", "a4"); await tap(page, "h7", "h5"); await page.locator(".off").waitFor(); }
+    let found = 0;
+    for (let i = 0; i < stops; i++) {
+      await page.keyboard.press(path === "/tip/" && i === 9 ? "ArrowRight" : "Tab");
+      const r = await ring(page);
+      if (!r) continue;
+      found++;
+      assert.ok(r.ratio >= 3, `${path}, stop ${i + 1}: ${r.el} at ${r.ratio.toFixed(2)}:1`);
+    }
+    assert.ok(found > stops / 3, `${path}: ${found} rings`);
+    await page.context().close();
+  }));
 });

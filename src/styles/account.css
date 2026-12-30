@@ -26,7 +26,7 @@
 .live .now { color: inherit; font: 600 var(--text-s)/1.4 var(--font-display); }
 .live .now:empty { display: none; }
 .live[data-state="bad"] .now { color: var(--red); font-weight: 700; }
-.on-red .live[data-state="bad"] .now { padding: var(--space-2) var(--space-3); background: var(--paper); color: var(--red-deep); border-radius: var(--radius-control); }
+.on-red .live[data-state="bad"] .now { --focus: var(--ink); padding: var(--space-2) var(--space-3); background: var(--paper); color: var(--red-deep); border-radius: var(--radius-control); }
 .live .now .link { min-height: 0; }
 @media (pointer: coarse) { .live .now .link { min-height: var(--control); } }
 .tick-mark { position: absolute; top: 0; right: 0; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-dasharray: 26; stroke-dashoffset: 26; visibility: hidden; }
@@ -55,13 +55,13 @@
 .sign-in > .soft, .ask .sign-in > .soft { font-size: var(--text-s); }
 .on-red .google { background: var(--paper); color: var(--ink); }
 .on-red .google:hover { background: var(--red-soft); color: var(--ink); }
-.problem { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--paper); color: var(--red-deep); font: 700 var(--text-m)/1.4 var(--font-display); border-radius: var(--radius-control); }
+.problem { --focus: var(--ink); margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--paper); color: var(--red-deep); font: 700 var(--text-m)/1.4 var(--font-display); border-radius: var(--radius-control); }
 .bad { color: var(--red); font-weight: 700; }
 .bad:empty { display: none; }
-.on-red .bad { padding: var(--space-2) var(--space-3); background: var(--paper); color: var(--red-deep); font: 700 var(--text-m)/1.4 var(--font-display); border-radius: var(--radius-control); }
+.on-red .bad { --focus: var(--ink); padding: var(--space-2) var(--space-3); background: var(--paper); color: var(--red-deep); font: 700 var(--text-m)/1.4 var(--font-display); border-radius: var(--radius-control); }
 
 .ask { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: var(--space-5) var(--space-4) var(--space-3); overflow: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-control); }
-.ask::backdrop { background: var(--ink); opacity: 0.6; }
+.ask::backdrop { background: var(--black); opacity: 0.6; }
 /* It slides open from its top edge and shuts the same way ("Modal pop" from the owner's library, without the bounce). */
 @media (prefers-reduced-motion: no-preference) {
   .ask { clip-path: inset(0 0 100%); translate: 0 calc(-1 * var(--space-4)); transition: clip-path 200ms ease-in, translate 200ms ease-in, display 200ms allow-discrete, overlay 200ms allow-discrete; }
@@ -277,7 +277,7 @@ p > .lap { margin-right: var(--space-2); }
 /* The header has room for a shorter word on phones. */
 
 /* ---- a profile: the name, the board of pieces, and the colors its owner chose ---- */
-.profile { --on: var(--paper); --off: var(--red-deep); --page-ink: var(--red); --hover: var(--red-deep); }
+.profile { --on: var(--paper); --off: var(--red-deep); --page-ink: var(--red); --hover: var(--red-deep); --focus: var(--on); }
 .page-head.profile { background: var(--page-ink); }
 .profile[data-page="ink"] { --off: var(--ink); --page-ink: var(--ink); --hover: var(--ink-square); }
 .profile[data-page="paper"] { --on: var(--ink); --off: var(--paper); --page-ink: var(--paper); --hover: var(--red-wash); color: var(--ink); border-bottom: 2px solid var(--ink); }
@@ -356,10 +356,6 @@ main > .profile:first-child { box-shadow: 0 calc(-1 * var(--header)) 0 var(--pag
 @keyframes tile-land { from { translate: 0 -60%; } }
 /* A new page color spreads from the choice you pressed ("Dark-mode wipe" from the owner's library). The menu holds still above it. */
 .wiping .slide label { transition: none; }
-.wiping::view-transition { pointer-events: none; }
-.wiping::view-transition-old(root) { animation: none; }
-.wiping::view-transition-new(root) { animation: wipe 600ms ease-in-out; mix-blend-mode: normal; }
-@keyframes wipe { from { clip-path: circle(0 at var(--wipe-x) var(--wipe-y)); } to { clip-path: circle(120vmax at var(--wipe-x) var(--wipe-y)); } }
 .signed-in .profile:not(.bare) h1 { font-size: min(var(--text-3xl, 6rem), 100cqi / (var(--len, 8) * 0.62)); }
 .signed-in .profile:not(.bare) .door > div:first-child { container-type: inline-size; min-width: 0; }
 .profile .door { gap: var(--space-5) var(--space-6); }

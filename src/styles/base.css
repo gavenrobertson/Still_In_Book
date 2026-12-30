@@ -1,6 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* The footer's colour carries on below it on short pages. */
-html { background: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + var(--space-3)); }
+html { background: var(--black); -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + var(--space-3)); }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: 400 var(--text-m)/1.6 var(--font-body);
@@ -23,15 +23,15 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 img, svg { display: block; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
-.on-red :focus-visible { outline-color: var(--paper); }
-::selection { background: var(--red); color: var(--paper); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.on-red { --focus: var(--paper); }
+::selection { background: var(--red-page); color: var(--white); }
 
 .wrap { width: 100%; max-width: var(--page); margin-inline: auto; padding-inline: var(--gutter); }
 .section { padding-block: var(--space-7); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: var(--space-3); top: -100px; z-index: 20; background: var(--ink); color: var(--paper); padding: var(--space-3) var(--space-4); font-family: var(--font-display); }
-.skip:focus { top: var(--space-3); color: var(--paper); }
+.skip:focus { top: var(--space-3); color: var(--paper); outline-color: var(--paper); outline-offset: -6px; }
 .lead { font-size: var(--text-l); line-height: 1.45; max-width: 46ch; }
 .soft { color: var(--ink-soft); }
 .ui { font-family: var(--font-display); }
@@ -43,7 +43,7 @@ img, svg { display: block; }
 .head-bar { position: relative; width: calc(100% - 2 * var(--space-2)); max-width: calc(100% - 2 * var(--shore)); margin-inline: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: clip; pointer-events: auto; }
 .head-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); height: var(--control); padding-inline: var(--space-2) var(--space-1); }
 .head-edge { height: 0; background: var(--checks); }
-.brand { display: flex; align-items: center; height: var(--control); }
+.brand { display: flex; align-items: center; height: var(--control); margin-right: auto; }
 .brand img { height: 28px; width: auto; }
 .brand .mark { display: none; }
 /* Phones: the links are in a panel under the bar, opened by one button. Browsers without popovers get .open from scripts/header.ts. */
@@ -58,6 +58,7 @@ img, svg { display: block; }
 .head-row:has(nav:is(:popover-open, .open)) .head-menu path:nth-child(3) { translate: 0 -7px; rotate: -45deg; }
 .signed-in .site-head .guest, html:not(.signed-in) .site-head .member { display: none; }
 @media (max-width: 719px) {
+  .head-menu { order: 1; }
   /* The nav is a clear window that starts at the bar's lower edge. The list is the panel, and slides down inside it. */
   .site-head { --gap: calc(var(--check) + var(--space-3) - 4px); }
   .site-head.drawn-in { --gap: calc(var(--space-3) - 4px); }
@@ -85,20 +86,37 @@ img, svg { display: block; }
   .site-head nav:is(:popover-open, .open) ul { translate: 0; }
   @starting-style { .site-head nav:is(:popover-open, .open) ul { translate: 0 calc(-100% - var(--check) - var(--space-3)); } }
 }
+/* ---- light and dark: two squares and a pawn (scripts/mode.ts) ---- */
+.mode { --sq: 24px; position: relative; display: grid; place-items: center; flex: none; width: calc(2 * var(--sq) + var(--space-3)); height: var(--control); padding: 0; border: 0; background: none; }
+.mode:focus-visible { outline-offset: -4px; }
+html:not(.js) .mode { display: none; }
+.mode::before { content: ""; width: calc(2 * var(--sq) + 4px); height: calc(var(--sq) + 4px); border: 2px solid var(--ink); border-radius: var(--space-1); background: linear-gradient(90deg, var(--white) 50%, var(--black) 0); }
+.mode svg { --p-fill: var(--white); --p-line: var(--black); --p-w: 9; position: absolute; left: calc(50% - var(--sq)); width: var(--sq); height: var(--sq); overflow: visible; }
+.dark .mode svg { --p-fill: var(--black); --p-line: var(--white); translate: 100% 0; }
+@media (hover: hover) { .mode:hover::before { border-color: var(--red); } }
+@media (prefers-reduced-motion: no-preference) {
+  .hops .mode svg { animation: to-light 420ms ease-in-out; }
+  .hops.dark .mode svg { animation-name: to-dark; }
+}
+/* It leaves in one color and lands in the other. */
+@keyframes to-dark { from { translate: 0 0; --p-fill: var(--white); --p-line: var(--black); } 50% { translate: 50% -30%; } }
+@keyframes to-light { from { translate: 100% 0; --p-fill: var(--black); --p-line: var(--white); } 50% { translate: 50% -30%; } }
+:root.dark .by-day, :root:not(.dark) .by-night { display: none; }
+
 /* How far in from each end of the row the marker stands. Registered so each can move at its own pace. */
 @property --l { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @media (min-width: 720px) {
   .head-menu { display: none; }
   .head-bar { width: min(100% - 2 * var(--gutter), var(--page) - 2 * var(--gutter)); }
-  .head-row { height: 52px; padding: 0 var(--space-1) 0 var(--space-3); gap: var(--space-5); }
+  .head-row { height: 52px; padding: 0 var(--space-1) 0 var(--space-3); gap: var(--space-2); }
   .brand .full { display: none; }
   .brand .mark { display: block; }
   /* The rest undoes the pop-up: here the links are part of the bar. */
   .site-head nav { display: block; position: relative; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; }
   /* The marker repeats the row, so the space between links is the same in both. */
-  .site-head nav ul, .site-head .marker { display: flex; align-items: center; gap: var(--space-2); }
-  .site-head nav a, .site-head .marker span { display: flex; align-items: center; justify-content: center; height: var(--control); padding-inline: var(--space-3); border-radius: var(--space-1); font: 600 var(--text-m)/1 var(--font-display); text-decoration: none; white-space: nowrap; }
+  .site-head nav ul, .site-head .marker { display: flex; align-items: center; gap: var(--space-1); }
+  .site-head nav a, .site-head .marker span { display: flex; align-items: center; justify-content: center; height: var(--control); padding-inline: var(--space-2); border-radius: var(--space-1); font: 600 var(--text-m)/1 var(--font-display); text-decoration: none; white-space: nowrap; }
   .site-head nav a:not(.btn) { color: var(--ink); }
   .site-head nav:not(.marked) a[aria-current] { background: linear-gradient(var(--ink) 0 0) center / 100% calc(100% - 2 * var(--air)) no-repeat; color: var(--paper); }
   .site-head nav a:focus-visible { outline-offset: -4px; }
@@ -115,7 +133,8 @@ img, svg { display: block; }
   .site-head nav .marker:not(.on) { visibility: hidden; }
   .site-head .marker span::before { content: attr(data-label); }
 }
-@media (min-width: 860px) { .site-head nav ul, .site-head .marker { gap: var(--space-4); } }
+@media (min-width: 860px) { .site-head nav ul, .site-head .marker { gap: var(--space-2); } .site-head nav a, .site-head .marker span { padding-inline: var(--space-3); } }
+@media (min-width: 1100px) { .head-row { gap: var(--space-5); } .site-head nav ul, .site-head .marker { gap: var(--space-4); } }
 @media (min-width: 960px) { .brand .full { display: block; height: 32px; } .brand .mark { display: none; } }
 /* A page that starts red starts at the very top of the screen. */
 /* The footer waits below the screen, so pages that fill in after they load never shove it down. */
@@ -152,7 +171,7 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
 .site-foot .wrap { display: grid; gap: var(--space-5); padding-top: var(--space-6); }
 .site-foot img { height: 60px; width: auto; }
 .site-foot a:hover { color: var(--red-square); }
-.site-foot :focus-visible { outline-color: var(--paper); }
+.site-foot { --focus: var(--paper); }
 .site-foot ul { display: grid; grid-template-columns: auto auto; justify-content: space-between; column-gap: var(--space-4); font-family: var(--font-display); font-weight: 600; }
 .site-foot li a { display: inline-flex; align-items: center; min-height: var(--control); }
 .site-foot .credit { font-size: var(--text-s); color: var(--line); }
@@ -210,6 +229,14 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
   from { transform: translateY(calc(var(--square) * -1 * (var(--tall) + 0.3))); animation-timing-function: var(--ease-fall); }
   55% { transform: none; animation-timing-function: var(--ease-fall); }
 }
+
+/* ---- new colors spread from what you pressed (lib/wipe.ts; "Dark-mode wipe" from the owner's library) ---- */
+.wiping::view-transition { pointer-events: none; }
+.wiping::view-transition-old(root) { animation: none; }
+.wiping::view-transition-new(root) { animation: wipe 600ms ease-in-out; mix-blend-mode: normal; }
+@keyframes wipe { from { clip-path: circle(0 at var(--wipe-x) var(--wipe-y)); } to { clip-path: circle(120vmax at var(--wipe-x) var(--wipe-y)); } }
+.wiping.whole .site-head .head-bar { view-transition-name: none; }
+.wiping.whole :not(.mode, .mode *) { transition: none !important; }
 
 /* ---- moving between pages: the menu holds still while the page changes ---- */
 @media (prefers-reduced-motion: no-preference) {
@@ -269,8 +296,8 @@ main > .on-red:first-child, main > .spread:first-child > .head { box-shadow: 0 c
 .pb { fill: var(--p-fill); stroke: var(--p-line); stroke-width: var(--p-w, 5.5); stroke-linejoin: round; }
 .pm { fill: none; stroke: var(--p-mark); stroke-width: 5; stroke-linecap: round; }
 .pd { fill: var(--p-mark); }
-.w { --p-fill: var(--paper); --p-line: var(--ink); --p-mark: var(--ink); }
-.b { --p-fill: var(--ink); --p-line: var(--ink); --p-mark: var(--paper); }
+.w { --p-fill: var(--white); --p-line: var(--black); --p-mark: var(--black); }
+.b { --p-fill: var(--black); --p-line: var(--outline); --p-mark: var(--white); }
 
 /* ---- printed diagrams ---- */
 .diagram { width: 100%; height: auto; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 3px; overflow: hidden; }
