@@ -176,6 +176,7 @@ function steps() {
   cta.classList.toggle("primary", stage === "done");
   $("again").textContent = stage === "done" ? "Follow along again" : "Start again";
 }
+let waits: Promise<void> | null = null;
 function turn() {
   steps();
   tries = 0;
@@ -184,9 +185,10 @@ function turn() {
   const m = line[at], before = at ? moveNote(at - 1) : null;
   if (m.color !== side) {
     // Nobody's watching yet, so the first move waits.
-    if (unseen) { void unseen.then(turn); return; }
+    if (unseen) { waits ??= unseen.then(() => { waits = null; turn(); }); return; }
     if (before) say.replaceChildren(before);
     else put("White moves first.");
+    clearTimeout(timer);
     timer = window.setTimeout(() => { show(at + 1); turn(); }, at ? 1000 : 700);
     return;
   }

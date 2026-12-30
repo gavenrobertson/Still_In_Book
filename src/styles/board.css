@@ -4,7 +4,7 @@
 .squares { display: grid; grid-template: repeat(8, 12.5%) / repeat(8, 12.5%); width: 100%; height: 100%; }
 .squares button { position: relative; appearance: none; border: 0; border-radius: 0; padding: 0; background: var(--paper); cursor: default; -webkit-tap-highlight-color: transparent; user-select: none; }
 .squares .dark { background: var(--red-square); }
-.squares .mine { cursor: grab; touch-action: none; }
+.squares .can-move { cursor: grab; touch-action: none; }
 .squares .target { cursor: pointer; }
 .squares button:focus-visible { outline: 4px solid var(--ink); outline-offset: -4px; z-index: 1; }
 
@@ -108,7 +108,8 @@
   .naming .replies { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-5); }
   .naming .replies li:has(.wide) { grid-column: 1 / -1; }
   .naming .replies button { height: 100%; }
-  .level > .head { min-height: 12rem; }
+  .level > .head { min-height: 16.5rem; justify-content: start; padding-block: var(--space-5) var(--space-3); }
+  .level .said .big { font-size: 3.5rem; line-height: 1; }
 }
 /* On all but the smallest, Explore and the openings put the moves beside the board, under a name that runs right across. */
 @media (min-width: 700px) and (max-width: 899px) and (min-height: 501px) {
@@ -116,8 +117,11 @@
   .level { grid-template-areas: "head head" "next board"; }
   main:has(> .level) { background: linear-gradient(90deg, var(--red) calc(100% * 5 / 13), var(--paper) 0); }
   .level .replies { display: block; }
+  .level .next h2 { font-size: var(--text-m); white-space: nowrap; }
   .level > .next { padding-block: var(--space-4); padding-right: var(--space-4); }
-  .level .stage, .opening .stage { max-width: 100%; }
+  .opening .fit .big { font-size: 3.5rem; line-height: 1; }
+  .level .stage { max-width: max(320px, min(100%, calc(100vh - var(--header) - 16.5rem - 10rem))); }
+  .opening .stage { max-width: max(320px, min(100%, calc(100vh - var(--header) - 28rem))); }
 }
 /* Explore: both pages start and end level. The list's length is set in scripts/naming.ts. */
 @media (min-width: 900px), (min-width: 600px) and (max-height: 500px) and (orientation: landscape) {
@@ -128,6 +132,7 @@
   .level > .next { display: flex; flex-direction: column; }
   .level .note { min-height: 3.2em; }
   .level [data-in-book]:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+  .level [data-in-book] .status { margin-top: auto; }
   .level .replies.full { flex: 1; display: flex; flex-direction: column; }
   .level .replies.full li { flex: 1 0 auto; display: grid; }
 }

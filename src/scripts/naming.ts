@@ -134,8 +134,9 @@ function replies(b: Book, hist: Move[], keep = false) {
   const link = $("read").hidden ? 0 : $("read").parentElement!.offsetHeight;
   const room = root.querySelector(".stage")!.getBoundingClientRect().bottom - el.getBoundingClientRect().top - link;
   // The last row is for "Show more". Long names take two lines, so it may take a try or two.
-  let rows = Math.max(4, Math.floor(room / 44));
-  do rowsFor(b, hist, keep, n <= rows ? n : rows - 1); while (el.scrollHeight > room + 1 && --rows > 4);
+  const least = innerHeight > 500 ? 4 : 3;
+  let rows = Math.max(least, Math.floor(room / 44));
+  for (; ; rows--) { rowsFor(b, hist, keep, n <= rows ? n : rows - 1); if (rows === least || el.scrollHeight <= room + 1) break; }
   el.classList.toggle("full", n >= rows);
 }
 function rowsFor(b: Book, hist: Move[], keep: boolean, most = limit()) {
