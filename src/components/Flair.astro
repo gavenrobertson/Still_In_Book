@@ -1,0 +1,6 @@
+---
+// The opening's picture, small, standing on the bar beside its title. Pick a line with a picture of its own and it changes (src/scripts/flair.ts).
+interface Props { picture: string[] }
+const [shows, drawing] = Astro.props.picture;
+---
+<svg class="flair" data-flair viewBox="-4 -12 328 253" role="img" aria-label={shows}><g class="up" set:html={drawing} /></svg>

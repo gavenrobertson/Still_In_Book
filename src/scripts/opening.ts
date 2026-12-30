@@ -11,6 +11,7 @@ import { record, when } from "../lib/progress";
 import { moveText, movesParam, plyLabel, readMoves, url } from "../lib/text";
 import type { Mode, Side } from "../lib/types";
 import { replies } from "./replies";
+import "./flair";
 
 const root = document.querySelector<HTMLElement>("[data-opening]")!;
 const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;

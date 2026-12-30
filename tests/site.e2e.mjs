@@ -1276,7 +1276,7 @@ test("the marked link and the red button stand clear of the bar's edges", async 
   }));
 });
 
-test("the best known openings have a picture that rises once, with a caption, and the rest leave no gap", async () => {
+test("every opening has a picture that rises once, with a caption", async () => {
   const { pictures } = await import("../src/data/pictures.mjs");
   const page = await open("/openings/london-system/", { reducedMotion: "no-preference" });
   const y = () => page.locator(".picture .up").evaluate((el) => parseFloat((getComputedStyle(el).translate.split(" ")[1]) ?? 0));
@@ -1285,11 +1285,44 @@ test("the best known openings have a picture that rises once, with a caption, an
   await page.locator(".picture.played").waitFor();
   await page.waitForFunction(() => /^(none|0px( 0px)?)$/.test(getComputedStyle(document.querySelector(".picture .up")).translate));
   assert.equal(await page.locator(".picture figcaption").innerText(), pictures["london-system"][0]);
+  const all = (await import("../src/data/generated/slugs.json", { with: { type: "json" } })).default, slugs = Object.keys(all);
+  assert.deepEqual(slugs.filter((x) => !pictures[x]), []);
   for (const slug of Object.keys(pictures)) { const res = await page.request.get(new URL(`/openings/${slug}/`, page.url()).href); assert.ok(res.ok() && (await res.text()).includes("data-picture"), slug); }
-  await page.goto(new URL("/openings/slav-defense/", page.url()).href);
-  assert.equal(await page.locator(".picture").count(), 0);
   const still = await open("/openings/french-defense/");
   assert.equal(await still.locator(".picture .up").evaluate((el) => getComputedStyle(el).translate), "none");
+});
+
+test("the picture beside the title touches no words, and a line with a picture of its own brings it", async () => {
+  const ids = JSON.parse(await readFile(new URL("../src/data/generated/families.json", import.meta.url), "utf8")).map((f) => f.slug), bad = [];
+  await Promise.all([0, 1, 2, 3].map(async (k) => {
+    const page = await open("/404", {});
+    await page.route("**/*.js", (r) => r.abort());
+    for (const slug of ids.filter((_, i) => i % 4 === k)) {
+      await page.goto(new URL(`/openings/${slug}/`, page.url()).href);
+      for (const [width, height] of [[320, 640], [375, 667], [600, 900], [768, 1024], [900, 700], [1200, 800], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        const hit = await page.evaluate(() => {
+          const el = [...document.querySelectorAll("[data-flair]")].find((e) => e.getBoundingClientRect().width), box = el.getBoundingClientRect(), g = el.querySelector(".up").getBoundingClientRect();
+          const words = [...document.querySelectorAll("[data-title], .gist .blurb")].flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; });
+          return document.documentElement.scrollWidth > innerWidth || words.some((w) => w.width && w.left < g.right && w.right > g.left && w.top + w.height * 0.18 < box.bottom && w.bottom - w.height * 0.22 > g.top);
+        });
+        if (hit) bad.push(`${slug} ${width}`);
+      }
+    }
+  }));
+  assert.deepEqual(bad, []);
+  const page = await open("/openings/italian-game/", { viewport: { width: 1440, height: 900 } }), shows = () => page.locator("[data-flair]:visible").getAttribute("aria-label"), own = await shows();
+  const top = () => page.locator("[data-board]").evaluate((e) => e.getBoundingClientRect().top), before = await top();
+  const pick = (name) => page.evaluate((n) => { const s = document.querySelector("[data-line]"); [...s.options].find((o) => o.text.includes(n)).selected = true; s.dispatchEvent(new Event("change", { bubbles: true })); }, name);
+  await pick("Fried Liver Attack");
+  assert.match(await shows(), /liver/);
+  assert.equal(await top(), before);
+  await pick("Main line");
+  assert.equal(await shows(), own);
+  // It's there when the page is opened on that line, too.
+  const url = await page.evaluate(() => [...document.querySelectorAll("[data-line] option")].find((o) => o.text.includes("Fried Liver Attack")).value);
+  await page.goto(new URL(`/openings/italian-game/?m=${url}`, page.url()).href, { waitUntil: "networkidle" });
+  assert.match(await shows(), /liver/);
 });
 
 test("the named lines start with the best known, load when pointed at, and Back returns to the same place", async () => {
