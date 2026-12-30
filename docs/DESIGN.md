@@ -123,7 +123,7 @@ The rule: **if something moves, it's a chess piece or it's a line being ruled.**
   - An opening's picture rises from behind its ground line once, in 800ms, like a page in a pop-up book.
   - Pop-ups slide open from their top edge in 380ms and shut the same way in 200ms. Forms change height smoothly when a message appears.
   - The Me page's color. Pick another and it spreads out from the choice you pressed, in 600ms, while the menu holds still. Pieces spin when their color changes, and a piece added in "Make it yours" lands on its square.
-  - The menu. Scroll, and the island draws in from full width to a small one in the middle while its checkered edge slides out, in 460ms. It opens again at the top. For someone arriving from elsewhere it first drops in from the top. On phones held sideways it stays at the top of the page, so the board gets the full height.
+  - The menu. Scroll, and the island draws in from full width to a small one in the middle while its checkered edge slides out, in 460ms. It opens again at the top. For someone arriving from elsewhere the whole menu first slides down from the top in one move, 640ms, never cut or stretched. On phones held sideways it stays at the top of the page, so the board gets the full height.
   - Groups of lines and "Make it yours" slide open, so the list below doesn't jump. On phones the Me page's board shrinks at the same pace.
 - Moving between pages swaps the page quickly while the menu holds still.
 - Text never fades up. Nothing scales on hover. No bounce, no scrolljacking.

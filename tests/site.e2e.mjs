@@ -456,6 +456,24 @@ test("the menu drops in for someone arriving, and holds still between our own pa
   assert.equal(await drops(), "none");
 });
 
+test("the menu arrives whole, in one move, and a page put back halfway down has it small from the start", async () => {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" })).newPage();
+  // Notes where the menu is, how wide, and whether any of it is cut off, on every frame.
+  await page.addInitScript(() => { const seen = (window.seen = []); (function look() { const b = document.querySelector(".head-bar"); if (b) { const r = b.getBoundingClientRect(); seen.push([Math.round(r.y), Math.round(r.width), getComputedStyle(b).clipPath]); } requestAnimationFrame(look); })(); });
+  await page.goto(SITE + "/openings/", { waitUntil: "networkidle" });
+  await page.waitForTimeout(900);
+  const seen = await page.evaluate(() => window.seen);
+  assert.ok(seen.every(([, , cut]) => cut === "none"), "never cut");
+  assert.equal(new Set(seen.map(([, w]) => w)).size, 1, "never stretched");
+  assert.ok(seen.every(([y], i) => !i || y >= seen[i - 1][0]) && seen[0][0] < -40 && seen.at(-1)[0] === 12, `one way down: ${[...new Set(seen.map(([y]) => y))]}`);
+  await page.evaluate(() => scrollTo({ top: 900, behavior: "instant" }));
+  await page.waitForTimeout(700);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForTimeout(900);
+  const again = await page.evaluate(() => ({ y: scrollY, widths: [...new Set(window.seen.filter(([y]) => y > -50).map(([, w]) => w))], small: document.querySelector(".head-bar").offsetWidth }));
+  assert.ok(again.y > 500 && again.widths.length === 1 && again.widths[0] === again.small, JSON.stringify(again));
+});
+
 test("the marker glides to the link you point or tab to, then goes back to the current page", async () => {
   const page = await open("/learn/");
   const under = (name) => page.waitForFunction((name) => {

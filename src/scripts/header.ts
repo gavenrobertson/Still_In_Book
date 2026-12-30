@@ -18,7 +18,17 @@ function measure() {
 }
 // Phones held sideways need the full height for the board, so there the menu stays at the top of the page.
 const sideways = matchMedia("(min-width: 600px) and (max-height: 500px) and (orientation: landscape)");
-const follow = () => head.classList.toggle("drawn-in", !sideways.matches && scrollY > AFTER);
+function follow() {
+  const small = !sideways.matches && scrollY > AFTER;
+  if (small === head.classList.contains("drawn-in")) return;
+  // While the page loads, the browser may be putting it back where it was left. The menu is then simply the right size, not seen changing.
+  const loading = document.readyState !== "complete";
+  if (loading) head.classList.add("measuring");
+  head.classList.toggle("drawn-in", small);
+  if (!loading) return;
+  void bar.offsetWidth;
+  head.classList.remove("measuring");
+}
 function start() {
   root.classList.toggle("follows", !sideways.matches);
   measure();
